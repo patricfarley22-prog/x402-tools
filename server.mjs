@@ -1,9 +1,10 @@
-// Patric's x402 Tools — tiny paid APIs that AI agents pay for (TEST NETWORK version)
+// Patric's x402 Tools — tiny paid APIs that AI agents pay for (Base mainnet USDC)
 //
 // FREE pages:
 //   GET /          -> what this service is
 //   GET /preview   -> top 3 launchpads (checks the data works)
 //   GET /check     -> self-test: confirms all paywalls are working
+//   GET /llms.txt  -> machine-readable agent discovery file
 //
 // PAID pages (USDC on Base mainnet):
 //   GET /report                              $0.01  launchpad fee leaderboard
@@ -11,6 +12,8 @@
 //   GET /price?symbol=ETH                    $0.01  token price lookup
 //   GET /wallet?chain=base&address=0x...     $0.02  wallet security screen
 //   GET /gas?chain=base                      $0.01  EVM gas fee snapshot
+//   GET /dex?address=0x...                   $0.01  DexScreener pool snapshot
+//   GET /bundle?address=0x...&chain=base     $0.03  pre-trade pack
 //
 // Nothing to edit. Double-click the START file for your computer.
 // The first time, it asks for the PUBLIC wallet address that should get paid.
@@ -20,20 +23,25 @@ import express from "express";
 import fs from "node:fs";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
+import { pathToFileURL } from "node:url";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 
-// ---------------- Settings (test network = fake money) ----------------
+// ---------------- Settings (Base mainnet USDC) ----------------
 const PORT = Number(process.env.PORT) || 4021;
 const NETWORK = "eip155:8453"; // Base mainnet
 const FACILITATOR_URL = "https://facilitator.payai.network"; // free public mainnet facilitator (no API key required)
+const PUBLIC_BASE_URL = "https://x402-tools.onrender.com";
+const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const REPORT_PRICE = "$0.01";
 const SAFETY_PRICE = "$0.02";
 const PRICE_PRICE = "$0.01";
 const WALLET_PRICE = "$0.02";
 const GAS_PRICE = "$0.01";
+const DEX_PRICE = "$0.01";
+const BUNDLE_PRICE = "$0.03";
 const CACHE_MINUTES = 10;
 const ADDRESS_FILE = new URL("./payto.txt", import.meta.url);
 const LLAMA_URL =
@@ -299,6 +307,8 @@ const GOPLUS_ADDRESS_URL = "https://api.gopluslabs.io/api/v1/address_security/";
 const LLAMA_COINS_URL = "https://coins.llama.fi/prices/current/";
 const LLAMA_PCT_URL = "https://coins.llama.fi/percentage/";
 const DEXSCREENER_URL = "https://api.dexscreener.com/latest/dex/tokens/";
+const DEXSCREENER_SEARCH_URL = "https://api.dexscreener.com/latest/dex/search?q=";
+const DEXSCREENER_TOKEN_PAIRS_URL = "https://api.dexscreener.com/token-pairs/v1/";
 const GAS_CHAINS = {
   base: { rpc: "https://mainnet.base.org", nativeId: "coingecko:ethereum", nativeSymbol: "ETH" },
   ethereum: { rpc: "https://ethereum-rpc.publicnode.com", nativeId: "coingecko:ethereum", nativeSymbol: "ETH" },
@@ -310,6 +320,7 @@ const GAS_CHAINS = {
 const priceCache = new Map();
 const walletCache = new Map();
 const gasCache = new Map();
+const dexCache = new Map();
 let nativePriceCache = { at: 0, data: null };
 
 function cacheGet(map, key, ttlMs) {
@@ -725,6 +736,286 @@ async function gasCheck(chainName) {
   };
 }
 
+// ---------------- Tool 6: DexScreener pool snapshot ----------------
+const DEX_CHAINS = {
+  ethereum: "ethereum",
+  eth: "ethereum",
+  bsc: "bsc",
+  bnb: "bsc",
+  base: "base",
+  arbitrum: "arbitrum",
+  polygon: "polygon",
+  matic: "polygon",
+  solana: "solana",
+  sol: "solana",
+};
+const DEX_CHAIN_LIST = ["base", "solana", "ethereum", "bsc", "arbitrum", "polygon"];
+const DEX_TOP_POOLS = 10;
+
+function normalizeDexChain(raw) {
+  const key = String(raw || "").trim().toLowerCase();
+  if (!key) return null;
+  return DEX_CHAINS[key] || null;
+}
+
+function tokenMatchesAddress(token, address) {
+  return sameTokenAddress(token?.address, address);
+}
+
+function pairInvolvesToken(pair, address) {
+  if (!address) return true;
+  return tokenMatchesAddress(pair.baseToken, address) || tokenMatchesAddress(pair.quoteToken, address);
+}
+
+function mapDexPool(pair, address) {
+  const buys = num(pair.txns?.h24?.buys);
+  const sells = num(pair.txns?.h24?.sells);
+  const tokenIsBase = address ? tokenMatchesAddress(pair.baseToken, address) : true;
+  return {
+    chainId: pair.chainId || null,
+    dexId: pair.dexId || null,
+    pairAddress: pair.pairAddress || null,
+    url: pair.url || null,
+    baseToken: pair.baseToken
+      ? { address: pair.baseToken.address || null, name: pair.baseToken.name || null, symbol: pair.baseToken.symbol || null }
+      : null,
+    quoteToken: pair.quoteToken
+      ? { address: pair.quoteToken.address || null, name: pair.quoteToken.name || null, symbol: pair.quoteToken.symbol || null }
+      : null,
+    tokenSide: address ? (tokenIsBase ? "base" : "quote") : null,
+    priceUsd: pair.priceUsd != null && pair.priceUsd !== "" ? num(pair.priceUsd) : null,
+    priceChange24hPct: typeof pair.priceChange?.h24 === "number" ? pair.priceChange.h24 : null,
+    liquidityUsd: num(pair.liquidity?.usd) || null,
+    volume24hUsd: num(pair.volume?.h24) || null,
+    txns24h: {
+      buys,
+      sells,
+      buySellRatio: sells > 0 ? round(buys / sells, 4) : null,
+    },
+    fdv: pair.fdv ?? null,
+    marketCap: pair.marketCap ?? null,
+  };
+}
+
+async function fetchDexPairs({ address, query, chain }) {
+  if (address && chain) {
+    const data = await fetchJson(
+      `${DEXSCREENER_TOKEN_PAIRS_URL}${encodeURIComponent(chain)}/${encodeURIComponent(address)}`
+    );
+    return Array.isArray(data) ? data : Array.isArray(data?.pairs) ? data.pairs : [];
+  }
+  if (address) {
+    const data = await fetchJson(DEXSCREENER_URL + encodeURIComponent(address));
+    return Array.isArray(data?.pairs) ? data.pairs : [];
+  }
+  const searches = [query];
+  if (chain) searches.push(`${query} ${chain}`);
+  const seen = new Set();
+  const pairs = [];
+  for (const term of searches) {
+    const data = await fetchJson(DEXSCREENER_SEARCH_URL + encodeURIComponent(term));
+    for (const pair of Array.isArray(data?.pairs) ? data.pairs : []) {
+      const key = `${pair.chainId || ""}:${pair.pairAddress || ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pairs.push(pair);
+    }
+  }
+  return pairs;
+}
+
+export async function dexSnapshot(query) {
+  const addressRaw = String(query.address || "").trim();
+  const searchRaw = String(query.q || "").trim();
+  const chainRaw = String(query.chain || "").trim();
+  const chain = chainRaw ? normalizeDexChain(chainRaw) : null;
+
+  if (chainRaw && !chain) {
+    return { status: 400, body: { error: "Unknown chain", supportedChains: DEX_CHAIN_LIST } };
+  }
+  if (!addressRaw && !searchRaw) {
+    return { status: 400, body: { error: "Provide ?address=<tokenAddress> or ?q=<query>" } };
+  }
+
+  if (addressRaw) {
+    if (chain === "solana") {
+      if (!isSolanaAddress(addressRaw)) {
+        return { status: 400, body: { error: "address must be a Solana mint address" } };
+      }
+    } else if (chain) {
+      if (!isEvmAddress(addressRaw)) {
+        return { status: 400, body: { error: "address must be a 0x token address" } };
+      }
+    } else if (!isEvmAddress(addressRaw) && !isSolanaAddress(addressRaw)) {
+      return { status: 400, body: { error: "address must be a 0x token address or Solana mint" } };
+    }
+  }
+
+  const cacheKey = addressRaw
+    ? `addr:${chain || "all"}:${isEvmAddress(addressRaw) ? addressRaw.toLowerCase() : addressRaw}`
+    : `q:${chain || "all"}:${searchRaw.toLowerCase()}`;
+  const cached = cacheGet(dexCache, cacheKey, 30_000);
+  if (cached) return { status: 200, body: cached };
+
+  const pairs = await fetchDexPairs({ address: addressRaw, query: searchRaw, chain });
+  const filtered = pairs
+    .filter((p) => pairInvolvesToken(p, addressRaw))
+    .filter((p) => !chain || String(p.chainId || "").toLowerCase() === chain)
+    .sort((a, b) => num(b.liquidity?.usd) - num(a.liquidity?.usd));
+
+  if (!filtered.length) {
+    return {
+      status: 404,
+      body: {
+        error: "No DexScreener pools found for this query.",
+        address: addressRaw || null,
+        q: searchRaw || null,
+        chain: chain || null,
+      },
+    };
+  }
+
+  const top = filtered[0];
+  const token = addressRaw
+    ? (tokenMatchesAddress(top.baseToken, addressRaw) ? top.baseToken : top.quoteToken)
+    : top.baseToken;
+  const pools = filtered.slice(0, DEX_TOP_POOLS).map((p) => mapDexPool(p, addressRaw || null));
+  const body = {
+    tool: "DexScreener pool snapshot",
+    query: {
+      address: addressRaw || null,
+      q: searchRaw || null,
+      chain: chain || null,
+    },
+    token: token
+      ? { address: token.address || null, name: token.name || null, symbol: token.symbol || null }
+      : null,
+    poolCount: filtered.length,
+    topPools: pools,
+    source: "DexScreener",
+    checkedAt: new Date().toISOString(),
+    note: "Market data only, not financial advice. priceUsd, fdv, and marketCap follow DexScreener and describe the pair's base token.",
+  };
+  return { status: 200, body: cacheSet(dexCache, cacheKey, body) };
+}
+
+// ---------------- Tool 7: pre-trade bundle ----------------
+async function settleSection(label, fn) {
+  try {
+    const result = await fn();
+    if (result && typeof result.status === "number") {
+      if (result.status >= 200 && result.status < 300) {
+        return { ok: true, ...result.body };
+      }
+      return {
+        ok: false,
+        status: result.status,
+        error: result.body?.error || `${label} failed`,
+      };
+    }
+    return { ok: true, ...result };
+  } catch (e) {
+    return { ok: false, error: String(e.message || e) };
+  }
+}
+
+export async function bundleCheck(query) {
+  const addressRaw = String(query.address || "").trim();
+  const chainRaw = String(query.chain || "base").trim().toLowerCase() || "base";
+  const chain = normalizeDexChain(chainRaw);
+
+  if (!chain) {
+    return { status: 400, body: { error: "Unknown chain", supportedChains: DEX_CHAIN_LIST } };
+  }
+  if (!addressRaw) {
+    return { status: 400, body: { error: "address is required" } };
+  }
+  if (chain === "solana") {
+    if (!isSolanaAddress(addressRaw)) {
+      return { status: 400, body: { error: "address must be a Solana mint address" } };
+    }
+  } else if (!isEvmAddress(addressRaw)) {
+    return { status: 400, body: { error: "address must be a 0x token address" } };
+  }
+
+  const [price, safety, dex, gas] = await Promise.all([
+    settleSection("price", () => lookupPrice({ chain, address: addressRaw })),
+    settleSection("safety", () => safetyCheck(chain, addressRaw)),
+    settleSection("dex", () => dexSnapshot({ chain, address: addressRaw })),
+    settleSection("gas", () => gasCheck(chain)),
+  ]);
+
+  return {
+    status: 200,
+    body: {
+      tool: "Pre-trade bundle",
+      chain,
+      address: addressRaw,
+      checkedAt: new Date().toISOString(),
+      price,
+      safety,
+      dex,
+      gas,
+      sources: ["DefiLlama Coins", "GoPlus Security", "DexScreener", "public JSON-RPC"],
+      note: "Combined market and safety data only, not financial advice. Each section reports its own error if an upstream call fails.",
+    },
+  };
+}
+
+function llmsTxt() {
+  return `# Patric's x402 Tools
+
+> Paid crypto data APIs for AI agents. Each paid GET returns HTTP 402 until the caller pays native USDC on Base mainnet with x402 v2.
+
+Base URL: ${PUBLIC_BASE_URL}
+
+- Live storefront: ${PUBLIC_BASE_URL}
+- Network: ${NETWORK} (Base mainnet)
+- Asset: native USDC ${USDC_BASE} (6 decimals)
+- Prices: $0.01 = 10000 atomic USDC, $0.02 = 20000 atomic USDC, $0.03 = 30000 atomic USDC
+- Scheme: exact
+- Facilitator: ${FACILITATOR_URL}
+- Protocol: x402 v2
+- Discovery: unpaid paid-route responses include a payment-required header with an https:// resource URL and extensions.bazaar metadata
+- Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, public JSON-RPC). No paid API keys.
+
+Pay by reading the 402 payment-required header, signing an exact USDC payment on Base, and retrying the same GET with the x402 payment header.
+
+## Paid routes
+
+- [GET /report](${PUBLIC_BASE_URL}/report): $0.01 (10000 atomic USDC). Launchpad fee leaderboard. No query params.
+- [GET /safety](${PUBLIC_BASE_URL}/safety): $0.02 (20000 atomic USDC). Coin safety check. Query: chain=base|ethereum|bsc|arbitrum|polygon|robinhood and address=0x...
+- [GET /price](${PUBLIC_BASE_URL}/price): $0.01 (10000 atomic USDC). Token price lookup. Query: symbol=ETH or chain=base|ethereum|bsc|arbitrum|polygon|solana plus address.
+- [GET /wallet](${PUBLIC_BASE_URL}/wallet): $0.02 (20000 atomic USDC). Wallet security screen. Query: chain=base|ethereum|bsc|arbitrum|polygon and address=0x...
+- [GET /gas](${PUBLIC_BASE_URL}/gas): $0.01 (10000 atomic USDC). EVM gas snapshot. Optional query: chain=base|ethereum|bsc|arbitrum|polygon|all (default base).
+- [GET /dex](${PUBLIC_BASE_URL}/dex): $0.01 (10000 atomic USDC). DexScreener pool snapshot. Query: address=<tokenAddress> or q=<query>, optional chain=base|solana|ethereum|bsc|arbitrum|polygon.
+- [GET /bundle](${PUBLIC_BASE_URL}/bundle): $0.03 (30000 atomic USDC). Pre-trade pack: price, GoPlus safety, DexScreener pools, and EVM gas in one JSON object. Query: address=<tokenAddress> and optional chain=base (default base).
+
+## Free routes
+
+- [GET /](${PUBLIC_BASE_URL}/): service catalog and prices
+- [GET /preview](${PUBLIC_BASE_URL}/preview): free top-3 launchpad preview
+- [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
+- [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
+
+## Example calls
+
+Agents should GET the paid URL, handle HTTP 402, then retry with payment.
+
+    curl -i "${PUBLIC_BASE_URL}/report"
+    curl -i "${PUBLIC_BASE_URL}/safety?chain=base&address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+    curl -i "${PUBLIC_BASE_URL}/price?symbol=ETH"
+    curl -i "${PUBLIC_BASE_URL}/wallet?chain=base&address=0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb"
+    curl -i "${PUBLIC_BASE_URL}/gas?chain=base"
+    curl -i "${PUBLIC_BASE_URL}/dex?address=0x4200000000000000000000000000000000000006&chain=base"
+    curl -i "${PUBLIC_BASE_URL}/bundle?address=0x4200000000000000000000000000000000000006&chain=base"
+    curl -s "${PUBLIC_BASE_URL}/llms.txt"
+    curl -s "${PUBLIC_BASE_URL}/preview"
+
+Market and safety data only. Not financial advice.
+`;
+}
+
 // ---------------- Start the server ----------------
 const major = Number(process.versions.node.split(".")[0]);
 if (major < 18) {
@@ -744,11 +1035,18 @@ app.get("/", (_req, res) => {
       "/price?symbol=ETH": `${PRICE_PRICE} - Token price lookup by symbol or chain+address (DefiLlama + DexScreener)`,
       "/wallet?chain=base&address=0x...": `${WALLET_PRICE} - Wallet security screen: phishing, mixer, sanctions, stealing, honeypot links`,
       "/gas?chain=base": `${GAS_PRICE} - EVM gas snapshot: gwei plus USD cost of a transfer and a swap`,
+      "/dex?address=0x...": `${DEX_PRICE} - DexScreener pool snapshot: liquidity, volume, txns, price, FDV, market cap`,
+      "/bundle?address=0x...&chain=base": `${BUNDLE_PRICE} - Pre-trade pack: price, safety, DEX pools, and gas in one call`,
     },
-    free: ["/", "/preview", "/check"],
+    free: ["/", "/preview", "/check", "/llms.txt"],
     network: NETWORK + " (Base mainnet)",
     payTo,
   });
+});
+
+app.get("/llms.txt", (_req, res) => {
+  res.set("Content-Type", "text/plain; charset=utf-8");
+  res.send(llmsTxt());
 });
 
 app.get("/preview", async (_req, res) => {
@@ -777,7 +1075,22 @@ app.get("/check", async (_req, res) => {
     pricePaywall: await test("/price?symbol=ETH"),
     walletPaywall: await test("/wallet?chain=base&address=0x0000000000000000000000000000000000000001"),
     gasPaywall: await test("/gas?chain=base"),
-    meaning: "If all five say WORKING, your shop is open and charging. Next step: put it online.",
+    dexPaywall: await test("/dex?address=0x4200000000000000000000000000000000000006&chain=base"),
+    bundlePaywall: await test("/bundle?address=0x4200000000000000000000000000000000000006&chain=base"),
+    llmsTxt: await (async () => {
+      try {
+        const r = await fetch(base + "/llms.txt");
+        const text = await r.text();
+        const type = r.headers.get("content-type") || "";
+        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/bundle")) {
+          return "WORKING (free discovery file)";
+        }
+        return `NOT WORKING (got ${r.status} ${type})`;
+      } catch (e) {
+        return `ERROR: ${e.message}`;
+      }
+    })(),
+    meaning: "If all seven paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
   });
 });
 
@@ -952,6 +1265,85 @@ app.use(
           }),
         },
       },
+      "GET /dex": {
+        accepts: [{ scheme: "exact", price: DEX_PRICE, network: NETWORK, payTo }],
+        description:
+          "Live DexScreener pool snapshot. Query: ?address=<tokenAddress> or ?q=<query>, optional ?chain=base|solana|ethereum|bsc|arbitrum|polygon. Returns top pools sorted by liquidity with liquidityUsd, volume24hUsd, txns24h (buys, sells, buySellRatio), priceUsd, priceChange24hPct, fdv, marketCap, dexId, pairAddress, and url.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/dex",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "dex", "liquidity", "volume", "dexscreener"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { address: "0x4200000000000000000000000000000000000006", chain: "base" },
+            inputSchema: {
+              properties: {
+                address: { type: "string", description: "Token contract or Solana mint address" },
+                q: { type: "string", description: "Search query such as a token symbol or name" },
+                chain: { type: "string", description: "Optional chain filter", enum: ["base", "solana", "ethereum", "bsc", "arbitrum", "polygon"] },
+              },
+            },
+            output: {
+              example: {
+                tool: "DexScreener pool snapshot",
+                query: { address: "0x4200000000000000000000000000000000000006", q: null, chain: "base" },
+                token: { address: "0x4200000000000000000000000000000000000006", name: "Wrapped Ether", symbol: "WETH" },
+                poolCount: 10,
+                topPools: [{
+                  chainId: "base",
+                  dexId: "uniswap",
+                  pairAddress: "0x0000000000000000000000000000000000000001",
+                  url: "https://dexscreener.com/base/0x0000000000000000000000000000000000000001",
+                  priceUsd: 1488.23,
+                  priceChange24hPct: -2.36,
+                  liquidityUsd: 250631.78,
+                  volume24hUsd: 1200345.12,
+                  txns24h: { buys: 27358, sells: 29591, buySellRatio: 0.9245 },
+                  fdv: 4595278,
+                  marketCap: 7412177,
+                }],
+                source: "DexScreener",
+                checkedAt: "2026-12-21T22:30:00.000Z",
+                note: "Market data only, not financial advice.",
+              },
+            },
+          }),
+        },
+      },
+      "GET /bundle": {
+        accepts: [{ scheme: "exact", price: BUNDLE_PRICE, network: NETWORK, payTo }],
+        description:
+          "One-call pre-trade pack for trading agents. Query: ?address=<tokenAddress>&chain=base (default chain base). Runs price lookup, GoPlus token safety, DexScreener pool liquidity/volume, and EVM gas estimate in parallel. Each section reports its own error if an upstream call fails.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/bundle",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "bundle", "pretrade", "safety", "liquidity", "gas"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { address: "0x4200000000000000000000000000000000000006", chain: "base" },
+            inputSchema: {
+              properties: {
+                address: { type: "string", description: "Token contract address (0x...) or Solana mint" },
+                chain: { type: "string", description: "Chain name, default base", enum: ["base", "solana", "ethereum", "bsc", "arbitrum", "polygon"] },
+              },
+              required: ["address"],
+            },
+            output: {
+              example: {
+                tool: "Pre-trade bundle",
+                chain: "base",
+                address: "0x4200000000000000000000000000000000000006",
+                checkedAt: "2026-12-21T22:30:00.000Z",
+                price: { ok: true, tool: "Token price lookup", priceUsd: 1488.23, symbol: "WETH" },
+                safety: { ok: true, tool: "Coin safety check", verdict: "PASS" },
+                dex: { ok: true, tool: "DexScreener pool snapshot", poolCount: 10 },
+                gas: { ok: true, tool: "Gas fee snapshot", chain: "base", gasPriceGwei: 0.006 },
+                note: "Combined market and safety data only, not financial advice.",
+              },
+            },
+          }),
+        },
+      },
     },
     new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(
       NETWORK,
@@ -1004,11 +1396,32 @@ app.get("/gas", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log("\nYour x402 tools are running!");
-  console.log(`  1) Self-test (open this first): http://localhost:${PORT}/check`);
-  console.log(`  2) What it is:                  http://localhost:${PORT}/`);
-  console.log(`  3) Free data preview:           http://localhost:${PORT}/preview`);
-  console.log(`  Payments go to: ${payTo} (test network, fake money)`);
-  console.log("Leave this window open. Press Ctrl+C to stop.\n");
+app.get("/dex", async (req, res) => {
+  try {
+    const { status, body } = await dexSnapshot(req.query);
+    res.status(status).json(body);
+  } catch (e) {
+    res.status(502).json({ error: "Could not reach DexScreener right now", detail: String(e.message || e) });
+  }
 });
+
+app.get("/bundle", async (req, res) => {
+  try {
+    const { status, body } = await bundleCheck(req.query);
+    res.status(status).json(body);
+  } catch (e) {
+    res.status(502).json({ error: "Could not build the pre-trade bundle right now", detail: String(e.message || e) });
+  }
+});
+
+const isMain = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  app.listen(PORT, () => {
+    console.log("\nYour x402 tools are running!");
+    console.log(`  1) Self-test (open this first): http://localhost:${PORT}/check`);
+    console.log(`  2) What it is:                  http://localhost:${PORT}/`);
+    console.log(`  3) Free data preview:           http://localhost:${PORT}/preview`);
+    console.log(`  Payments go to: ${payTo} (Base mainnet USDC)`);
+    console.log("Leave this window open. Press Ctrl+C to stop.\n");
+  });
+}
