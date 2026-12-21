@@ -20,6 +20,7 @@ import { stdin as input, stdout as output } from "node:process";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { HTTPFacilitatorClient } from "@x402/core/server";
+import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 
 // ---------------- Settings (test network = fake money) ----------------
 const PORT = 4021;
@@ -267,7 +268,7 @@ app.get("/", (_req, res) => {
       "/safety?chain=base&address=0x...": `${SAFETY_PRICE} - Coin safety check: honeypot, taxes, top-10 holders, dev wallet, locked liquidity`,
     },
     free: ["/", "/preview", "/check"],
-    network: NETWORK + " (Base Sepolia test network)",
+    network: NETWORK + " (Base mainnet)",
     payTo,
   });
 });
@@ -307,12 +308,63 @@ app.use(
         description:
           "Crypto launchpad fee leaderboard from DefiLlama: top 15 launchpads by 7-day fees, market share, biggest 7-day gainers, and Robinhood Chain launchpads.",
         mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/report",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "launchpad", "defillama", "fees", "memecoin"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            output: {
+              example: {
+                report: "Crypto launchpad fee leaderboard",
+                source: "DefiLlama (fees, USD)",
+                generatedAt: "2026-12-21T22:30:00.000Z",
+                launchpadsTracked: 15,
+                totalLaunchpadFees7d: 12345678,
+                top15By7dFees: [{ name: "pump.fun", chains: ["Solana"], fees24h: 904020, fees7d: 7069289, fees30d: 32372041, change7dPct: -6.9, share7dPct: 50.7 }],
+                biggestGainers7d: [{ name: "Pons V3", chains: ["Robinhood Chain"], fees24h: 39135, fees7d: 451851, fees30d: 622397, change7dPct: 174, share7dPct: 3.2 }],
+                robinhoodChainLaunchpads: [],
+                note: "Data only, not financial advice.",
+              },
+            },
+          }),
+        },
       },
       "GET /safety": {
         accepts: [{ scheme: "exact", price: SAFETY_PRICE, network: NETWORK, payTo }],
         description:
           "Coin safety check before you buy. Query: ?chain=base|ethereum|bsc|arbitrum|polygon|robinhood&address=0x... Returns PASS/CAUTION/SKIP with reasons: honeypot, buy/sell tax, top-10 holder %, dev wallet %, locked liquidity, owner powers.",
         mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/safety",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "token safety", "honeypot", "rug check", "goplus"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { chain: "base", address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
+            inputSchema: {
+              properties: {
+                chain: { type: "string", description: "Chain name", enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "robinhood", "robinhood-chain"] },
+                address: { type: "string", description: "Token contract address (0x...)", pattern: "^0x[a-fA-F0-9]{40}$" },
+              },
+              required: ["chain", "address"],
+            },
+            output: {
+              example: {
+                tool: "Coin safety check",
+                chain: "base",
+                address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                checkedAt: "2026-12-21T22:30:00.000Z",
+                verdict: "PASS",
+                plainEnglish: "Passed the safety filter. Still do your own research.",
+                redFlags: [],
+                warnings: [],
+                goodSigns: ["Low tax: buy 0%, sell 0%."],
+                stats: { name: "USD Coin", symbol: "USDC", holderCount: 1000000, top10HoldersPct: 15.2, devPct: 0, buyTaxPct: 0, sellTaxPct: 0 },
+                source: "GoPlus Security + Patric's filter",
+                note: "Safety screen only, not financial advice.",
+              },
+            },
+          }),
+        },
       },
     },
     new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(
