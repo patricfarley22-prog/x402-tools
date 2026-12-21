@@ -1,0 +1,19 @@
+{
+  "name": "x402-launchpad-report",
+  "version": "1.0.0",
+  "description": "Patric's x402 Tools: AI agents pay cents (test money) for a launchpad fee report and a coin safety check.",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@x402/core": "latest",
+    "@x402/evm": "latest",
+    "@x402/express": "latest",
+    "express": "^4.21.2"
+  }
+}
