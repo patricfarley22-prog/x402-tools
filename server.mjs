@@ -23,8 +23,8 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 
 // ---------------- Settings (test network = fake money) ----------------
 const PORT = 4021;
-const NETWORK = "eip155:84532"; // Base Sepolia test network
-const FACILITATOR_URL = "https://x402.org/facilitator"; // free public test facilitator
+const NETWORK = "eip155:8453"; // Base mainnet
+const FACILITATOR_URL = "https://facilitator.payai.network"; // free public mainnet facilitator (no API key required)
 const REPORT_PRICE = "$0.01";
 const SAFETY_PRICE = "$0.02";
 const CACHE_MINUTES = 10;
