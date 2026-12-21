@@ -3,11 +3,14 @@
 // FREE pages:
 //   GET /          -> what this service is
 //   GET /preview   -> top 3 launchpads (checks the data works)
-//   GET /check     -> self-test: confirms both paywalls are working
+//   GET /check     -> self-test: confirms all paywalls are working
 //
-// PAID pages (test USDC on Base Sepolia, fake money):
+// PAID pages (USDC on Base mainnet):
 //   GET /report                              $0.01  launchpad fee leaderboard
 //   GET /safety?chain=base&address=0x...     $0.02  coin safety check (your filter)
+//   GET /price?symbol=ETH                    $0.01  token price lookup
+//   GET /wallet?chain=base&address=0x...     $0.02  wallet security screen
+//   GET /gas?chain=base                      $0.01  EVM gas fee snapshot
 //
 // Nothing to edit. Double-click the START file for your computer.
 // The first time, it asks for the PUBLIC wallet address that should get paid.
@@ -23,11 +26,14 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 
 // ---------------- Settings (test network = fake money) ----------------
-const PORT = 4021;
+const PORT = Number(process.env.PORT) || 4021;
 const NETWORK = "eip155:8453"; // Base mainnet
 const FACILITATOR_URL = "https://facilitator.payai.network"; // free public mainnet facilitator (no API key required)
 const REPORT_PRICE = "$0.01";
 const SAFETY_PRICE = "$0.02";
+const PRICE_PRICE = "$0.01";
+const WALLET_PRICE = "$0.02";
+const GAS_PRICE = "$0.01";
 const CACHE_MINUTES = 10;
 const ADDRESS_FILE = new URL("./payto.txt", import.meta.url);
 const LLAMA_URL =
@@ -250,6 +256,475 @@ async function safetyCheck(chainName, address) {
   };
 }
 
+// ---------------- Shared helpers for the new tools ----------------
+const SOLANA_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const PRICE_CHAINS = {
+  ethereum: "ethereum",
+  eth: "ethereum",
+  bsc: "bsc",
+  bnb: "bsc",
+  base: "base",
+  arbitrum: "arbitrum",
+  polygon: "polygon",
+  matic: "polygon",
+  solana: "solana",
+  sol: "solana",
+};
+const WALLET_CHAINS = {
+  ethereum: 1,
+  eth: 1,
+  bsc: 56,
+  bnb: 56,
+  base: 8453,
+  arbitrum: 42161,
+  polygon: 137,
+};
+const SYMBOL_IDS = {
+  BTC: "coingecko:bitcoin",
+  BITCOIN: "coingecko:bitcoin",
+  ETH: "coingecko:ethereum",
+  ETHEREUM: "coingecko:ethereum",
+  WETH: "coingecko:weth",
+  SOL: "coingecko:solana",
+  SOLANA: "coingecko:solana",
+  USDC: "coingecko:usd-coin",
+  USDT: "coingecko:tether",
+  DAI: "coingecko:dai",
+  BNB: "coingecko:binancecoin",
+  BSC: "coingecko:binancecoin",
+  MATIC: "coingecko:polygon-ecosystem-token",
+  POL: "coingecko:polygon-ecosystem-token",
+};
+const GOPLUS_ADDRESS_URL = "https://api.gopluslabs.io/api/v1/address_security/";
+const LLAMA_COINS_URL = "https://coins.llama.fi/prices/current/";
+const LLAMA_PCT_URL = "https://coins.llama.fi/percentage/";
+const DEXSCREENER_URL = "https://api.dexscreener.com/latest/dex/tokens/";
+const GAS_CHAINS = {
+  base: { rpc: "https://mainnet.base.org", nativeId: "coingecko:ethereum", nativeSymbol: "ETH" },
+  ethereum: { rpc: "https://ethereum-rpc.publicnode.com", nativeId: "coingecko:ethereum", nativeSymbol: "ETH" },
+  bsc: { rpc: "https://bsc-dataseed.binance.org", nativeId: "coingecko:binancecoin", nativeSymbol: "BNB" },
+  arbitrum: { rpc: "https://arb1.arbitrum.io/rpc", nativeId: "coingecko:ethereum", nativeSymbol: "ETH" },
+  polygon: { rpc: "https://polygon-bor-rpc.publicnode.com", nativeId: "coingecko:polygon-ecosystem-token", nativeSymbol: "POL" },
+};
+
+const priceCache = new Map();
+const walletCache = new Map();
+const gasCache = new Map();
+let nativePriceCache = { at: 0, data: null };
+
+function cacheGet(map, key, ttlMs) {
+  const hit = map.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.data;
+  return null;
+}
+function cacheSet(map, key, data) {
+  map.set(key, { at: Date.now(), data });
+  return data;
+}
+
+async function fetchJson(url, timeoutMs = 8000) {
+  const res = await fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
+  return res.json();
+}
+
+function round(n, digits = 6) {
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  const f = 10 ** digits;
+  return Math.round(n * f) / f;
+}
+
+function isEvmAddress(address) {
+  return ADDRESS_RE.test(String(address || ""));
+}
+function isSolanaAddress(address) {
+  return SOLANA_RE.test(String(address || ""));
+}
+
+// ---------------- Tool 3: token price lookup (DefiLlama + DexScreener) ----------------
+function sameTokenAddress(a, b) {
+  const left = String(a || "");
+  const right = String(b || "");
+  if (left.startsWith("0x") || right.startsWith("0x")) return left.toLowerCase() === right.toLowerCase();
+  return left === right;
+}
+
+function pickDexPair(pairs, chain, address) {
+  const asBase = (pairs || []).filter((p) => sameTokenAddress(p.baseToken?.address, address));
+  const onChain = chain ? asBase.filter((p) => String(p.chainId || "").toLowerCase() === chain) : asBase;
+  const pool = onChain.length ? onChain : asBase;
+  pool.sort((a, b) => num(b.liquidity?.usd) - num(a.liquidity?.usd));
+  return pool[0] || null;
+}
+
+function llamaCoinPath(coinId) {
+  return String(coinId)
+    .split(",")
+    .map((id) => {
+      const i = id.indexOf(":");
+      if (i === -1) return encodeURIComponent(id);
+      return `${encodeURIComponent(id.slice(0, i))}:${encodeURIComponent(id.slice(i + 1))}`;
+    })
+    .join(",");
+}
+
+async function llamaPrice(coinId) {
+  const data = await fetchJson(LLAMA_COINS_URL + llamaCoinPath(coinId));
+  const coins = data && data.coins ? data.coins : {};
+  return coins[coinId] || coins[Object.keys(coins)[0]] || null;
+}
+
+async function llamaChange24h(coinId) {
+  try {
+    const data = await fetchJson(`${LLAMA_PCT_URL}${llamaCoinPath(coinId)}?period=24h`);
+    const coins = data && data.coins ? data.coins : {};
+    const v = coins[coinId] ?? coins[Object.keys(coins)[0]];
+    return typeof v === "number" && Number.isFinite(v) ? round(v, 2) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function dexScreenerToken(address, chain) {
+  try {
+    const data = await fetchJson(DEXSCREENER_URL + encodeURIComponent(address));
+    return pickDexPair(data.pairs, chain, address);
+  } catch {
+    return null;
+  }
+}
+
+function priceBody({ query, priceUsd, symbol, decimals, confidence, change24hPct, liquidityUsd, volume24hUsd, source }) {
+  return {
+    tool: "Token price lookup",
+    query,
+    priceUsd,
+    symbol: symbol || null,
+    decimals: decimals ?? null,
+    confidence: confidence ?? null,
+    change24hPct: change24hPct ?? null,
+    liquidityUsd: liquidityUsd ?? null,
+    volume24hUsd: volume24hUsd ?? null,
+    source,
+    checkedAt: new Date().toISOString(),
+    note: "Market data only, not financial advice.",
+  };
+}
+
+async function lookupPrice(query) {
+  const symbolRaw = String(query.symbol || "").trim();
+  const chainRaw = String(query.chain || "").trim().toLowerCase();
+  const addressRaw = String(query.address || "").trim();
+
+  if (chainRaw || addressRaw) {
+    const chain = PRICE_CHAINS[chainRaw];
+    if (!chain) {
+      return { status: 400, body: { error: "Unknown chain", supportedChains: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana"] } };
+    }
+    if (!addressRaw) {
+      return { status: 400, body: { error: "address is required when chain is set" } };
+    }
+    if (chain === "solana") {
+      if (!isSolanaAddress(addressRaw)) {
+        return { status: 400, body: { error: "address must be a Solana mint address" } };
+      }
+    } else if (!isEvmAddress(addressRaw)) {
+      return { status: 400, body: { error: "address must be a 0x token address" } };
+    }
+
+    const cacheKey = `token:${chain}:${chain === "solana" ? addressRaw : addressRaw.toLowerCase()}`;
+    const cached = cacheGet(priceCache, cacheKey, 60_000);
+    if (cached) return { status: 200, body: cached };
+
+    const llamaId = `${chain}:${chain === "solana" ? addressRaw : addressRaw.toLowerCase()}`;
+    let llama = null;
+    try {
+      llama = await llamaPrice(llamaId);
+    } catch {
+      llama = null;
+    }
+    const dex = await dexScreenerToken(addressRaw, chain);
+    const changeFromLlama = llama ? await llamaChange24h(llamaId) : null;
+    const changeFromDex = dex && dex.priceChange && typeof dex.priceChange.h24 === "number" ? dex.priceChange.h24 : null;
+
+    if (llama && typeof llama.price === "number") {
+      const body = priceBody({
+        query: { chain, address: addressRaw },
+        priceUsd: llama.price,
+        symbol: llama.symbol || dex?.baseToken?.symbol || null,
+        decimals: llama.decimals ?? null,
+        confidence: llama.confidence ?? null,
+        change24hPct: changeFromLlama ?? changeFromDex,
+        liquidityUsd: dex ? num(dex.liquidity?.usd) || null : null,
+        volume24hUsd: dex ? num(dex.volume?.h24) || null : null,
+        source: dex ? "DefiLlama Coins + DexScreener" : "DefiLlama Coins",
+      });
+      return { status: 200, body: cacheSet(priceCache, cacheKey, body) };
+    }
+
+    if (dex && dex.priceUsd) {
+      const body = priceBody({
+        query: { chain, address: addressRaw },
+        priceUsd: num(dex.priceUsd),
+        symbol: dex.baseToken?.symbol || null,
+        decimals: null,
+        confidence: null,
+        change24hPct: changeFromDex,
+        liquidityUsd: num(dex.liquidity?.usd) || null,
+        volume24hUsd: num(dex.volume?.h24) || null,
+        source: "DexScreener",
+      });
+      return { status: 200, body: cacheSet(priceCache, cacheKey, body) };
+    }
+
+    return { status: 404, body: { error: "Price not found for this token.", chain, address: addressRaw } };
+  }
+
+  if (!symbolRaw) {
+    return {
+      status: 400,
+      body: { error: "Provide ?symbol=ETH or ?chain=base&address=0x..." },
+    };
+  }
+
+  const symbol = symbolRaw.toUpperCase();
+  const coinId = SYMBOL_IDS[symbol] || `coingecko:${symbolRaw.toLowerCase()}`;
+  const cacheKey = `symbol:${coinId}`;
+  const cached = cacheGet(priceCache, cacheKey, 60_000);
+  if (cached) return { status: 200, body: cached };
+
+  let llama = null;
+  try {
+    llama = await llamaPrice(coinId);
+  } catch {
+    llama = null;
+  }
+  if (!llama || typeof llama.price !== "number") {
+    return { status: 404, body: { error: "Price not found for this symbol.", symbol: symbolRaw } };
+  }
+  const body = priceBody({
+    query: { symbol },
+    priceUsd: llama.price,
+    symbol: llama.symbol || symbol,
+    decimals: llama.decimals ?? null,
+    confidence: llama.confidence ?? null,
+    change24hPct: await llamaChange24h(coinId),
+    liquidityUsd: null,
+    volume24hUsd: null,
+    source: "DefiLlama Coins",
+  });
+  return { status: 200, body: cacheSet(priceCache, cacheKey, body) };
+}
+
+// ---------------- Tool 4: wallet security screen (GoPlus Address Security) ----------------
+const WALLET_FLAGGED = [
+  ["phishing_activities", "Phishing activity"],
+  ["stealing_attack", "Stealing attack"],
+  ["honeypot_related_address", "Related to a honeypot or scam token"],
+  ["darkweb_transactions", "Dark web transactions"],
+  ["cybercrime", "Cybercrime"],
+  ["money_laundering", "Money laundering"],
+  ["sanctioned", "Sanctioned address"],
+  ["mixer", "Coin mixer"],
+  ["fake_kyc", "Fake KYC"],
+  ["blackmail_activities", "Blackmail activity"],
+  ["financial_crime", "Financial crime"],
+];
+const WALLET_CAUTION = [
+  ["blacklist_doubt", "Suspected malicious / blacklisted"],
+  ["malicious_mining_activities", "Malicious mining activity"],
+  ["gas_abuse", "Gas abuse"],
+  ["fake_token", "Fake token"],
+  ["fake_standard_interface", "Fake standard interface"],
+  ["reinit", "Contract can be redeployed / reinitialized"],
+];
+
+export function judgeWallet(t) {
+  const flags = [];
+  let flagged = false;
+  let caution = false;
+
+  for (const [key, label] of WALLET_FLAGGED) {
+    if (yes(t[key])) {
+      flags.push(label);
+      flagged = true;
+    }
+  }
+  for (const [key, label] of WALLET_CAUTION) {
+    if (yes(t[key])) {
+      flags.push(label);
+      caution = true;
+    }
+  }
+  const maliciousCreated = num(t.number_of_malicious_contracts_created);
+  if (maliciousCreated > 0) {
+    flags.push(`Created ${maliciousCreated} malicious contract${maliciousCreated === 1 ? "" : "s"}`);
+    flagged = true;
+  }
+
+  const verdict = flagged ? "FLAGGED" : caution ? "CAUTION" : "CLEAN";
+  return {
+    verdict,
+    plainEnglish:
+      verdict === "FLAGGED" ? "This address has serious security flags. Do not interact." :
+      verdict === "CAUTION" ? "No severe flags, but this address looks suspicious. Check the warnings first." :
+      "No known security flags from GoPlus. Still do your own research.",
+    flags,
+  };
+}
+
+async function walletCheck(chainName, address) {
+  const chain = String(chainName || "").toLowerCase();
+  const chainId = WALLET_CHAINS[chain];
+  if (!chainId) {
+    return { status: 400, body: { error: "Unknown chain", supportedChains: ["base", "ethereum", "bsc", "arbitrum", "polygon"] } };
+  }
+  if (!isEvmAddress(address)) {
+    return { status: 400, body: { error: "address must be a 0x wallet address" } };
+  }
+
+  const cacheKey = `${chain}:${String(address).toLowerCase()}`;
+  const cached = cacheGet(walletCache, cacheKey, 5 * 60_000);
+  if (cached) return { status: 200, body: cached };
+
+  const res = await fetch(`${GOPLUS_ADDRESS_URL}${address}?chain_id=${chainId}`, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`GoPlus returned HTTP ${res.status}`);
+  const data = await res.json();
+  const t = data && data.result ? data.result : null;
+  if (!t) {
+    return { status: 404, body: { error: "No security data for this address.", chain, address } };
+  }
+
+  const body = {
+    tool: "Wallet security screen",
+    chain,
+    address,
+    ...judgeWallet(t),
+    checkedAt: new Date().toISOString(),
+    source: "GoPlus Address Security",
+    note: "Security screen only, not financial advice.",
+  };
+  return { status: 200, body: cacheSet(walletCache, cacheKey, body) };
+}
+
+// ---------------- Tool 5: EVM gas snapshot (public RPC + DefiLlama) ----------------
+function hexToBigInt(hex) {
+  if (typeof hex !== "string" || !hex.startsWith("0x")) return null;
+  try {
+    return BigInt(hex);
+  } catch {
+    return null;
+  }
+}
+
+async function rpcCall(url, method, timeoutMs = 4000) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [] }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message || "RPC error");
+  return data.result;
+}
+
+async function getNativePrices() {
+  if (nativePriceCache.data && Date.now() - nativePriceCache.at < 5 * 60_000) return nativePriceCache.data;
+  const ids = ["coingecko:ethereum", "coingecko:binancecoin", "coingecko:polygon-ecosystem-token"];
+  const data = await fetchJson(LLAMA_COINS_URL + llamaCoinPath(ids.join(",")));
+  const coins = data && data.coins ? data.coins : {};
+  const prices = {
+    "coingecko:ethereum": coins["coingecko:ethereum"]?.price ?? null,
+    "coingecko:binancecoin": coins["coingecko:binancecoin"]?.price ?? null,
+    "coingecko:polygon-ecosystem-token": coins["coingecko:polygon-ecosystem-token"]?.price ?? null,
+  };
+  nativePriceCache = { at: Date.now(), data: prices };
+  return prices;
+}
+
+function feeEstimate(gasPriceWei, gasUnits, nativePriceUsd) {
+  if (gasPriceWei === null) return { gas: gasUnits, native: null, usd: null };
+  const native = Number(gasPriceWei * BigInt(gasUnits)) / 1e18;
+  return {
+    gas: gasUnits,
+    native: round(native, 12),
+    usd: nativePriceUsd == null ? null : round(native * nativePriceUsd, 6),
+  };
+}
+
+async function snapshotGas(chainName) {
+  const chain = GAS_CHAINS[chainName];
+  const cacheKey = chainName;
+  const cached = cacheGet(gasCache, cacheKey, 15_000);
+  if (cached) return cached;
+
+  const [gasHex, priorityHex, prices] = await Promise.all([
+    rpcCall(chain.rpc, "eth_gasPrice", 4000),
+    rpcCall(chain.rpc, "eth_maxPriorityFeePerGas", 4000).catch(() => null),
+    getNativePrices(),
+  ]);
+  const gasPriceWei = hexToBigInt(gasHex);
+  const priorityWei = hexToBigInt(priorityHex);
+  const nativePriceUsd = prices[chain.nativeId] ?? null;
+  const body = {
+    chain: chainName,
+    nativeSymbol: chain.nativeSymbol,
+    nativePriceUsd,
+    gasPriceGwei: gasPriceWei === null ? null : round(Number(gasPriceWei) / 1e9, 6),
+    maxPriorityFeeGwei: priorityWei === null ? null : round(Number(priorityWei) / 1e9, 6),
+    transfer: feeEstimate(gasPriceWei, 21000, nativePriceUsd),
+    swap: feeEstimate(gasPriceWei, 150000, nativePriceUsd),
+    source: "public JSON-RPC + DefiLlama",
+  };
+  return cacheSet(gasCache, cacheKey, body);
+}
+
+async function gasCheck(chainName) {
+  const raw = String(chainName || "base").trim().toLowerCase() || "base";
+  if (raw === "all") {
+    const names = Object.keys(GAS_CHAINS);
+    const settled = await Promise.allSettled(names.map((name) => snapshotGas(name)));
+    const chains = {};
+    names.forEach((name, i) => {
+      const item = settled[i];
+      chains[name] = item.status === "fulfilled" ? item.value : { chain: name, error: String(item.reason?.message || item.reason) };
+    });
+    return {
+      status: 200,
+      body: {
+        tool: "Gas fee snapshot",
+        chain: "all",
+        chains,
+        checkedAt: new Date().toISOString(),
+        note: "Estimates only, not financial advice.",
+      },
+    };
+  }
+
+  const alias = raw === "eth" ? "ethereum" : raw === "bnb" ? "bsc" : raw === "matic" ? "polygon" : raw;
+  if (!GAS_CHAINS[alias]) {
+    return { status: 400, body: { error: "Unknown chain", supportedChains: ["base", "ethereum", "bsc", "arbitrum", "polygon", "all"] } };
+  }
+  const snap = await snapshotGas(alias);
+  return {
+    status: 200,
+    body: {
+      tool: "Gas fee snapshot",
+      ...snap,
+      checkedAt: new Date().toISOString(),
+      note: "Estimates only, not financial advice.",
+    },
+  };
+}
+
 // ---------------- Start the server ----------------
 const major = Number(process.versions.node.split(".")[0]);
 if (major < 18) {
@@ -266,6 +741,9 @@ app.get("/", (_req, res) => {
     tools: {
       "/report": `${REPORT_PRICE} - Crypto launchpad fee leaderboard (DefiLlama data)`,
       "/safety?chain=base&address=0x...": `${SAFETY_PRICE} - Coin safety check: honeypot, taxes, top-10 holders, dev wallet, locked liquidity`,
+      "/price?symbol=ETH": `${PRICE_PRICE} - Token price lookup by symbol or chain+address (DefiLlama + DexScreener)`,
+      "/wallet?chain=base&address=0x...": `${WALLET_PRICE} - Wallet security screen: phishing, mixer, sanctions, stealing, honeypot links`,
+      "/gas?chain=base": `${GAS_PRICE} - EVM gas snapshot: gwei plus USD cost of a transfer and a swap`,
     },
     free: ["/", "/preview", "/check"],
     network: NETWORK + " (Base mainnet)",
@@ -296,7 +774,10 @@ app.get("/check", async (_req, res) => {
   res.json({
     reportPaywall: await test("/report"),
     safetyPaywall: await test("/safety?chain=base&address=0x0000000000000000000000000000000000000001"),
-    meaning: "If both say WORKING, your shop is open and charging. Next step: put it online.",
+    pricePaywall: await test("/price?symbol=ETH"),
+    walletPaywall: await test("/wallet?chain=base&address=0x0000000000000000000000000000000000000001"),
+    gasPaywall: await test("/gas?chain=base"),
+    meaning: "If all five say WORKING, your shop is open and charging. Next step: put it online.",
   });
 });
 
@@ -366,6 +847,111 @@ app.use(
           }),
         },
       },
+      "GET /price": {
+        accepts: [{ scheme: "exact", price: PRICE_PRICE, network: NETWORK, payTo }],
+        description:
+          "Token price lookup. Query: ?symbol=ETH|BTC|SOL|USDC|... or ?chain=base|ethereum|bsc|arbitrum|polygon|solana&address=0x... (Solana mint). Returns USD price, 24h change, liquidity, and volume from DefiLlama with DexScreener fallback.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/price",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "price", "token", "defillama", "dexscreener"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { symbol: "ETH" },
+            inputSchema: {
+              properties: {
+                symbol: { type: "string", description: "Ticker such as ETH, BTC, SOL, USDC" },
+                chain: { type: "string", description: "Chain name", enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana"] },
+                address: { type: "string", description: "Token contract or Solana mint address" },
+              },
+            },
+            output: {
+              example: {
+                tool: "Token price lookup",
+                query: { symbol: "ETH" },
+                priceUsd: 1488.23,
+                symbol: "ETH",
+                decimals: null,
+                confidence: 0.999,
+                change24hPct: -2.36,
+                liquidityUsd: null,
+                volume24hUsd: null,
+                source: "DefiLlama Coins",
+                checkedAt: "2026-12-21T22:30:00.000Z",
+                note: "Market data only, not financial advice.",
+              },
+            },
+          }),
+        },
+      },
+      "GET /wallet": {
+        accepts: [{ scheme: "exact", price: WALLET_PRICE, network: NETWORK, payTo }],
+        description:
+          "Wallet security screen. Query: ?chain=base|ethereum|bsc|arbitrum|polygon&address=0x... Returns CLEAN/CAUTION/FLAGGED from GoPlus Address Security: phishing, stealing, blacklist, honeypot links, darkweb, cybercrime, money laundering, sanctions, mixer, fake KYC.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/wallet",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "wallet", "security", "screening", "goplus"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { chain: "base", address: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb" },
+            inputSchema: {
+              properties: {
+                chain: { type: "string", description: "Chain name", enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon"] },
+                address: { type: "string", description: "Wallet address (0x...)", pattern: "^0x[a-fA-F0-9]{40}$" },
+              },
+              required: ["chain", "address"],
+            },
+            output: {
+              example: {
+                tool: "Wallet security screen",
+                chain: "base",
+                address: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
+                verdict: "CLEAN",
+                plainEnglish: "No known security flags from GoPlus. Still do your own research.",
+                flags: [],
+                checkedAt: "2026-12-21T22:30:00.000Z",
+                source: "GoPlus Address Security",
+                note: "Security screen only, not financial advice.",
+              },
+            },
+          }),
+        },
+      },
+      "GET /gas": {
+        accepts: [{ scheme: "exact", price: GAS_PRICE, network: NETWORK, payTo }],
+        description:
+          "EVM gas fee snapshot. Optional query: ?chain=base|ethereum|bsc|arbitrum|polygon|all (default base). Returns gas price in gwei and estimated USD cost of a 21,000-gas transfer and a 150,000-gas swap.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/gas",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "gas", "fees", "rpc", "evm"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { chain: "base" },
+            inputSchema: {
+              properties: {
+                chain: { type: "string", description: "Chain name, or all", enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "all"] },
+              },
+            },
+            output: {
+              example: {
+                tool: "Gas fee snapshot",
+                chain: "base",
+                nativeSymbol: "ETH",
+                nativePriceUsd: 1488.23,
+                gasPriceGwei: 0.006,
+                maxPriorityFeeGwei: 0.001,
+                transfer: { gas: 21000, native: 0.000000126, usd: 0.000188 },
+                swap: { gas: 150000, native: 0.0000009, usd: 0.001339 },
+                source: "public JSON-RPC + DefiLlama",
+                checkedAt: "2026-12-21T22:30:00.000Z",
+                note: "Estimates only, not financial advice.",
+              },
+            },
+          }),
+        },
+      },
     },
     new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(
       NETWORK,
@@ -388,6 +974,33 @@ app.get("/safety", async (req, res) => {
     res.status(status).json(body);
   } catch (e) {
     res.status(502).json({ error: "Could not reach GoPlus right now", detail: String(e.message || e) });
+  }
+});
+
+app.get("/price", async (req, res) => {
+  try {
+    const { status, body } = await lookupPrice(req.query);
+    res.status(status).json(body);
+  } catch (e) {
+    res.status(502).json({ error: "Could not reach price APIs right now", detail: String(e.message || e) });
+  }
+});
+
+app.get("/wallet", async (req, res) => {
+  try {
+    const { status, body } = await walletCheck(req.query.chain, req.query.address);
+    res.status(status).json(body);
+  } catch (e) {
+    res.status(502).json({ error: "Could not reach GoPlus right now", detail: String(e.message || e) });
+  }
+});
+
+app.get("/gas", async (req, res) => {
+  try {
+    const { status, body } = await gasCheck(req.query.chain);
+    res.status(status).json(body);
+  } catch (e) {
+    res.status(502).json({ error: "Could not reach public RPC or DefiLlama right now", detail: String(e.message || e) });
   }
 });
 
