@@ -18,8 +18,8 @@ Usage:
 What you need:
   - Node 18+
   - A Base mainnet wallet private key in BUYER_PRIVATE_KEY (never commit this)
-  - At least ~$0.20 USDC on that wallet
-    (the 9 routes cost $0.16 USDC total: 0.01+0.02+0.01+0.02+0.01+0.01+0.03+0.03+0.02)
+  - At least ~$0.25 USDC on that wallet
+    (the 10 routes cost $0.21 USDC total: 0.01+0.02+0.01+0.02+0.01+0.01+0.03+0.03+0.02+0.05)
   - Payments settle back to payTo ${PAY_TO}
 
 The script pays:
@@ -32,6 +32,7 @@ The script pays:
   GET /bundle?address=${WETH_BASE}&chain=base
   GET /audit?token=${WETH_BASE}&chain=base
   GET /launches?chain=all&minLiquidity=10000
+  GET /deep-audit?token=${WETH_BASE}&chain=base
 `);
 }
 
@@ -73,6 +74,7 @@ function paidRoutes(baseUrl) {
     { name: "/bundle", url: `${baseUrl}/bundle?address=${WETH_BASE}&chain=base` },
     { name: "/audit", url: `${baseUrl}/audit?token=${WETH_BASE}&chain=base` },
     { name: "/launches", url: `${baseUrl}/launches?chain=all&minLiquidity=10000` },
+    { name: "/deep-audit", url: `${baseUrl}/deep-audit?token=${WETH_BASE}&chain=base` },
   ];
 }
 
@@ -149,5 +151,5 @@ if (failed) {
   process.exit(1);
 }
 
-console.log("\nAll 9 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
+console.log("\nAll 10 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
 console.log(`Check: https://facilitator.payai.network/discovery/resources?payTo=${PAY_TO}`);
