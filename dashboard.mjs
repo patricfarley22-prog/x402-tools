@@ -21,7 +21,7 @@ export function catalogJson({ payTo, network, prices }) {
       "/audit?token=0x...&chain=base": `${prices.audit} - Solana + Base token safety/rug audit: liquidity, authorities or honeypot/tax flags, holders, risk level`,
       "/launches?chain=all&minLiquidity=10000": `${prices.launches} - Pre-screened fresh Base & Solana launches: pair age, liquidity, volume, buy/sell ratio, safety flags`,
     },
-    free: ["/", "/preview", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/logo.png", "/favicon.ico"],
+    free: ["/", "/preview", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/stats", "/logo.png", "/favicon.ico", "/bazaar-status"],
     network: network + " (Base mainnet)",
     payTo,
   };

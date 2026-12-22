@@ -58,6 +58,8 @@ describe("HTTP discovery, paywalls, and free routes", () => {
       ["/llms.txt", "text/plain"],
       ["/openapi.json", "application/json"],
       ["/.well-known/x402", "application/json"],
+      ["/.well-known/x402.json", "application/json"],
+      ["/stats", "application/json"],
       ["/logo.png", "image/png"],
       ["/favicon.ico", "image/"],
     ];
@@ -89,6 +91,8 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     }
     assert.ok(catalog.free.includes("/openapi.json"));
     assert.ok(catalog.free.includes("/.well-known/x402"));
+    assert.ok(catalog.free.includes("/.well-known/x402.json"));
+    assert.ok(catalog.free.includes("/stats"));
   });
 
   it("OpenAPI and well-known documents cover all 9 paid routes", async () => {
@@ -119,6 +123,68 @@ describe("HTTP discovery, paywalls, and free routes", () => {
       assert.equal(payload.accepts[0].payTo.toLowerCase(), "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb");
       assert.ok(payload.resource.url.startsWith("https://x402-tools.onrender.com/"));
       assert.ok(payload.extensions?.bazaar, `${path} missing bazaar metadata`);
+    }
+  });
+
+  it("serves /.well-known/x402.json with the same payload and headers as /.well-known/x402", async () => {
+    const canonical = await fetch(BASE + "/.well-known/x402");
+    const alias = await fetch(BASE + "/.well-known/x402.json");
+    assert.equal(canonical.status, 200);
+    assert.equal(alias.status, 200);
+    assert.equal(alias.headers.get("content-type"), canonical.headers.get("content-type"));
+    assert.equal(alias.headers.get("cache-control"), canonical.headers.get("cache-control"));
+    assert.equal(alias.headers.get("access-control-allow-origin"), canonical.headers.get("access-control-allow-origin"));
+    const canonicalBody = await canonical.json();
+    const aliasBody = await alias.json();
+    delete canonicalBody.updated;
+    delete aliasBody.updated;
+    assert.deepEqual(aliasBody, canonicalBody);
+    assert.equal(aliasBody.resources.length, 9);
+  });
+
+  it("exposes free GET /stats and counts discovery hits plus unpaid 402s", async () => {
+    const beforeRes = await fetch(BASE + "/stats");
+    assert.equal(beforeRes.status, 200);
+    assert.equal(beforeRes.headers.get("cache-control"), "no-store");
+    const before = await beforeRes.json();
+    assert.ok(before.startedAt);
+    assert.equal(typeof before.uptimeSeconds, "number");
+    assert.ok(before.discovery);
+    assert.ok(before.paidRoutes);
+    assert.ok(before.totals);
+
+    const discoveryBefore = before.discovery["/llms.txt"] || 0;
+    const unpaidBefore = before.paidRoutes["/report"].unpaid402 || 0;
+    const statsHitsNote = JSON.stringify(before);
+
+    await fetch(BASE + "/llms.txt");
+    const unpaid = await fetch(BASE + "/report");
+    assert.equal(unpaid.status, 402);
+
+    const afterRes = await fetch(BASE + "/stats");
+    assert.equal(afterRes.status, 200);
+    assert.equal(afterRes.headers.get("cache-control"), "no-store");
+    const after = await afterRes.json();
+    assert.equal(after.discovery["/llms.txt"], discoveryBefore + 1);
+    assert.equal(after.paidRoutes["/report"].unpaid402, unpaidBefore + 1);
+    assert.equal(after.paidRoutes["/report"].priceUsd, 0.01);
+    assert.ok(after.totals.discoveryHits >= before.totals.discoveryHits + 1);
+    assert.ok(after.totals.unpaid402 >= before.totals.unpaid402 + 1);
+    assert.equal(typeof after.totals.conversionRatePct, "number");
+    assert.equal(typeof after.totals.estimatedRevenueUsd, "number");
+    assert.equal(statsHitsNote.includes("127.0.0.1"), false);
+    assert.equal(JSON.stringify(after).toLowerCase().includes("payment-signature"), false);
+
+    const paidStillGated = await fetch(BASE + "/report");
+    assert.equal(paidStillGated.status, 402);
+  });
+
+  it("lists /stats as a free OpenAPI route with contact email and empty security", async () => {
+    const spec = await (await fetch(BASE + "/openapi.json")).json();
+    assert.equal(spec.info.contact.email, "patric-farley22-enf7tt@mail.grokbot.com");
+    for (const path of ["/", "/preview", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/bazaar-status", "/stats", "/logo.png", "/favicon.ico"]) {
+      assert.ok(spec.paths[path], path);
+      assert.deepEqual(spec.paths[path].get.security, [], `${path} security`);
     }
   });
 
