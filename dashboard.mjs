@@ -18,8 +18,10 @@ export function catalogJson({ payTo, network, prices }) {
       "/gas?chain=base": `${prices.gas} - EVM gas snapshot: gwei plus USD cost of a transfer and a swap`,
       "/dex?address=0x...": `${prices.dex} - DexScreener pool snapshot: liquidity, volume, txns, price, FDV, market cap`,
       "/bundle?address=0x...&chain=base": `${prices.bundle} - Pre-trade pack: price, safety, DEX pools, and gas in one call`,
+      "/audit?token=0x...&chain=base": `${prices.audit} - Solana + Base token safety/rug audit: liquidity, authorities or honeypot/tax flags, holders, risk level`,
+      "/launches?chain=all&minLiquidity=10000": `${prices.launches} - Pre-screened fresh Base & Solana launches: pair age, liquidity, volume, buy/sell ratio, safety flags`,
     },
-    free: ["/", "/preview", "/check", "/llms.txt"],
+    free: ["/", "/preview", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/logo.png", "/favicon.ico"],
     network: network + " (Base mainnet)",
     payTo,
   };
@@ -109,6 +111,26 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       params: "address=0x..., optional chain=base (default base)",
       curl: `curl -i "${publicBaseUrl}/bundle?address=0x4200000000000000000000000000000000000006&chain=base"`,
     },
+    {
+      id: "audit",
+      path: "/audit",
+      price: prices.audit,
+      category: "safety",
+      title: "Token safety audit",
+      description: "One-shot Solana + Base rug screen with liquidity, authorities or honeypot/tax flags, holders, and a risk level.",
+      params: "token=0x... or Solana mint, optional chain=base | solana (auto-detects if omitted)",
+      curl: `curl -i "${publicBaseUrl}/audit?token=0x4200000000000000000000000000000000000006&chain=base"`,
+    },
+    {
+      id: "launches",
+      path: "/launches",
+      price: prices.launches,
+      category: "markets",
+      title: "Fresh token launches",
+      description: "Pre-screened Base and Solana launches and boosted pairs with age, liquidity, volume, buy/sell ratio, and quick flags.",
+      params: "optional chain=base | solana | all, minLiquidity=10000",
+      curl: `curl -i "${publicBaseUrl}/launches?chain=all&minLiquidity=10000"`,
+    },
   ];
 
   const cards = endpoints
@@ -134,6 +156,18 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>x402-tools — Pay-Per-Call Crypto APIs for AI Agents</title>
   <meta name="description" content="Pay-per-call crypto APIs for AI agents. Native USDC on Base mainnet via x402 and the PayAI facilitator.">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="apple-touch-icon" href="/logo.png">
+  <meta property="og:title" content="x402-tools — Pay-Per-Call Crypto APIs for AI Agents">
+  <meta property="og:description" content="Running a vending machine that only works for robots. Paid crypto data APIs for AI agents on Base USDC.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="${base}/">
+  <meta property="og:image" content="${base}/logo.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="x402-tools — Pay-Per-Call Crypto APIs for AI Agents">
+  <meta name="twitter:description" content="Running a vending machine that only works for robots.">
+  <meta name="twitter:image" content="${base}/logo.png">
   <style>
     :root {
       --bg: #07090d;
@@ -155,6 +189,8 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
     .wrap { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
     header { padding: 28px 0 12px; }
     .hero { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+    .brand { display: flex; gap: 14px; align-items: flex-start; }
+    .brand img { width: 56px; height: 56px; border-radius: 14px; border: 1px solid var(--line); background: #0e131b; }
     h1 { margin: 0 0 8px; font-size: clamp(1.5rem, 3vw, 2.15rem); letter-spacing: -0.03em; }
     .tagline { margin: 0 0 12px; color: var(--accent); font-size: clamp(1.05rem, 2.2vw, 1.35rem); font-weight: 650; letter-spacing: -0.02em; }
     .lede { margin: 0; color: var(--muted); max-width: 62ch; }
@@ -204,10 +240,13 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
   <div class="wrap">
     <header>
       <div class="hero">
-        <div>
+        <div class="brand">
+          <img src="/logo.png" width="56" height="56" alt="x402-tools logo">
+          <div>
           <h1>x402-tools — Pay-Per-Call Crypto APIs for AI Agents</h1>
           <p class="tagline">Running a vending machine that only works for robots.</p>
-          <p class="lede">Seven paid GET endpoints. Agents pay a few cents of native USDC on Base, then get JSON back. This page is the live storefront; machines can still request <code>?format=json</code>.</p>
+          <p class="lede">Nine paid GET endpoints. Agents pay a few cents of native USDC on Base, then get JSON back. This page is the live storefront; machines can still request <code>?format=json</code>.</p>
+          </div>
         </div>
         <div class="pills">
           <span class="pill ok">Base mainnet USDC · ${net}</span>
@@ -217,6 +256,8 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       <nav class="links">
         <a href="/preview">/preview</a>
         <a href="/llms.txt">/llms.txt</a>
+        <a href="/openapi.json">/openapi.json</a>
+        <a href="/.well-known/x402">/.well-known/x402</a>
         <a href="/check">/check</a>
         <a href="https://github.com/patricfarley22-prog/x402-tools">GitHub</a>
         <a href="/?format=json">JSON catalog</a>

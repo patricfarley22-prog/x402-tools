@@ -1,12 +1,14 @@
 {
   "name": "x402-launchpad-report",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Patric's x402 Tools: AI agents pay cents of Base USDC for crypto data APIs.",
   "type": "module",
   "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",
-    "index-bazaar": "node scripts/index-bazaar.mjs"
+    "test": "node --test test/*.test.mjs",
+    "index-bazaar": "node scripts/index-bazaar.mjs",
+    "branding": "node scripts/generate-branding.mjs"
   },
   "engines": {
     "node": ">=18"

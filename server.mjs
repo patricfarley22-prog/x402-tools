@@ -5,6 +5,9 @@
 //   GET /preview   -> top 3 launchpads (checks the data works)
 //   GET /check     -> self-test: confirms all paywalls are working
 //   GET /llms.txt  -> machine-readable agent discovery file
+//   GET /openapi.json -> OpenAPI 3.1 spec
+//   GET /.well-known/x402 -> x402 discovery document
+//   GET /logo.png /favicon.ico -> branding
 //   GET /bazaar-status -> PayAI Bazaar listing count for this payTo
 //
 // PAID pages (USDC on Base mainnet):
@@ -15,6 +18,8 @@
 //   GET /gas?chain=base                      $0.01  EVM gas fee snapshot
 //   GET /dex?address=0x...                   $0.01  DexScreener pool snapshot
 //   GET /bundle?address=0x...&chain=base     $0.03  pre-trade pack
+//   GET /audit?token=...&chain=base|solana   $0.03  Solana + Base token safety audit
+//   GET /launches?chain=all&minLiquidity=    $0.02  fresh Base & Solana launches
 //
 // Nothing to edit. Double-click the START file for your computer.
 // The first time, it asks for the PUBLIC wallet address that should get paid.
@@ -30,6 +35,17 @@ import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { catalogJson, renderDashboard, wantsJsonCatalog } from "./dashboard.mjs";
+import {
+  CACHE_TTL_MS,
+  REQUEST_BUDGET_MS,
+  UPSTREAM_TIMEOUT_MS,
+  cachedJson,
+  requestBudgetMiddleware,
+  withBudget,
+} from "./cache.mjs";
+import { auditToken } from "./audit.mjs";
+import { listLaunches } from "./launches.mjs";
+import { openApiSpec, wellKnownX402 } from "./discovery.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
 const PORT = Number(process.env.PORT) || 4021;
@@ -44,7 +60,9 @@ const WALLET_PRICE = "$0.02";
 const GAS_PRICE = "$0.01";
 const DEX_PRICE = "$0.01";
 const BUNDLE_PRICE = "$0.03";
-const CACHE_MINUTES = 10;
+const AUDIT_PRICE = "$0.03";
+const LAUNCHES_PRICE = "$0.02";
+const PUBLIC_DIR = new URL("./public/", import.meta.url);
 const ADDRESS_FILE = new URL("./payto.txt", import.meta.url);
 const LLAMA_URL =
   "https://api.llama.fi/overview/fees?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true&dataType=dailyFees";
@@ -95,9 +113,7 @@ const num = (v) => {
 };
 
 async function buildReport() {
-  const res = await fetch(LLAMA_URL, { headers: { accept: "application/json" } });
-  if (!res.ok) throw new Error(`DefiLlama returned HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await fetchJson(LLAMA_URL);
 
   const rows = (data.protocols || [])
     .filter((p) => String(p.category || "").toLowerCase() === "launchpad")
@@ -139,12 +155,8 @@ async function buildReport() {
   };
 }
 
-let reportCache = { at: 0, data: null };
 async function getReport() {
-  if (reportCache.data && Date.now() - reportCache.at < CACHE_MINUTES * 60_000) return reportCache.data;
-  const data = await buildReport();
-  reportCache = { at: Date.now(), data };
-  return data;
+  return buildReport();
 }
 
 // ---------------- Tool 2: coin safety check (GoPlus + your filter) ----------------
@@ -239,11 +251,7 @@ async function safetyCheck(chainName, address) {
   if (!ADDRESS_RE.test(String(address || ""))) {
     return { status: 400, body: { error: "address must be a 0x contract address" } };
   }
-  const res = await fetch(`${GOPLUS_URL}${chainId}?contract_addresses=${address}`, {
-    headers: { accept: "application/json" },
-  });
-  if (!res.ok) throw new Error(`GoPlus returned HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await fetchJson(`${GOPLUS_URL}${chainId}?contract_addresses=${address}`);
   const result = data && data.result ? data.result : {};
   const t = result[address.toLowerCase()] || result[address];
   if (!t) {
@@ -335,13 +343,8 @@ function cacheSet(map, key, data) {
   return data;
 }
 
-async function fetchJson(url, timeoutMs = 8000) {
-  const res = await fetch(url, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
-  return res.json();
+async function fetchJson(url, timeoutMs = UPSTREAM_TIMEOUT_MS) {
+  return cachedJson(url, { timeoutMs, ttlMs: CACHE_TTL_MS });
 }
 
 function round(n, digits = 6) {
@@ -603,12 +606,7 @@ async function walletCheck(chainName, address) {
   const cached = cacheGet(walletCache, cacheKey, 5 * 60_000);
   if (cached) return { status: 200, body: cached };
 
-  const res = await fetch(`${GOPLUS_ADDRESS_URL}${address}?chain_id=${chainId}`, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) throw new Error(`GoPlus returned HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await fetchJson(`${GOPLUS_ADDRESS_URL}${address}?chain_id=${chainId}`);
   const t = data && data.result ? data.result : null;
   if (!t) {
     return { status: 404, body: { error: "No security data for this address.", chain, address } };
@@ -637,14 +635,15 @@ function hexToBigInt(hex) {
 }
 
 async function rpcCall(url, method, timeoutMs = 4000) {
-  const res = await fetch(url, {
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [] });
+  const data = await cachedJson(url, {
     method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [] }),
-    signal: AbortSignal.timeout(timeoutMs),
+    body,
+    timeoutMs,
+    ttlMs: CACHE_TTL_MS,
+    headers: { "content-type": "application/json" },
+    key: `rpc:${url}:${method}`,
   });
-  if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
-  const data = await res.json();
   if (data.error) throw new Error(data.error.message || "RPC error");
   return data.result;
 }
@@ -979,7 +978,10 @@ Base URL: ${PUBLIC_BASE_URL}
 - Facilitator: ${FACILITATOR_URL}
 - Protocol: x402 v2
 - Discovery: unpaid paid-route responses include a payment-required header with an https:// resource URL and extensions.bazaar metadata
-- Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, public JSON-RPC). No paid API keys.
+- OpenAPI: ${PUBLIC_BASE_URL}/openapi.json
+- Well-known: ${PUBLIC_BASE_URL}/.well-known/x402
+- Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, RugCheck, public JSON-RPC). No paid API keys.
+- Caching: in-memory TTL with stale fallback; requests are bounded to 12 seconds.
 
 Pay by reading the 402 payment-required header, signing an exact USDC payment on Base, and retrying the same GET with the x402 payment header.
 
@@ -992,6 +994,8 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 - [GET /gas](${PUBLIC_BASE_URL}/gas): $0.01 (10000 atomic USDC). EVM gas snapshot. Optional query: chain=base|ethereum|bsc|arbitrum|polygon|all (default base).
 - [GET /dex](${PUBLIC_BASE_URL}/dex): $0.01 (10000 atomic USDC). DexScreener pool snapshot. Query: address=<tokenAddress> or q=<query>, optional chain=base|solana|ethereum|bsc|arbitrum|polygon.
 - [GET /bundle](${PUBLIC_BASE_URL}/bundle): $0.03 (30000 atomic USDC). Pre-trade pack: price, GoPlus safety, DexScreener pools, and EVM gas in one JSON object. Query: address=<tokenAddress> and optional chain=base (default base).
+- [GET /audit](${PUBLIC_BASE_URL}/audit): $0.03 (30000 atomic USDC). One-shot Solana + Base token safety audit. Query: token=<address> and optional chain=base|solana (auto-detects 0x vs Solana mint).
+- [GET /launches](${PUBLIC_BASE_URL}/launches): $0.02 (20000 atomic USDC). Pre-screened fresh Base & Solana launches / boosted pairs. Optional query: chain=base|solana|all and minLiquidity=10000.
 
 ## Free routes
 
@@ -999,6 +1003,10 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 - [GET /preview](${PUBLIC_BASE_URL}/preview): free top-3 launchpad preview
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
+- [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
+- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 9 paid endpoints
+- [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
+- [GET /favicon.ico](${PUBLIC_BASE_URL}/favicon.ico): favicon
 - [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): PayAI Bazaar listing count for this payTo
 
 ## Example calls
@@ -1012,7 +1020,11 @@ Agents should GET the paid URL, handle HTTP 402, then retry with payment.
     curl -i "${PUBLIC_BASE_URL}/gas?chain=base"
     curl -i "${PUBLIC_BASE_URL}/dex?address=0x4200000000000000000000000000000000000006&chain=base"
     curl -i "${PUBLIC_BASE_URL}/bundle?address=0x4200000000000000000000000000000000000006&chain=base"
+    curl -i "${PUBLIC_BASE_URL}/audit?token=0x4200000000000000000000000000000000000006&chain=base"
+    curl -i "${PUBLIC_BASE_URL}/launches?chain=all&minLiquidity=10000"
     curl -s "${PUBLIC_BASE_URL}/llms.txt"
+    curl -s "${PUBLIC_BASE_URL}/openapi.json"
+    curl -s "${PUBLIC_BASE_URL}/.well-known/x402"
     curl -s "${PUBLIC_BASE_URL}/preview"
 
 Market and safety data only. Not financial advice.
@@ -1028,6 +1040,7 @@ if (major < 18) {
 
 const payTo = await getPayToAddress();
 const app = express();
+app.use(requestBudgetMiddleware(REQUEST_BUDGET_MS));
 
 const catalogPrices = {
   report: REPORT_PRICE,
@@ -1037,7 +1050,19 @@ const catalogPrices = {
   gas: GAS_PRICE,
   dex: DEX_PRICE,
   bundle: BUNDLE_PRICE,
+  audit: AUDIT_PRICE,
+  launches: LAUNCHES_PRICE,
 };
+
+function discoveryContext() {
+  return { publicBaseUrl: PUBLIC_BASE_URL, payTo, network: NETWORK, facilitatorUrl: FACILITATOR_URL };
+}
+
+function sendPublicFile(res, filename, type) {
+  res.set("Content-Type", type);
+  res.set("Cache-Control", "public, max-age=86400");
+  res.sendFile(filename, { root: PUBLIC_DIR.pathname });
+}
 
 let bazaarCache = { at: 0, data: null };
 
@@ -1084,15 +1109,40 @@ app.get("/bazaar-status", async (_req, res) => {
 
 app.get("/llms.txt", (_req, res) => {
   res.set("Content-Type", "text/plain; charset=utf-8");
+  res.set("Access-Control-Allow-Origin", "*");
   res.send(llmsTxt());
+});
+
+app.get("/openapi.json", (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Cache-Control", "public, max-age=300");
+  res.json(openApiSpec(discoveryContext()));
+});
+
+app.get("/.well-known/x402", (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Cache-Control", "public, max-age=300");
+  res.json(wellKnownX402(discoveryContext()));
+});
+
+app.get("/logo.png", (_req, res) => {
+  sendPublicFile(res, "logo.png", "image/png");
+});
+
+app.get("/favicon.ico", (_req, res) => {
+  sendPublicFile(res, "favicon.ico", "image/x-icon");
 });
 
 app.get("/preview", async (_req, res) => {
   try {
-    const r = await getReport();
+    const r = await withBudget(() => getReport());
     res.json({ preview: r.top15By7dFees.slice(0, 3), fullReport: `/report costs ${REPORT_PRICE}` });
   } catch (e) {
-    res.status(502).json({ error: "Could not reach DefiLlama right now", detail: String(e.message || e) });
+    const timedOut = e && e.code === "BUDGET";
+    res.status(timedOut ? 504 : 502).json({
+      error: timedOut ? "Preview timed out" : "Could not reach DefiLlama right now",
+      detail: String(e.message || e),
+    });
   }
 });
 
@@ -1115,12 +1165,14 @@ app.get("/check", async (_req, res) => {
     gasPaywall: await test("/gas?chain=base"),
     dexPaywall: await test("/dex?address=0x4200000000000000000000000000000000000006&chain=base"),
     bundlePaywall: await test("/bundle?address=0x4200000000000000000000000000000000000006&chain=base"),
+    auditPaywall: await test("/audit?token=0x4200000000000000000000000000000000000006&chain=base"),
+    launchesPaywall: await test("/launches?chain=all&minLiquidity=10000"),
     llmsTxt: await (async () => {
       try {
         const r = await fetch(base + "/llms.txt");
         const text = await r.text();
         const type = r.headers.get("content-type") || "";
-        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/bundle")) {
+        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/bundle") && text.includes("/audit") && text.includes("/launches")) {
           return "WORKING (free discovery file)";
         }
         return `NOT WORKING (got ${r.status} ${type})`;
@@ -1128,7 +1180,7 @@ app.get("/check", async (_req, res) => {
         return `ERROR: ${e.message}`;
       }
     })(),
-    meaning: "If all seven paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
+    meaning: "If all nine paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
   });
 });
 
@@ -1382,6 +1434,75 @@ app.use(
           }),
         },
       },
+      "GET /audit": {
+        accepts: [{ scheme: "exact", price: AUDIT_PRICE, network: NETWORK, payTo }],
+        description:
+          "One-shot Solana + Base token safety/rug audit. Query: ?token=<address>&chain=base|solana. If chain is omitted, 0x addresses are treated as Base and base58 mints as Solana. Combines DexScreener liquidity/volume/price/age with GoPlus Token Security on Base or RugCheck on Solana. Returns a plain-language risk summary, mint/freeze or honeypot/tax flags, liquidity, top-holder concentration, and overall risk level.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/audit",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "audit", "rug check", "solana", "base", "safety"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { token: "0x4200000000000000000000000000000000000006", chain: "base" },
+            inputSchema: {
+              properties: {
+                token: { type: "string", description: "Base 0x token address or Solana mint" },
+                chain: { type: "string", description: "base or solana; omit to auto-detect", enum: ["base", "solana"] },
+              },
+              required: ["token"],
+            },
+            output: {
+              example: {
+                tool: "Token safety audit",
+                chain: "base",
+                token: "0x4200000000000000000000000000000000000006",
+                riskLevel: "LOW",
+                summary: "Lower observed risk on Base. This is a screen, not a guarantee. Still do your own research.",
+                flags: { honeypot: false, buyTaxPct: 0, sellTaxPct: 0 },
+                market: { liquidityUsd: 250631.78, volume24hUsd: 1200345.12, pairAgeHours: 8000 },
+              },
+            },
+          }),
+        },
+      },
+      "GET /launches": {
+        accepts: [{ scheme: "exact", price: LAUNCHES_PRICE, network: NETWORK, payTo }],
+        description:
+          "Pre-screened fresh Base and Solana token launches and active boosted pairs from DexScreener. Optional query: ?chain=base|solana|all&minLiquidity=10000. Returns pair age, liquidity, 24h volume, buy/sell ratio, and quick safety flags.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/launches",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "launches", "memecoin", "dexscreener", "base", "solana"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { chain: "all", minLiquidity: 10000 },
+            inputSchema: {
+              properties: {
+                chain: { type: "string", description: "base, solana, or all", enum: ["base", "solana", "all"] },
+                minLiquidity: { type: "number", description: "Minimum USD liquidity, default 10000" },
+              },
+            },
+            output: {
+              example: {
+                tool: "Fresh token launches",
+                chain: "all",
+                minLiquidity: 10000,
+                count: 1,
+                launches: [{
+                  chain: "solana",
+                  symbol: "DEMO",
+                  liquidityUsd: 42000,
+                  volume24hUsd: 180000,
+                  pairAgeHours: 3.2,
+                  txns24h: { buys: 120, sells: 80, buySellRatio: 1.5 },
+                  safetyFlags: ["pair_under_24h", "boosted"],
+                }],
+              },
+            },
+          }),
+        },
+      },
     },
     new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(
       NETWORK,
@@ -1390,71 +1511,97 @@ app.use(
   )
 );
 
+function sendHandlerError(res, e, fallback) {
+  const timedOut = e && (e.code === "BUDGET" || e.name === "TimeoutError" || e.name === "AbortError");
+  res.status(timedOut ? 504 : 502).json({
+    error: timedOut ? "Request timed out" : fallback,
+    detail: String(e.message || e),
+  });
+}
+
 app.get("/report", async (_req, res) => {
   try {
-    res.json(await getReport());
+    res.json(await withBudget(() => getReport()));
   } catch (e) {
-    res.status(502).json({ error: "Could not reach DefiLlama right now", detail: String(e.message || e) });
+    sendHandlerError(res, e, "Could not reach DefiLlama right now");
   }
 });
 
 app.get("/safety", async (req, res) => {
   try {
-    const { status, body } = await safetyCheck(req.query.chain, req.query.address);
+    const { status, body } = await withBudget(() => safetyCheck(req.query.chain, req.query.address));
     res.status(status).json(body);
   } catch (e) {
-    res.status(502).json({ error: "Could not reach GoPlus right now", detail: String(e.message || e) });
+    sendHandlerError(res, e, "Could not reach GoPlus right now");
   }
 });
 
 app.get("/price", async (req, res) => {
   try {
-    const { status, body } = await lookupPrice(req.query);
+    const { status, body } = await withBudget(() => lookupPrice(req.query));
     res.status(status).json(body);
   } catch (e) {
-    res.status(502).json({ error: "Could not reach price APIs right now", detail: String(e.message || e) });
+    sendHandlerError(res, e, "Could not reach price APIs right now");
   }
 });
 
 app.get("/wallet", async (req, res) => {
   try {
-    const { status, body } = await walletCheck(req.query.chain, req.query.address);
+    const { status, body } = await withBudget(() => walletCheck(req.query.chain, req.query.address));
     res.status(status).json(body);
   } catch (e) {
-    res.status(502).json({ error: "Could not reach GoPlus right now", detail: String(e.message || e) });
+    sendHandlerError(res, e, "Could not reach GoPlus right now");
   }
 });
 
 app.get("/gas", async (req, res) => {
   try {
-    const { status, body } = await gasCheck(req.query.chain);
+    const { status, body } = await withBudget(() => gasCheck(req.query.chain));
     res.status(status).json(body);
   } catch (e) {
-    res.status(502).json({ error: "Could not reach public RPC or DefiLlama right now", detail: String(e.message || e) });
+    sendHandlerError(res, e, "Could not reach public RPC or DefiLlama right now");
   }
 });
 
 app.get("/dex", async (req, res) => {
   try {
-    const { status, body } = await dexSnapshot(req.query);
+    const { status, body } = await withBudget(() => dexSnapshot(req.query));
     res.status(status).json(body);
   } catch (e) {
-    res.status(502).json({ error: "Could not reach DexScreener right now", detail: String(e.message || e) });
+    sendHandlerError(res, e, "Could not reach DexScreener right now");
   }
 });
 
 app.get("/bundle", async (req, res) => {
   try {
-    const { status, body } = await bundleCheck(req.query);
+    const { status, body } = await withBudget(() => bundleCheck(req.query));
     res.status(status).json(body);
   } catch (e) {
-    res.status(502).json({ error: "Could not build the pre-trade bundle right now", detail: String(e.message || e) });
+    sendHandlerError(res, e, "Could not build the pre-trade bundle right now");
+  }
+});
+
+app.get("/audit", async (req, res) => {
+  try {
+    const { status, body } = await withBudget(() => auditToken(req.query));
+    res.status(status).json(body);
+  } catch (e) {
+    sendHandlerError(res, e, "Could not complete the token audit right now");
+  }
+});
+
+app.get("/launches", async (req, res) => {
+  try {
+    const { status, body } = await withBudget(() => listLaunches(req.query));
+    res.status(status).json(body);
+  } catch (e) {
+    sendHandlerError(res, e, "Could not load token launches right now");
   }
 });
 
 const isMain = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
-  app.listen(PORT, () => {
+  app.listen(PORT, "0.0.0.0", () => {
     console.log("\nYour x402 tools are running!");
     console.log(`  1) Self-test (open this first): http://localhost:${PORT}/check`);
     console.log(`  2) What it is:                  http://localhost:${PORT}/`);

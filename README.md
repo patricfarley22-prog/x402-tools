@@ -6,7 +6,10 @@ Live storefront: [https://x402-tools.onrender.com](https://x402-tools.onrender.c
 
 Browsers hitting `GET /` get a dark-mode HTML dashboard. Machines keep the JSON catalog with `Accept: application/json` or `?format=json`.
 
-Agent discovery: [https://x402-tools.onrender.com/llms.txt](https://x402-tools.onrender.com/llms.txt)
+Agent discovery:
+- [https://x402-tools.onrender.com/llms.txt](https://x402-tools.onrender.com/llms.txt)
+- [https://x402-tools.onrender.com/openapi.json](https://x402-tools.onrender.com/openapi.json)
+- [https://x402-tools.onrender.com/.well-known/x402](https://x402-tools.onrender.com/.well-known/x402)
 
 ## Payment setup
 
@@ -21,7 +24,9 @@ Agent discovery: [https://x402-tools.onrender.com/llms.txt](https://x402-tools.o
 
 Call a paid route, read the `payment-required` header on the 402 response, pay, then retry the same GET with the x402 payment header. Paid routes advertise an `https://x402-tools.onrender.com/...` resource URL and `@x402/extensions/bazaar` discovery metadata.
 
-All market and safety data comes from free public APIs: DefiLlama, GoPlus, DexScreener, and public JSON-RPC. No paid API keys are required.
+All market and safety data comes from free public APIs: DefiLlama, GoPlus, DexScreener, RugCheck, and public JSON-RPC. No paid API keys are required.
+
+Upstream calls use an in-memory TTL cache (about 90 seconds) with stale-while-revalidate and stale fallback on upstream errors. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller.
 
 ## Paid endpoints
 
@@ -34,6 +39,8 @@ All market and safety data comes from free public APIs: DefiLlama, GoPlus, DexSc
 | `GET /gas` | `$0.01` | optional `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|all` (default `base`) |
 | `GET /dex` | `$0.01` | `address=<tokenAddress>` **or** `q=<query>`, optional `chain=base\|solana\|ethereum\|bsc\|arbitrum\|polygon` |
 | `GET /bundle` | `$0.03` | `address=<tokenAddress>`, optional `chain=base` (default `base`) |
+| `GET /audit` | `$0.03` | `token=<address>`, optional `chain=base\|solana` (auto-detects `0x` vs Solana mint) |
+| `GET /launches` | `$0.02` | optional `chain=base\|solana\|all`, `minLiquidity=10000` |
 
 ### `/report`
 
@@ -63,14 +70,26 @@ Live DexScreener pool snapshot. Returns the top pools sorted by liquidity, each 
 
 One-call pre-trade pack. Runs price lookup, GoPlus token safety, DexScreener pool liquidity/volume, and an EVM gas estimate in parallel. A single upstream failure is reported on that section only; the rest of the JSON object still returns.
 
+### `/audit`
+
+One-shot Solana + Base token safety/rug audit. Combines DexScreener pair, liquidity, volume, price, and age with GoPlus Token Security on Base or RugCheck on Solana. Returns a plain-language risk summary, mint/freeze authority or honeypot/tax flags, liquidity, top-holder concentration when available, and an overall risk level.
+
+### `/launches`
+
+Pre-screened fresh Base and Solana token launches and active boosted pairs from DexScreener. Returns cleaned pair age, liquidity, 24h volume, buy/sell ratio, and quick safety flags.
+
 ## Free endpoints
 
 | Route | Purpose |
 | --- | --- |
 | `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
 | `GET /preview` | Top 3 launchpads from the fee report |
-| `GET /check` | Self-test that all 7 paid routes return 402 and `/llms.txt` is served |
+| `GET /check` | Self-test that all 9 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
+| `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
+| `GET /.well-known/x402` | x402 discovery document listing all 9 paid endpoints, facilitator, network, and `payTo` |
+| `GET /logo.png` | 512×512 service logo |
+| `GET /favicon.ico` | Favicon |
 | `GET /bazaar-status` | PayAI Bazaar listing count for this service's `payTo` address |
 
 ## curl examples
@@ -87,6 +106,8 @@ curl -i "https://x402-tools.onrender.com/gas?chain=base"
 curl -i "https://x402-tools.onrender.com/dex?address=0x4200000000000000000000000000000000000006&chain=base"
 curl -i "https://x402-tools.onrender.com/dex?q=WETH&chain=base"
 curl -i "https://x402-tools.onrender.com/bundle?address=0x4200000000000000000000000000000000000006&chain=base"
+curl -i "https://x402-tools.onrender.com/audit?token=0x4200000000000000000000000000000000000006&chain=base"
+curl -i "https://x402-tools.onrender.com/launches?chain=all&minLiquidity=10000"
 ```
 
 Free routes:
@@ -97,27 +118,30 @@ curl -s "https://x402-tools.onrender.com/?format=json"
 curl -s "https://x402-tools.onrender.com/preview"
 curl -s "https://x402-tools.onrender.com/check"
 curl -s "https://x402-tools.onrender.com/llms.txt"
+curl -s "https://x402-tools.onrender.com/openapi.json"
+curl -s "https://x402-tools.onrender.com/.well-known/x402"
 curl -s "https://x402-tools.onrender.com/bazaar-status"
 ```
 
 ## PayAI Bazaar indexing
 
-PayAI lists a resource after a buyer payment carries the bazaar discovery metadata. From a local checkout, index all 7 paid routes with one command:
+PayAI lists a resource after a buyer payment carries the bazaar discovery metadata. From a local checkout, index all 9 paid routes with one command:
 
 ```bash
 BUYER_PRIVATE_KEY=0x... node scripts/index-bazaar.mjs
 ```
 
-Use a Base wallet that holds at least ~$0.15 USDC. The 7 routes cost $0.11 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
+Use a Base wallet that holds at least ~$0.20 USDC. The 9 routes cost $0.16 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
 
 ## Local run
 
 ```bash
 npm install
 npm start
+npm test
 ```
 
-The server listens on `PORT` (default `4021`). `payto.txt` holds the public Base wallet that receives USDC. Never put a private key or seed phrase in this repo.
+The server listens on `PORT` (default `4021`) and binds `0.0.0.0`. `payto.txt` holds the public Base wallet that receives USDC. Never put a private key or seed phrase in this repo.
 
 Open `http://localhost:4021/` in a browser for the HTML dashboard, or `http://localhost:4021/?format=json` for the machine catalog.
 
