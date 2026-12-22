@@ -4,9 +4,16 @@
   "description": "Patric's x402 Tools: AI agents pay cents of Base USDC for crypto data APIs.",
   "type": "module",
   "main": "server.mjs",
+  "bin": {
+    "x402-tools": "./mcp/server.mjs",
+    "x402-tools-mcp": "./bin/x402-tools-mcp.mjs",
+    "x402-launchpad-report": "./mcp/server.mjs"
+  },
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test test/*.test.mjs",
+    "mcp": "node mcp/server.mjs",
+    "quickstart": "node examples/quickstart.mjs",
     "index-bazaar": "node scripts/index-bazaar.mjs",
     "branding": "node scripts/generate-branding.mjs"
   },

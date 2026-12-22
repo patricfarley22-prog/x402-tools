@@ -11,6 +11,43 @@ Agent discovery:
 - [https://x402-tools.onrender.com/openapi.json](https://x402-tools.onrender.com/openapi.json)
 - [https://x402-tools.onrender.com/.well-known/x402](https://x402-tools.onrender.com/.well-known/x402)
 
+## Use in Cursor / Claude Desktop / Any AI Agent (1 Command)
+
+Plug all 9 paid endpoints plus free `/preview` into Cursor, Claude Desktop, Windsurf, or any MCP client. No npm publish account is required.
+
+```bash
+npx -y github:patricfarley22-prog/x402-tools
+```
+
+Free `x402_preview` works immediately with zero wallet or key. Paid tools (`x402_report`, `x402_safety`, `x402_price`, `x402_wallet`, `x402_gas`, `x402_dex`, `x402_bundle`, `x402_audit`, `x402_launches`) return the live `402` payment requirements until you set `X402_BUYER_PRIVATE_KEY` (or `BUYER_PRIVATE_KEY`). With a Base wallet key that holds native USDC, the MCP server pays the x402 v2 challenge and returns JSON.
+
+Cursor / Claude Desktop / Windsurf MCP config:
+
+```json
+{
+  "mcpServers": {
+    "x402-tools": {
+      "command": "npx",
+      "args": ["-y", "github:patricfarley22-prog/x402-tools"],
+      "env": {
+        "X402_BUYER_PRIVATE_KEY": "0xYOUR_BASE_WALLET_PRIVATE_KEY"
+      }
+    }
+  }
+}
+```
+
+Omit `env` to try the free preview first. Never commit the private key.
+
+Local checkout:
+
+```bash
+node mcp/server.mjs
+node examples/quickstart.mjs
+```
+
+The quickstart hits free `GET /preview`, lists all 9 paid routes from `GET /.well-known/x402`, and optionally pays `GET /price?symbol=ETH` when `BUYER_PRIVATE_KEY` is set.
+
 ## Payment setup
 
 | Setting | Value |
@@ -139,6 +176,8 @@ Use a Base wallet that holds at least ~$0.20 USDC. The 9 routes cost $0.16 USDC 
 npm install
 npm start
 npm test
+npm run quickstart
+npm run mcp
 ```
 
 The server listens on `PORT` (default `4021`) and binds `0.0.0.0`. `payto.txt` holds the public Base wallet that receives USDC. Never put a private key or seed phrase in this repo.

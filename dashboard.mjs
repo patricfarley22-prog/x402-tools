@@ -225,6 +225,8 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
     .bar { height: 8px; background: #1b2738; border-radius: 99px; overflow: hidden; min-width: 90px; }
     .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #2bb890, #6ea8ff); }
     pre { margin: 12px 0 0; background: #0a1018; border: 1px solid var(--line); border-radius: 12px; padding: 12px; overflow: auto; font-size: 12px; color: #c9d7ea; }
+    #mcp { scroll-margin-top: 16px; }
+    #mcp pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
     footer { padding: 10px 0 36px; color: var(--muted); font-size: 13px; }
     .error { color: var(--danger); }
     @media (max-width: 640px) {
@@ -259,6 +261,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
         <a href="/openapi.json">/openapi.json</a>
         <a href="/.well-known/x402">/.well-known/x402</a>
         <a href="/check">/check</a>
+        <a href="#mcp">MCP setup</a>
         <a href="https://github.com/patricfarley22-prog/x402-tools">GitHub</a>
         <a href="/?format=json">JSON catalog</a>
       </nav>
@@ -275,6 +278,15 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
         </div>
         <div id="preview-table"></div>
         <pre id="preview-json">{}</pre>
+      </div>
+    </section>
+
+    <section id="mcp">
+      <div class="panel">
+        <h2>MCP / One-Command Setup</h2>
+        <p class="muted">Plug all 9 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
+        <pre>npx -y github:patricfarley22-prog/x402-tools</pre>
+        <p class="muted">Free preview works immediately. Paid tools auto-pay Base USDC when <code>X402_BUYER_PRIVATE_KEY</code> is set. <a href="https://github.com/patricfarley22-prog/x402-tools#use-in-cursor--claude-desktop--any-ai-agent-1-command">README setup</a></p>
       </div>
     </section>
 

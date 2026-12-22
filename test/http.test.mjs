@@ -76,6 +76,8 @@ describe("HTTP discovery, paywalls, and free routes", () => {
   it("homepage keeps the tagline and lists nine paid endpoints", async () => {
     const html = await (await fetch(BASE + "/", { headers: { accept: "text/html" } })).text();
     assert.match(html, /Running a vending machine that only works for robots/);
+    assert.match(html, /MCP \/ One-Command Setup/);
+    assert.match(html, /npx -y github:patricfarley22-prog\/x402-tools/);
     assert.match(html, /\/audit/);
     assert.match(html, /\/launches/);
     assert.match(html, /favicon\.ico/);
