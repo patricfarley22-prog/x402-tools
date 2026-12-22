@@ -1,10 +1,11 @@
 // Patric's x402 Tools — tiny paid APIs that AI agents pay for (Base mainnet USDC)
 //
 // FREE pages:
-//   GET /          -> what this service is
+//   GET /          -> HTML storefront for browsers, JSON catalog for machines
 //   GET /preview   -> top 3 launchpads (checks the data works)
 //   GET /check     -> self-test: confirms all paywalls are working
 //   GET /llms.txt  -> machine-readable agent discovery file
+//   GET /bazaar-status -> PayAI Bazaar listing count for this payTo
 //
 // PAID pages (USDC on Base mainnet):
 //   GET /report                              $0.01  launchpad fee leaderboard
@@ -28,6 +29,7 @@ import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
+import { catalogJson, renderDashboard, wantsJsonCatalog } from "./dashboard.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
 const PORT = Number(process.env.PORT) || 4021;
@@ -993,10 +995,11 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 
 ## Free routes
 
-- [GET /](${PUBLIC_BASE_URL}/): service catalog and prices
+- [GET /](${PUBLIC_BASE_URL}/): HTML storefront for browsers; JSON catalog when Accept: application/json or ?format=json
 - [GET /preview](${PUBLIC_BASE_URL}/preview): free top-3 launchpad preview
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
+- [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): PayAI Bazaar listing count for this payTo
 
 ## Example calls
 
@@ -1026,22 +1029,57 @@ if (major < 18) {
 const payTo = await getPayToAddress();
 const app = express();
 
-app.get("/", (_req, res) => {
-  res.json({
-    service: "Patric's x402 Tools",
-    tools: {
-      "/report": `${REPORT_PRICE} - Crypto launchpad fee leaderboard (DefiLlama data)`,
-      "/safety?chain=base&address=0x...": `${SAFETY_PRICE} - Coin safety check: honeypot, taxes, top-10 holders, dev wallet, locked liquidity`,
-      "/price?symbol=ETH": `${PRICE_PRICE} - Token price lookup by symbol or chain+address (DefiLlama + DexScreener)`,
-      "/wallet?chain=base&address=0x...": `${WALLET_PRICE} - Wallet security screen: phishing, mixer, sanctions, stealing, honeypot links`,
-      "/gas?chain=base": `${GAS_PRICE} - EVM gas snapshot: gwei plus USD cost of a transfer and a swap`,
-      "/dex?address=0x...": `${DEX_PRICE} - DexScreener pool snapshot: liquidity, volume, txns, price, FDV, market cap`,
-      "/bundle?address=0x...&chain=base": `${BUNDLE_PRICE} - Pre-trade pack: price, safety, DEX pools, and gas in one call`,
-    },
-    free: ["/", "/preview", "/check", "/llms.txt"],
-    network: NETWORK + " (Base mainnet)",
+const catalogPrices = {
+  report: REPORT_PRICE,
+  safety: SAFETY_PRICE,
+  price: PRICE_PRICE,
+  wallet: WALLET_PRICE,
+  gas: GAS_PRICE,
+  dex: DEX_PRICE,
+  bundle: BUNDLE_PRICE,
+};
+
+let bazaarCache = { at: 0, data: null };
+
+async function getBazaarStatus() {
+  if (bazaarCache.data && Date.now() - bazaarCache.at < 60_000) return bazaarCache.data;
+  const url = `${FACILITATOR_URL}/discovery/resources?payTo=${encodeURIComponent(payTo)}&limit=20`;
+  const data = await fetchJson(url, 8000);
+  const items = Array.isArray(data.items) ? data.items : [];
+  const payload = {
+    facilitator: FACILITATOR_URL,
     payTo,
-  });
+    listed: Number(data.pagination?.total ?? items.length) || 0,
+    resources: items.map((item) => item.resource).filter(Boolean),
+  };
+  bazaarCache = { at: Date.now(), data: payload };
+  return payload;
+}
+
+app.get("/", (req, res) => {
+  res.set("Vary", "Accept");
+  if (wantsJsonCatalog(req)) {
+    res.json(catalogJson({ payTo, network: NETWORK, prices: catalogPrices }));
+    return;
+  }
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(
+    renderDashboard({
+      payTo,
+      publicBaseUrl: PUBLIC_BASE_URL,
+      network: NETWORK,
+      facilitatorUrl: FACILITATOR_URL,
+      prices: catalogPrices,
+    })
+  );
+});
+
+app.get("/bazaar-status", async (_req, res) => {
+  try {
+    res.json(await getBazaarStatus());
+  } catch (e) {
+    res.status(502).json({ error: "Could not reach PayAI Bazaar right now", detail: String(e.message || e) });
+  }
 });
 
 app.get("/llms.txt", (_req, res) => {

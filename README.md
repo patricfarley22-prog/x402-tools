@@ -4,6 +4,8 @@ Paid crypto data APIs for AI agents. Each paid request costs a few cents of nati
 
 Live storefront: [https://x402-tools.onrender.com](https://x402-tools.onrender.com)
 
+Browsers hitting `GET /` get a dark-mode HTML dashboard. Machines keep the JSON catalog with `Accept: application/json` or `?format=json`.
+
 Agent discovery: [https://x402-tools.onrender.com/llms.txt](https://x402-tools.onrender.com/llms.txt)
 
 ## Payment setup
@@ -65,10 +67,11 @@ One-call pre-trade pack. Runs price lookup, GoPlus token safety, DexScreener poo
 
 | Route | Purpose |
 | --- | --- |
-| `GET /` | Service catalog, prices, network, and pay-to address |
+| `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
 | `GET /preview` | Top 3 launchpads from the fee report |
 | `GET /check` | Self-test that all 7 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
+| `GET /bazaar-status` | PayAI Bazaar listing count for this service's `payTo` address |
 
 ## curl examples
 
@@ -89,11 +92,23 @@ curl -i "https://x402-tools.onrender.com/bundle?address=0x4200000000000000000000
 Free routes:
 
 ```bash
-curl -s "https://x402-tools.onrender.com/"
+curl -s -H "Accept: application/json" "https://x402-tools.onrender.com/"
+curl -s "https://x402-tools.onrender.com/?format=json"
 curl -s "https://x402-tools.onrender.com/preview"
 curl -s "https://x402-tools.onrender.com/check"
 curl -s "https://x402-tools.onrender.com/llms.txt"
+curl -s "https://x402-tools.onrender.com/bazaar-status"
 ```
+
+## PayAI Bazaar indexing
+
+PayAI lists a resource after a buyer payment carries the bazaar discovery metadata. From a local checkout, index all 7 paid routes with one command:
+
+```bash
+BUYER_PRIVATE_KEY=0x... node scripts/index-bazaar.mjs
+```
+
+Use a Base wallet that holds at least ~$0.15 USDC. The 7 routes cost $0.11 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
 
 ## Local run
 
@@ -103,5 +118,7 @@ npm start
 ```
 
 The server listens on `PORT` (default `4021`). `payto.txt` holds the public Base wallet that receives USDC. Never put a private key or seed phrase in this repo.
+
+Open `http://localhost:4021/` in a browser for the HTML dashboard, or `http://localhost:4021/?format=json` for the machine catalog.
 
 Market and safety data only. Not financial advice.
