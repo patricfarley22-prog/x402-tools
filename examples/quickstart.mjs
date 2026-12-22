@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One-command demo: free /preview + discover all 9 paid endpoints.
+// One-command demo: free /preview + discover all 10 paid endpoints.
 // Optional paid call when BUYER_PRIVATE_KEY or X402_BUYER_PRIVATE_KEY is set.
 
 const BASE = String(process.env.X402_BASE_URL || "https://x402-tools.onrender.com").replace(/\/$/, "");

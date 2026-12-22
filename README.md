@@ -15,13 +15,13 @@ Agent discovery:
 
 ## Use in Cursor / Claude Desktop / Any AI Agent (1 Command)
 
-Plug all 9 paid endpoints plus free `/preview` into Cursor, Claude Desktop, Windsurf, or any MCP client. No npm publish account is required.
+Plug all 10 paid endpoints plus free `/preview` into Cursor, Claude Desktop, Windsurf, or any MCP client. No npm publish account is required.
 
 ```bash
 npx -y github:patricfarley22-prog/x402-tools
 ```
 
-Free `x402_preview` works immediately with zero wallet or key. Paid tools (`x402_report`, `x402_safety`, `x402_price`, `x402_wallet`, `x402_gas`, `x402_dex`, `x402_bundle`, `x402_audit`, `x402_launches`) return the live `402` payment requirements until you set `X402_BUYER_PRIVATE_KEY` (or `BUYER_PRIVATE_KEY`). With a Base wallet key that holds native USDC, the MCP server pays the x402 v2 challenge and returns JSON.
+Free `x402_preview` works immediately with zero wallet or key. Paid tools (`x402_report`, `x402_safety`, `x402_price`, `x402_wallet`, `x402_gas`, `x402_dex`, `x402_bundle`, `x402_audit`, `x402_launches`, `x402_deep_audit`) return the live `402` payment requirements until you set `X402_BUYER_PRIVATE_KEY` (or `BUYER_PRIVATE_KEY`). With a Base wallet key that holds native USDC, the MCP server pays the x402 v2 challenge and returns JSON.
 
 Cursor / Claude Desktop / Windsurf MCP config:
 
@@ -48,7 +48,7 @@ node mcp/server.mjs
 node examples/quickstart.mjs
 ```
 
-The quickstart hits free `GET /preview`, lists all 9 paid routes from `GET /.well-known/x402`, and optionally pays `GET /price?symbol=ETH` when `BUYER_PRIVATE_KEY` is set.
+The quickstart hits free `GET /preview`, lists all 10 paid routes from `GET /.well-known/x402`, and optionally pays `GET /price?symbol=ETH` when `BUYER_PRIVATE_KEY` is set.
 
 ## Payment setup
 
@@ -59,13 +59,13 @@ The quickstart hits free `GET /preview`, lists all 9 paid routes from `GET /.wel
 | Network | Base mainnet (`eip155:8453`) |
 | Asset | Native USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` |
 | Facilitator | [https://facilitator.payai.network](https://facilitator.payai.network) |
-| Atomic units | `$0.01` = `10000`, `$0.02` = `20000`, `$0.03` = `30000` |
+| Atomic units | `$0.01` = `10000`, `$0.02` = `20000`, `$0.03` = `30000`, `$0.05` = `50000` |
 
 Call a paid route, read the `payment-required` header on the 402 response, pay, then retry the same GET with the x402 payment header. Paid routes advertise an `https://x402-tools.onrender.com/...` resource URL and `@x402/extensions/bazaar` discovery metadata.
 
 All market and safety data comes from free public APIs: DefiLlama, GoPlus, DexScreener, RugCheck, and public JSON-RPC. No paid API keys are required.
 
-Upstream calls use an in-memory TTL cache (about 90 seconds) with stale-while-revalidate and stale fallback on upstream errors. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller.
+Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries with LRU eviction, in-flight request deduplication, and stale fallback on later upstream errors. Live price, DEX, and gas data stay cached for 30–60 seconds. Token safety, audit, wallet, and launch data stay cached for 120–300 seconds. Error responses, timeouts, and 4xx/5xx upstreams are never stored. Cached JSON responses include `X-Cache: HIT` or `X-Cache: MISS`. `GET /stats` reports cache hit/miss counters. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller.
 
 ## Paid endpoints
 
@@ -80,6 +80,7 @@ Upstream calls use an in-memory TTL cache (about 90 seconds) with stale-while-re
 | `GET /bundle` | `$0.03` | `address=<tokenAddress>`, optional `chain=base` (default `base`) |
 | `GET /audit` | `$0.03` | `token=<address>`, optional `chain=base\|solana` (auto-detects `0x` vs Solana mint) |
 | `GET /launches` | `$0.02` | optional `chain=base\|solana\|all`, `minLiquidity=10000` |
+| `GET /deep-audit` | `$0.05` | `token=<address>` (or `address=`), optional `chain=base\|solana\|ethereum\|bsc\|arbitrum\|polygon` |
 
 ### `/report`
 
@@ -117,18 +118,22 @@ One-shot Solana + Base token safety/rug audit. Combines DexScreener pair, liquid
 
 Pre-screened fresh Base and Solana token launches and active boosted pairs from DexScreener. Returns cleaned pair age, liquidity, 24h volume, buy/sell ratio, and quick safety flags.
 
+### `/deep-audit`
+
+Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair health, live price/market metrics, and holder/launch signals in parallel. Returns a top-level `verdict`, `riskScore`, `riskFlags`, and `summary`, plus structured sub-sections. If one optional upstream times out, that section reports the error and the rest of the paid JSON still returns. If core safety and market data are both unavailable, the route returns 5xx and x402 does not settle.
+
 ## Free endpoints
 
 | Route | Purpose |
 | --- | --- |
 | `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
 | `GET /preview` | Top 3 launchpads from the fee report |
-| `GET /check` | Self-test that all 9 paid routes return 402 and `/llms.txt` is served |
+| `GET /check` | Self-test that all 10 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
-| `GET /.well-known/x402` | x402 discovery document listing all 9 paid endpoints, facilitator, network, and `payTo` |
+| `GET /.well-known/x402` | x402 discovery document listing all 10 paid endpoints, facilitator, network, and `payTo` |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters. No PII, IP addresses, or secrets |
+| `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters plus cache hit/miss stats. No PII, IP addresses, or secrets |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |
 | `GET /bazaar-status` | PayAI Bazaar listing count for this service's `payTo` address |
@@ -149,6 +154,7 @@ curl -i "https://x402-tools.onrender.com/dex?q=WETH&chain=base"
 curl -i "https://x402-tools.onrender.com/bundle?address=0x4200000000000000000000000000000000000006&chain=base"
 curl -i "https://x402-tools.onrender.com/audit?token=0x4200000000000000000000000000000000000006&chain=base"
 curl -i "https://x402-tools.onrender.com/launches?chain=all&minLiquidity=10000"
+curl -i "https://x402-tools.onrender.com/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"
 ```
 
 Free routes:
@@ -168,13 +174,13 @@ curl -s "https://x402-tools.onrender.com/bazaar-status"
 
 ## PayAI Bazaar indexing
 
-PayAI lists a resource after a buyer payment carries the bazaar discovery metadata. From a local checkout, index all 9 paid routes with one command:
+PayAI lists a resource after a buyer payment carries the bazaar discovery metadata. From a local checkout, index all 10 paid routes with one command:
 
 ```bash
 BUYER_PRIVATE_KEY=0x... node scripts/index-bazaar.mjs
 ```
 
-Use a Base wallet that holds at least ~$0.20 USDC. The 9 routes cost $0.16 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
+Use a Base wallet that holds at least ~$0.25 USDC. The 10 routes cost $0.21 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
 
 ## Local run
 

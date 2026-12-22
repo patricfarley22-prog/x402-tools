@@ -1,9 +1,13 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 import { once } from "node:events";
 import { listMcpTools } from "../mcp/catalog.mjs";
+import { isExecutedDirectly } from "../mcp/server.mjs";
 
 const TOOL_NAMES = [
   "x402_preview",
@@ -16,6 +20,7 @@ const TOOL_NAMES = [
   "x402_bundle",
   "x402_audit",
   "x402_launches",
+  "x402_deep_audit",
 ];
 
 function paymentRequiredHeader() {
@@ -58,6 +63,7 @@ function startMockApi() {
             { path: "/bundle", price: "$0.03", description: "Pre-trade pack" },
             { path: "/audit", price: "$0.03", description: "Solana + Base token safety audit" },
             { path: "/launches", price: "$0.02", description: "Fresh Base and Solana launches" },
+            { path: "/deep-audit", price: "$0.05", description: "Composite deep token audit" },
           ],
         })
       );
@@ -129,13 +135,13 @@ function startMcp(baseUrl) {
 }
 
 describe("MCP catalog", () => {
-  it("lists x402_preview plus all 9 paid tools", () => {
+  it("lists x402_preview plus all 10 paid tools", () => {
     const tools = listMcpTools();
     assert.deepEqual(
       tools.map((tool) => tool.name),
       TOOL_NAMES
     );
-    assert.equal(tools.length, 10);
+    assert.equal(tools.length, 11);
   });
 });
 
@@ -164,7 +170,7 @@ describe("MCP stdio server", () => {
     }
   });
 
-  it("responds to tools/list with all 10 tools", async () => {
+  it("responds to tools/list with all 11 tools", async () => {
     const listed = await mcp.rpc("tools/list", {});
     assert.deepEqual(
       listed.result.tools.map((tool) => tool.name),
@@ -212,7 +218,7 @@ describe("quickstart demo", () => {
     }
   });
 
-  it("prints free preview and discovers 9 paid endpoints", async () => {
+  it("prints free preview and discovers 10 paid endpoints", async () => {
     const child = spawn(process.execPath, ["examples/quickstart.mjs"], {
       cwd: new URL("..", import.meta.url).pathname,
       env: {
@@ -237,8 +243,70 @@ describe("quickstart demo", () => {
     assert.equal(code, 0, stderr || stdout);
     assert.match(stdout, /Free GET \/preview/);
     assert.match(stdout, /pump\.fun/);
-    assert.match(stdout, /Discovered 9 paid endpoints/);
+    assert.match(stdout, /Discovered 10 paid endpoints/);
     assert.match(stdout, /GET \/launches/);
+    assert.match(stdout, /GET \/deep-audit/);
     assert.match(stdout, /HTTP 402/);
+  });
+});
+
+describe("MCP bin symlink invocation", () => {
+  it("treats a realpath-resolved npx symlink as a direct execution", () => {
+    const serverPath = new URL("../mcp/server.mjs", import.meta.url).pathname;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "x402-mcp-"));
+    const link = path.join(dir, "x402-tools");
+    fs.symlinkSync(serverPath, link);
+    try {
+      assert.equal(isExecutedDirectly(new URL("../mcp/server.mjs", import.meta.url).href, serverPath), true);
+      assert.equal(isExecutedDirectly(new URL("../mcp/server.mjs", import.meta.url).href, link), true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("starts the MCP server when invoked through an npx-style symlink", async () => {
+    const repo = new URL("..", import.meta.url).pathname;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "x402-mcp-bin-"));
+    const binDir = path.join(dir, "node_modules", ".bin");
+    fs.mkdirSync(binDir, { recursive: true });
+    const link = path.join(binDir, "x402-tools");
+    fs.symlinkSync(path.join(repo, "mcp/server.mjs"), link);
+
+    const child = spawn(process.execPath, [link], {
+      cwd: repo,
+      env: { ...process.env, X402_BUYER_PRIVATE_KEY: "", BUYER_PRIVATE_KEY: "" },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+
+    try {
+      const response = await new Promise((resolve, reject) => {
+        let buffer = "";
+        const timer = setTimeout(() => reject(new Error("symlink MCP server did not respond")), 5000);
+        child.stdout.setEncoding("utf8");
+        child.stdout.on("data", (chunk) => {
+          buffer += chunk;
+          const index = buffer.indexOf("\n");
+          if (index === -1) return;
+          clearTimeout(timer);
+          resolve(JSON.parse(buffer.slice(0, index)));
+        });
+        child.on("exit", (code) => {
+          clearTimeout(timer);
+          reject(new Error(`symlink MCP server exited before responding (${code})`));
+        });
+        child.stdin.write(
+          `${JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "symlink-test", version: "0" } },
+          })}\n`
+        );
+      });
+      assert.equal(response.result.serverInfo.name, "x402-tools");
+    } finally {
+      if (!child.killed) child.kill("SIGTERM");
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

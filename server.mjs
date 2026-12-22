@@ -22,6 +22,7 @@
 //   GET /bundle?address=0x...&chain=base     $0.03  pre-trade pack
 //   GET /audit?token=...&chain=base|solana   $0.03  Solana + Base token safety audit
 //   GET /launches?chain=all&minLiquidity=    $0.02  fresh Base & Solana launches
+//   GET /deep-audit?token=...                $0.05  composite safety, DEX, price, holder, and launch audit
 //
 // Nothing to edit. Double-click the START file for your computer.
 // The first time, it asks for the PUBLIC wallet address that should get paid.
@@ -38,14 +39,18 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { catalogJson, renderDashboard, wantsJsonCatalog } from "./dashboard.mjs";
 import {
-  CACHE_TTL_MS,
+  CACHE_TTLS,
   REQUEST_BUDGET_MS,
   UPSTREAM_TIMEOUT_MS,
+  cacheHeaderMiddleware,
+  cacheStats,
+  cachedCompute,
   cachedJson,
   requestBudgetMiddleware,
   withBudget,
 } from "./cache.mjs";
 import { auditToken } from "./audit.mjs";
+import { deepAudit } from "./deep-audit.mjs";
 import { listLaunches } from "./launches.mjs";
 import { openApiSpec, wellKnownX402 } from "./discovery.mjs";
 import { createFunnelStats, funnelStatsMiddleware, snapshotFunnelStats } from "./stats.mjs";
@@ -65,6 +70,7 @@ const DEX_PRICE = "$0.01";
 const BUNDLE_PRICE = "$0.03";
 const AUDIT_PRICE = "$0.03";
 const LAUNCHES_PRICE = "$0.02";
+const DEEP_AUDIT_PRICE = "$0.05";
 const PUBLIC_DIR = new URL("./public/", import.meta.url);
 const ADDRESS_FILE = new URL("./payto.txt", import.meta.url);
 const LLAMA_URL =
@@ -330,24 +336,8 @@ const GAS_CHAINS = {
   polygon: { rpc: "https://polygon-bor-rpc.publicnode.com", nativeId: "coingecko:polygon-ecosystem-token", nativeSymbol: "POL" },
 };
 
-const priceCache = new Map();
-const walletCache = new Map();
-const gasCache = new Map();
-const dexCache = new Map();
-let nativePriceCache = { at: 0, data: null };
-
-function cacheGet(map, key, ttlMs) {
-  const hit = map.get(key);
-  if (hit && Date.now() - hit.at < ttlMs) return hit.data;
-  return null;
-}
-function cacheSet(map, key, data) {
-  map.set(key, { at: Date.now(), data });
-  return data;
-}
-
 async function fetchJson(url, timeoutMs = UPSTREAM_TIMEOUT_MS) {
-  return cachedJson(url, { timeoutMs, ttlMs: CACHE_TTL_MS });
+  return cachedJson(url, { timeoutMs });
 }
 
 function round(n, digits = 6) {
@@ -454,52 +444,62 @@ async function lookupPrice(query) {
       return { status: 400, body: { error: "address must be a 0x token address" } };
     }
 
-    const cacheKey = `token:${chain}:${chain === "solana" ? addressRaw : addressRaw.toLowerCase()}`;
-    const cached = cacheGet(priceCache, cacheKey, 60_000);
-    if (cached) return { status: 200, body: cached };
-
-    const llamaId = `${chain}:${chain === "solana" ? addressRaw : addressRaw.toLowerCase()}`;
-    let llama = null;
+    const cacheKey = `price:token:${chain}:${chain === "solana" ? addressRaw : addressRaw.toLowerCase()}`;
     try {
-      llama = await llamaPrice(llamaId);
-    } catch {
-      llama = null;
-    }
-    const dex = await dexScreenerToken(addressRaw, chain);
-    const changeFromLlama = llama ? await llamaChange24h(llamaId) : null;
-    const changeFromDex = dex && dex.priceChange && typeof dex.priceChange.h24 === "number" ? dex.priceChange.h24 : null;
+      const body = await cachedCompute(
+        cacheKey,
+        async () => {
+          const llamaId = `${chain}:${chain === "solana" ? addressRaw : addressRaw.toLowerCase()}`;
+          let llama = null;
+          try {
+            llama = await llamaPrice(llamaId);
+          } catch {
+            llama = null;
+          }
+          const dex = await dexScreenerToken(addressRaw, chain);
+          const changeFromLlama = llama ? await llamaChange24h(llamaId) : null;
+          const changeFromDex = dex && dex.priceChange && typeof dex.priceChange.h24 === "number" ? dex.priceChange.h24 : null;
 
-    if (llama && typeof llama.price === "number") {
-      const body = priceBody({
-        query: { chain, address: addressRaw },
-        priceUsd: llama.price,
-        symbol: llama.symbol || dex?.baseToken?.symbol || null,
-        decimals: llama.decimals ?? null,
-        confidence: llama.confidence ?? null,
-        change24hPct: changeFromLlama ?? changeFromDex,
-        liquidityUsd: dex ? num(dex.liquidity?.usd) || null : null,
-        volume24hUsd: dex ? num(dex.volume?.h24) || null : null,
-        source: dex ? "DefiLlama Coins + DexScreener" : "DefiLlama Coins",
-      });
-      return { status: 200, body: cacheSet(priceCache, cacheKey, body) };
-    }
+          if (llama && typeof llama.price === "number") {
+            return priceBody({
+              query: { chain, address: addressRaw },
+              priceUsd: llama.price,
+              symbol: llama.symbol || dex?.baseToken?.symbol || null,
+              decimals: llama.decimals ?? null,
+              confidence: llama.confidence ?? null,
+              change24hPct: changeFromLlama ?? changeFromDex,
+              liquidityUsd: dex ? num(dex.liquidity?.usd) || null : null,
+              volume24hUsd: dex ? num(dex.volume?.h24) || null : null,
+              source: dex ? "DefiLlama Coins + DexScreener" : "DefiLlama Coins",
+            });
+          }
 
-    if (dex && dex.priceUsd) {
-      const body = priceBody({
-        query: { chain, address: addressRaw },
-        priceUsd: num(dex.priceUsd),
-        symbol: dex.baseToken?.symbol || null,
-        decimals: null,
-        confidence: null,
-        change24hPct: changeFromDex,
-        liquidityUsd: num(dex.liquidity?.usd) || null,
-        volume24hUsd: num(dex.volume?.h24) || null,
-        source: "DexScreener",
-      });
-      return { status: 200, body: cacheSet(priceCache, cacheKey, body) };
-    }
+          if (dex && dex.priceUsd) {
+            return priceBody({
+              query: { chain, address: addressRaw },
+              priceUsd: num(dex.priceUsd),
+              symbol: dex.baseToken?.symbol || null,
+              decimals: null,
+              confidence: null,
+              change24hPct: changeFromDex,
+              liquidityUsd: num(dex.liquidity?.usd) || null,
+              volume24hUsd: num(dex.volume?.h24) || null,
+              source: "DexScreener",
+            });
+          }
 
-    return { status: 404, body: { error: "Price not found for this token.", chain, address: addressRaw } };
+          const err = new Error("Price not found for this token.");
+          err.status = 404;
+          err.body = { error: "Price not found for this token.", chain, address: addressRaw };
+          throw err;
+        },
+        { ttlMs: CACHE_TTLS.price }
+      );
+      return { status: 200, body };
+    } catch (err) {
+      if (err && err.status === 404) return { status: 404, body: err.body };
+      throw err;
+    }
   }
 
   if (!symbolRaw) {
@@ -511,31 +511,42 @@ async function lookupPrice(query) {
 
   const symbol = symbolRaw.toUpperCase();
   const coinId = SYMBOL_IDS[symbol] || `coingecko:${symbolRaw.toLowerCase()}`;
-  const cacheKey = `symbol:${coinId}`;
-  const cached = cacheGet(priceCache, cacheKey, 60_000);
-  if (cached) return { status: 200, body: cached };
-
-  let llama = null;
+  const cacheKey = `price:symbol:${coinId}`;
   try {
-    llama = await llamaPrice(coinId);
-  } catch {
-    llama = null;
+    const body = await cachedCompute(
+      cacheKey,
+      async () => {
+        let llama = null;
+        try {
+          llama = await llamaPrice(coinId);
+        } catch {
+          llama = null;
+        }
+        if (!llama || typeof llama.price !== "number") {
+          const err = new Error("Price not found for this symbol.");
+          err.status = 404;
+          err.body = { error: "Price not found for this symbol.", symbol: symbolRaw };
+          throw err;
+        }
+        return priceBody({
+          query: { symbol },
+          priceUsd: llama.price,
+          symbol: llama.symbol || symbol,
+          decimals: llama.decimals ?? null,
+          confidence: llama.confidence ?? null,
+          change24hPct: await llamaChange24h(coinId),
+          liquidityUsd: null,
+          volume24hUsd: null,
+          source: "DefiLlama Coins",
+        });
+      },
+      { ttlMs: CACHE_TTLS.price }
+    );
+    return { status: 200, body };
+  } catch (err) {
+    if (err && err.status === 404) return { status: 404, body: err.body };
+    throw err;
   }
-  if (!llama || typeof llama.price !== "number") {
-    return { status: 404, body: { error: "Price not found for this symbol.", symbol: symbolRaw } };
-  }
-  const body = priceBody({
-    query: { symbol },
-    priceUsd: llama.price,
-    symbol: llama.symbol || symbol,
-    decimals: llama.decimals ?? null,
-    confidence: llama.confidence ?? null,
-    change24hPct: await llamaChange24h(coinId),
-    liquidityUsd: null,
-    volume24hUsd: null,
-    source: "DefiLlama Coins",
-  });
-  return { status: 200, body: cacheSet(priceCache, cacheKey, body) };
 }
 
 // ---------------- Tool 4: wallet security screen (GoPlus Address Security) ----------------
@@ -605,26 +616,36 @@ async function walletCheck(chainName, address) {
     return { status: 400, body: { error: "address must be a 0x wallet address" } };
   }
 
-  const cacheKey = `${chain}:${String(address).toLowerCase()}`;
-  const cached = cacheGet(walletCache, cacheKey, 5 * 60_000);
-  if (cached) return { status: 200, body: cached };
-
-  const data = await fetchJson(`${GOPLUS_ADDRESS_URL}${address}?chain_id=${chainId}`);
-  const t = data && data.result ? data.result : null;
-  if (!t) {
-    return { status: 404, body: { error: "No security data for this address.", chain, address } };
+  const cacheKey = `wallet:${chain}:${String(address).toLowerCase()}`;
+  try {
+    const body = await cachedCompute(
+      cacheKey,
+      async () => {
+        const data = await fetchJson(`${GOPLUS_ADDRESS_URL}${address}?chain_id=${chainId}`);
+        const t = data && data.result ? data.result : null;
+        if (!t) {
+          const err = new Error("No security data for this address.");
+          err.status = 404;
+          err.body = { error: "No security data for this address.", chain, address };
+          throw err;
+        }
+        return {
+          tool: "Wallet security screen",
+          chain,
+          address,
+          ...judgeWallet(t),
+          checkedAt: new Date().toISOString(),
+          source: "GoPlus Address Security",
+          note: "Security screen only, not financial advice.",
+        };
+      },
+      { ttlMs: CACHE_TTLS.wallet }
+    );
+    return { status: 200, body };
+  } catch (err) {
+    if (err && err.status === 404) return { status: 404, body: err.body };
+    throw err;
   }
-
-  const body = {
-    tool: "Wallet security screen",
-    chain,
-    address,
-    ...judgeWallet(t),
-    checkedAt: new Date().toISOString(),
-    source: "GoPlus Address Security",
-    note: "Security screen only, not financial advice.",
-  };
-  return { status: 200, body: cacheSet(walletCache, cacheKey, body) };
 }
 
 // ---------------- Tool 5: EVM gas snapshot (public RPC + DefiLlama) ----------------
@@ -643,7 +664,7 @@ async function rpcCall(url, method, timeoutMs = 4000) {
     method: "POST",
     body,
     timeoutMs,
-    ttlMs: CACHE_TTL_MS,
+    ttlMs: CACHE_TTLS.gas,
     headers: { "content-type": "application/json" },
     key: `rpc:${url}:${method}`,
   });
@@ -652,17 +673,20 @@ async function rpcCall(url, method, timeoutMs = 4000) {
 }
 
 async function getNativePrices() {
-  if (nativePriceCache.data && Date.now() - nativePriceCache.at < 5 * 60_000) return nativePriceCache.data;
-  const ids = ["coingecko:ethereum", "coingecko:binancecoin", "coingecko:polygon-ecosystem-token"];
-  const data = await fetchJson(LLAMA_COINS_URL + llamaCoinPath(ids.join(",")));
-  const coins = data && data.coins ? data.coins : {};
-  const prices = {
-    "coingecko:ethereum": coins["coingecko:ethereum"]?.price ?? null,
-    "coingecko:binancecoin": coins["coingecko:binancecoin"]?.price ?? null,
-    "coingecko:polygon-ecosystem-token": coins["coingecko:polygon-ecosystem-token"]?.price ?? null,
-  };
-  nativePriceCache = { at: Date.now(), data: prices };
-  return prices;
+  return cachedCompute(
+    "price:native-gas",
+    async () => {
+      const ids = ["coingecko:ethereum", "coingecko:binancecoin", "coingecko:polygon-ecosystem-token"];
+      const data = await fetchJson(LLAMA_COINS_URL + llamaCoinPath(ids.join(",")));
+      const coins = data && data.coins ? data.coins : {};
+      return {
+        "coingecko:ethereum": coins["coingecko:ethereum"]?.price ?? null,
+        "coingecko:binancecoin": coins["coingecko:binancecoin"]?.price ?? null,
+        "coingecko:polygon-ecosystem-token": coins["coingecko:polygon-ecosystem-token"]?.price ?? null,
+      };
+    },
+    { ttlMs: CACHE_TTLS.price }
+  );
 }
 
 function feeEstimate(gasPriceWei, gasUnits, nativePriceUsd) {
@@ -677,29 +701,30 @@ function feeEstimate(gasPriceWei, gasUnits, nativePriceUsd) {
 
 async function snapshotGas(chainName) {
   const chain = GAS_CHAINS[chainName];
-  const cacheKey = chainName;
-  const cached = cacheGet(gasCache, cacheKey, 15_000);
-  if (cached) return cached;
-
-  const [gasHex, priorityHex, prices] = await Promise.all([
-    rpcCall(chain.rpc, "eth_gasPrice", 4000),
-    rpcCall(chain.rpc, "eth_maxPriorityFeePerGas", 4000).catch(() => null),
-    getNativePrices(),
-  ]);
-  const gasPriceWei = hexToBigInt(gasHex);
-  const priorityWei = hexToBigInt(priorityHex);
-  const nativePriceUsd = prices[chain.nativeId] ?? null;
-  const body = {
-    chain: chainName,
-    nativeSymbol: chain.nativeSymbol,
-    nativePriceUsd,
-    gasPriceGwei: gasPriceWei === null ? null : round(Number(gasPriceWei) / 1e9, 6),
-    maxPriorityFeeGwei: priorityWei === null ? null : round(Number(priorityWei) / 1e9, 6),
-    transfer: feeEstimate(gasPriceWei, 21000, nativePriceUsd),
-    swap: feeEstimate(gasPriceWei, 150000, nativePriceUsd),
-    source: "public JSON-RPC + DefiLlama",
-  };
-  return cacheSet(gasCache, cacheKey, body);
+  return cachedCompute(
+    `gas:${chainName}`,
+    async () => {
+      const [gasHex, priorityHex, prices] = await Promise.all([
+        rpcCall(chain.rpc, "eth_gasPrice", 4000),
+        rpcCall(chain.rpc, "eth_maxPriorityFeePerGas", 4000).catch(() => null),
+        getNativePrices(),
+      ]);
+      const gasPriceWei = hexToBigInt(gasHex);
+      const priorityWei = hexToBigInt(priorityHex);
+      const nativePriceUsd = prices[chain.nativeId] ?? null;
+      return {
+        chain: chainName,
+        nativeSymbol: chain.nativeSymbol,
+        nativePriceUsd,
+        gasPriceGwei: gasPriceWei === null ? null : round(Number(gasPriceWei) / 1e9, 6),
+        maxPriorityFeeGwei: priorityWei === null ? null : round(Number(priorityWei) / 1e9, 6),
+        transfer: feeEstimate(gasPriceWei, 21000, nativePriceUsd),
+        swap: feeEstimate(gasPriceWei, 150000, nativePriceUsd),
+        source: "public JSON-RPC + DefiLlama",
+      };
+    },
+    { ttlMs: CACHE_TTLS.gas }
+  );
 }
 
 async function gasCheck(chainName) {
@@ -856,51 +881,59 @@ export async function dexSnapshot(query) {
   }
 
   const cacheKey = addressRaw
-    ? `addr:${chain || "all"}:${isEvmAddress(addressRaw) ? addressRaw.toLowerCase() : addressRaw}`
-    : `q:${chain || "all"}:${searchRaw.toLowerCase()}`;
-  const cached = cacheGet(dexCache, cacheKey, 30_000);
-  if (cached) return { status: 200, body: cached };
+    ? `dex:addr:${chain || "all"}:${isEvmAddress(addressRaw) ? addressRaw.toLowerCase() : addressRaw}`
+    : `dex:q:${chain || "all"}:${searchRaw.toLowerCase()}`;
+  try {
+    const body = await cachedCompute(
+      cacheKey,
+      async () => {
+        const pairs = await fetchDexPairs({ address: addressRaw, query: searchRaw, chain });
+        const filtered = pairs
+          .filter((p) => pairInvolvesToken(p, addressRaw))
+          .filter((p) => !chain || String(p.chainId || "").toLowerCase() === chain)
+          .sort((a, b) => num(b.liquidity?.usd) - num(a.liquidity?.usd));
 
-  const pairs = await fetchDexPairs({ address: addressRaw, query: searchRaw, chain });
-  const filtered = pairs
-    .filter((p) => pairInvolvesToken(p, addressRaw))
-    .filter((p) => !chain || String(p.chainId || "").toLowerCase() === chain)
-    .sort((a, b) => num(b.liquidity?.usd) - num(a.liquidity?.usd));
+        if (!filtered.length) {
+          const err = new Error("No DexScreener pools found for this query.");
+          err.status = 404;
+          err.body = {
+            error: "No DexScreener pools found for this query.",
+            address: addressRaw || null,
+            q: searchRaw || null,
+            chain: chain || null,
+          };
+          throw err;
+        }
 
-  if (!filtered.length) {
-    return {
-      status: 404,
-      body: {
-        error: "No DexScreener pools found for this query.",
-        address: addressRaw || null,
-        q: searchRaw || null,
-        chain: chain || null,
+        const top = filtered[0];
+        const token = addressRaw
+          ? (tokenMatchesAddress(top.baseToken, addressRaw) ? top.baseToken : top.quoteToken)
+          : top.baseToken;
+        const pools = filtered.slice(0, DEX_TOP_POOLS).map((p) => mapDexPool(p, addressRaw || null));
+        return {
+          tool: "DexScreener pool snapshot",
+          query: {
+            address: addressRaw || null,
+            q: searchRaw || null,
+            chain: chain || null,
+          },
+          token: token
+            ? { address: token.address || null, name: token.name || null, symbol: token.symbol || null }
+            : null,
+          poolCount: filtered.length,
+          topPools: pools,
+          source: "DexScreener",
+          checkedAt: new Date().toISOString(),
+          note: "Market data only, not financial advice. priceUsd, fdv, and marketCap follow DexScreener and describe the pair's base token.",
+        };
       },
-    };
+      { ttlMs: CACHE_TTLS.dex }
+    );
+    return { status: 200, body };
+  } catch (err) {
+    if (err && err.status === 404) return { status: 404, body: err.body };
+    throw err;
   }
-
-  const top = filtered[0];
-  const token = addressRaw
-    ? (tokenMatchesAddress(top.baseToken, addressRaw) ? top.baseToken : top.quoteToken)
-    : top.baseToken;
-  const pools = filtered.slice(0, DEX_TOP_POOLS).map((p) => mapDexPool(p, addressRaw || null));
-  const body = {
-    tool: "DexScreener pool snapshot",
-    query: {
-      address: addressRaw || null,
-      q: searchRaw || null,
-      chain: chain || null,
-    },
-    token: token
-      ? { address: token.address || null, name: token.name || null, symbol: token.symbol || null }
-      : null,
-    poolCount: filtered.length,
-    topPools: pools,
-    source: "DexScreener",
-    checkedAt: new Date().toISOString(),
-    note: "Market data only, not financial advice. priceUsd, fdv, and marketCap follow DexScreener and describe the pair's base token.",
-  };
-  return { status: 200, body: cacheSet(dexCache, cacheKey, body) };
 }
 
 // ---------------- Tool 7: pre-trade bundle ----------------
@@ -976,7 +1009,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - Live storefront: ${PUBLIC_BASE_URL}
 - Network: ${NETWORK} (Base mainnet)
 - Asset: native USDC ${USDC_BASE} (6 decimals)
-- Prices: $0.01 = 10000 atomic USDC, $0.02 = 20000 atomic USDC, $0.03 = 30000 atomic USDC
+- Prices: $0.01 = 10000 atomic USDC, $0.02 = 20000 atomic USDC, $0.03 = 30000 atomic USDC, $0.05 = 50000 atomic USDC
 - Scheme: exact
 - Facilitator: ${FACILITATOR_URL}
 - Protocol: x402 v2
@@ -986,7 +1019,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - Well-known JSON alias: ${PUBLIC_BASE_URL}/.well-known/x402.json
 - Funnel stats: ${PUBLIC_BASE_URL}/stats
 - Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, RugCheck, public JSON-RPC). No paid API keys.
-- Caching: in-memory TTL with stale fallback; requests are bounded to 12 seconds.
+- Caching: bounded in-memory TTL (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
 
 Pay by reading the 402 payment-required header, signing an exact USDC payment on Base, and retrying the same GET with the x402 payment header.
 
@@ -1001,6 +1034,7 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 - [GET /bundle](${PUBLIC_BASE_URL}/bundle): $0.03 (30000 atomic USDC). Pre-trade pack: price, GoPlus safety, DexScreener pools, and EVM gas in one JSON object. Query: address=<tokenAddress> and optional chain=base (default base).
 - [GET /audit](${PUBLIC_BASE_URL}/audit): $0.03 (30000 atomic USDC). One-shot Solana + Base token safety audit. Query: token=<address> and optional chain=base|solana (auto-detects 0x vs Solana mint).
 - [GET /launches](${PUBLIC_BASE_URL}/launches): $0.02 (20000 atomic USDC). Pre-screened fresh Base & Solana launches / boosted pairs. Optional query: chain=base|solana|all and minLiquidity=10000.
+- [GET /deep-audit](${PUBLIC_BASE_URL}/deep-audit): $0.05 (50000 atomic USDC). Composite audit: token safety, DEX liquidity/volume/pair health, live price, and holder/launch signals. Query: token=<address> (or address=) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint.
 
 ## Free routes
 
@@ -1009,9 +1043,9 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
-- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 9 paid endpoints
+- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 10 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters (no PII)
+- [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters and cache hit/miss stats (no PII)
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
 - [GET /favicon.ico](${PUBLIC_BASE_URL}/favicon.ico): favicon
 - [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): PayAI Bazaar listing count for this payTo
@@ -1029,6 +1063,7 @@ Agents should GET the paid URL, handle HTTP 402, then retry with payment.
     curl -i "${PUBLIC_BASE_URL}/bundle?address=0x4200000000000000000000000000000000000006&chain=base"
     curl -i "${PUBLIC_BASE_URL}/audit?token=0x4200000000000000000000000000000000000006&chain=base"
     curl -i "${PUBLIC_BASE_URL}/launches?chain=all&minLiquidity=10000"
+    curl -i "${PUBLIC_BASE_URL}/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"
     curl -s "${PUBLIC_BASE_URL}/llms.txt"
     curl -s "${PUBLIC_BASE_URL}/openapi.json"
     curl -s "${PUBLIC_BASE_URL}/.well-known/x402"
@@ -1052,6 +1087,7 @@ const app = express();
 const funnelStats = createFunnelStats();
 app.use(requestBudgetMiddleware(REQUEST_BUDGET_MS));
 app.use(funnelStatsMiddleware(funnelStats));
+app.use(cacheHeaderMiddleware());
 
 const catalogPrices = {
   report: REPORT_PRICE,
@@ -1063,6 +1099,7 @@ const catalogPrices = {
   bundle: BUNDLE_PRICE,
   audit: AUDIT_PRICE,
   launches: LAUNCHES_PRICE,
+  deepAudit: DEEP_AUDIT_PRICE,
 };
 
 function discoveryContext() {
@@ -1075,21 +1112,22 @@ function sendPublicFile(res, filename, type) {
   res.sendFile(filename, { root: PUBLIC_DIR.pathname });
 }
 
-let bazaarCache = { at: 0, data: null };
-
 async function getBazaarStatus() {
-  if (bazaarCache.data && Date.now() - bazaarCache.at < 60_000) return bazaarCache.data;
-  const url = `${FACILITATOR_URL}/discovery/resources?payTo=${encodeURIComponent(payTo)}&limit=20`;
-  const data = await fetchJson(url, 8000);
-  const items = Array.isArray(data.items) ? data.items : [];
-  const payload = {
-    facilitator: FACILITATOR_URL,
-    payTo,
-    listed: Number(data.pagination?.total ?? items.length) || 0,
-    resources: items.map((item) => item.resource).filter(Boolean),
-  };
-  bazaarCache = { at: Date.now(), data: payload };
-  return payload;
+  return cachedCompute(
+    `bazaar:${payTo}`,
+    async () => {
+      const url = `${FACILITATOR_URL}/discovery/resources?payTo=${encodeURIComponent(payTo)}&limit=20`;
+      const data = await fetchJson(url, 8000);
+      const items = Array.isArray(data.items) ? data.items : [];
+      return {
+        facilitator: FACILITATOR_URL,
+        payTo,
+        listed: Number(data.pagination?.total ?? items.length) || 0,
+        resources: items.map((item) => item.resource).filter(Boolean),
+      };
+    },
+    { ttlMs: CACHE_TTLS.bazaar }
+  );
 }
 
 app.get("/", (req, res) => {
@@ -1142,7 +1180,7 @@ app.get("/.well-known/x402.json", sendWellKnownX402);
 app.get("/stats", (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.set("Access-Control-Allow-Origin", "*");
-  res.json(snapshotFunnelStats(funnelStats));
+  res.json({ ...snapshotFunnelStats(funnelStats), cache: cacheStats() });
 });
 
 app.get("/logo.png", (_req, res) => {
@@ -1187,12 +1225,13 @@ app.get("/check", async (_req, res) => {
     bundlePaywall: await test("/bundle?address=0x4200000000000000000000000000000000000006&chain=base"),
     auditPaywall: await test("/audit?token=0x4200000000000000000000000000000000000006&chain=base"),
     launchesPaywall: await test("/launches?chain=all&minLiquidity=10000"),
+    deepAuditPaywall: await test("/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"),
     llmsTxt: await (async () => {
       try {
         const r = await fetch(base + "/llms.txt");
         const text = await r.text();
         const type = r.headers.get("content-type") || "";
-        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/bundle") && text.includes("/audit") && text.includes("/launches")) {
+        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/bundle") && text.includes("/audit") && text.includes("/launches") && text.includes("/deep-audit")) {
           return "WORKING (free discovery file)";
         }
         return `NOT WORKING (got ${r.status} ${type})`;
@@ -1200,7 +1239,7 @@ app.get("/check", async (_req, res) => {
         return `ERROR: ${e.message}`;
       }
     })(),
-    meaning: "If all nine paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
+    meaning: "If all ten paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
   });
 });
 
@@ -1523,6 +1562,43 @@ app.use(
           }),
         },
       },
+      "GET /deep-audit": {
+        accepts: [{ scheme: "exact", price: DEEP_AUDIT_PRICE, network: NETWORK, payTo }],
+        description:
+          "Composite token audit for agents. Query: ?token=<address> (or address=) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint. Combines token safety, DEX liquidity/volume/pair health, live price, and holder/launch signals in parallel. Returns verdict, riskScore, riskFlags, summary, and structured sub-sections. Optional upstream failures degrade that section only.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/deep-audit",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "audit", "composite", "safety", "dex", "price"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { token: "0x4200000000000000000000000000000000000006", chain: "base" },
+            inputSchema: {
+              properties: {
+                token: { type: "string", description: "Token contract or Solana mint. address= is accepted as an alias." },
+                address: { type: "string", description: "Alias for token" },
+                chain: {
+                  type: "string",
+                  description: "Optional chain; omitted to auto-detect 0x as Base or a mint as Solana",
+                  enum: ["base", "solana", "ethereum", "bsc", "arbitrum", "polygon"],
+                },
+              },
+            },
+            output: {
+              example: {
+                tool: "Deep token audit",
+                chain: "base",
+                token: "0x4200000000000000000000000000000000000006",
+                verdict: "PASS",
+                riskScore: 12,
+                riskFlags: [],
+                summary: "Composite screen found lower observed risk on base. Still do your own research.",
+                degraded: false,
+              },
+            },
+          }),
+        },
+      },
     },
     new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(
       NETWORK,
@@ -1616,6 +1692,15 @@ app.get("/launches", async (req, res) => {
     res.status(status).json(body);
   } catch (e) {
     sendHandlerError(res, e, "Could not load token launches right now");
+  }
+});
+
+app.get("/deep-audit", async (req, res) => {
+  try {
+    const { status, body } = await withBudget(() => deepAudit(req.query));
+    res.status(status).json(body);
+  } catch (e) {
+    sendHandlerError(res, e, "Could not complete the deep audit right now");
   }
 });
 

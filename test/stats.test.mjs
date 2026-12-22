@@ -71,7 +71,7 @@ describe("OpenAPI free-route scanner fields", () => {
       assert.ok(spec.paths[path], path);
       assert.deepEqual(spec.paths[path].get.security, [], `${path} security`);
     }
-    for (const path of ["/report", "/safety", "/price", "/wallet", "/gas", "/dex", "/bundle", "/audit", "/launches"]) {
+    for (const path of ["/report", "/safety", "/price", "/wallet", "/gas", "/dex", "/bundle", "/audit", "/launches", "/deep-audit"]) {
       assert.ok(spec.paths[path].get.responses["402"], `${path} still documents 402`);
     }
   });

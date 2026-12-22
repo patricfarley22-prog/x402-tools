@@ -20,6 +20,7 @@ export function catalogJson({ payTo, network, prices }) {
       "/bundle?address=0x...&chain=base": `${prices.bundle} - Pre-trade pack: price, safety, DEX pools, and gas in one call`,
       "/audit?token=0x...&chain=base": `${prices.audit} - Solana + Base token safety/rug audit: liquidity, authorities or honeypot/tax flags, holders, risk level`,
       "/launches?chain=all&minLiquidity=10000": `${prices.launches} - Pre-screened fresh Base & Solana launches: pair age, liquidity, volume, buy/sell ratio, safety flags`,
+      "/deep-audit?token=0x...&chain=base": `${prices.deepAudit} - Composite audit: safety, DEX pair health, live price, holders, and launch signals`,
     },
     free: ["/", "/preview", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/stats", "/logo.png", "/favicon.ico", "/bazaar-status"],
     network: network + " (Base mainnet)",
@@ -130,6 +131,16 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       description: "Pre-screened Base and Solana launches and boosted pairs with age, liquidity, volume, buy/sell ratio, and quick flags.",
       params: "optional chain=base | solana | all, minLiquidity=10000",
       curl: `curl -i "${publicBaseUrl}/launches?chain=all&minLiquidity=10000"`,
+    },
+    {
+      id: "deep-audit",
+      path: "/deep-audit",
+      price: prices.deepAudit,
+      category: "bundle",
+      title: "Deep token audit",
+      description: "Composite screen that combines safety, DEX pair health, live price, holders, and launch signals into one verdict.",
+      params: "token=0x... or Solana mint (address= alias), optional chain=base | solana | ethereum | bsc | arbitrum | polygon",
+      curl: `curl -i "${publicBaseUrl}/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"`,
     },
   ];
 
@@ -247,7 +258,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
           <div>
           <h1>x402-tools — Pay-Per-Call Crypto APIs for AI Agents</h1>
           <p class="tagline">Running a vending machine that only works for robots.</p>
-          <p class="lede">Nine paid GET endpoints. Agents pay a few cents of native USDC on Base, then get JSON back. This page is the live storefront; machines can still request <code>?format=json</code>.</p>
+          <p class="lede">Ten paid GET endpoints. Agents pay a few cents of native USDC on Base, then get JSON back. This page is the live storefront; machines can still request <code>?format=json</code>.</p>
           </div>
         </div>
         <div class="pills">
@@ -284,7 +295,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
     <section id="mcp">
       <div class="panel">
         <h2>MCP / One-Command Setup</h2>
-        <p class="muted">Plug all 9 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
+        <p class="muted">Plug all 10 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
         <pre>npx -y github:patricfarley22-prog/x402-tools</pre>
         <p class="muted">Free preview works immediately. Paid tools auto-pay Base USDC when <code>X402_BUYER_PRIVATE_KEY</code> is set. <a href="https://github.com/patricfarley22-prog/x402-tools#use-in-cursor--claude-desktop--any-ai-agent-1-command">README setup</a></p>
       </div>

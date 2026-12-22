@@ -188,6 +188,28 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "x402_deep_audit",
+    paid: true,
+    path: "/deep-audit",
+    price: "$0.05",
+    atomic: "50000",
+    description:
+      "Paid $0.05 USDC on Base. Composite deep audit: token safety, DEX liquidity/volume/pair health, live price, and holder/launch signals. Returns verdict, riskScore, riskFlags, and structured sub-sections.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        token: { type: "string", description: "Token contract or Solana mint. address is accepted as an alias." },
+        address: { type: "string", description: "Alias for token" },
+        chain: {
+          type: "string",
+          description: "Optional chain; omit to auto-detect 0x as Base or a mint as Solana",
+          enum: ["base", "solana", "ethereum", "bsc", "arbitrum", "polygon"],
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 export const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
@@ -238,6 +260,11 @@ export function validateToolArgs(tool, args = {}) {
   if (tool.name === "x402_dex") {
     if (!queryValue(args.address) && !queryValue(args.q)) {
       return 'x402_dex requires "address" or "q"';
+    }
+  }
+  if (tool.name === "x402_deep_audit") {
+    if (!queryValue(args.token) && !queryValue(args.address)) {
+      return 'x402_deep_audit requires "token" or "address"';
     }
   }
   return null;

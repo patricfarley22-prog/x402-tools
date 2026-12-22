@@ -21,6 +21,7 @@ export const PAID_ROUTE_PRICES = {
   "/bundle": 0.03,
   "/audit": 0.03,
   "/launches": 0.02,
+  "/deep-audit": 0.05,
 };
 
 function emptyPaidRoute(priceUsd) {

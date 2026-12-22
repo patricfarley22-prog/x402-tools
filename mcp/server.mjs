@@ -2,6 +2,7 @@
 // Lightweight stdio MCP server for Patric's x402 Tools.
 // Speaks newline-delimited JSON-RPC 2.0. Logs go to stderr only.
 
+import fs from "node:fs";
 import readline from "node:readline";
 import { pathToFileURL } from "node:url";
 import { listMcpTools } from "./catalog.mjs";
@@ -112,7 +113,17 @@ export function startStdioServer() {
   });
 }
 
-const invoked = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (invoked) {
+export function isExecutedDirectly(metaUrl = import.meta.url, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  const candidates = [argv1];
+  try {
+    candidates.push(fs.realpathSync(argv1));
+  } catch {
+    // Keep the original argv path when the file cannot be resolved.
+  }
+  return candidates.some((candidate) => metaUrl === pathToFileURL(candidate).href);
+}
+
+if (isExecutedDirectly()) {
   startStdioServer();
 }

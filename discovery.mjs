@@ -10,6 +10,7 @@ export const PAID_ROUTES = [
   { path: "/bundle", price: "$0.03", atomic: "30000", summary: "Pre-trade pack" },
   { path: "/audit", price: "$0.03", atomic: "30000", summary: "Solana + Base token safety audit" },
   { path: "/launches", price: "$0.02", atomic: "20000", summary: "Fresh Base and Solana launches" },
+  { path: "/deep-audit", price: "$0.05", atomic: "50000", summary: "Composite token safety, DEX, price, and launch audit" },
 ];
 
 function paymentRequiredResponse() {
@@ -136,7 +137,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/stats": freeGet({
         summary: "Unpaid-vs-paid funnel counters",
         description:
-          "In-memory since-boot counts for free discovery hits and paid-route 402/200 outcomes. No PII, IP addresses, or secrets. Does not affect paywall behavior.",
+          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, and upstream cache hit/miss counters. No PII, IP addresses, or secrets. Does not affect paywall behavior.",
         responses: { 200: { description: "JSON funnel counters with Cache-Control: no-store" } },
       }),
       "/logo.png": freeGet({
@@ -242,6 +243,26 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
           q("minLiquidity", "Minimum USD liquidity, default 10000", { schema: { type: "number" } }),
         ],
         example: { tool: "Fresh token launches", chain: "all", count: 10 },
+      }),
+      "/deep-audit": paidGet({
+        summary: "Composite deep token audit",
+        description:
+          "Parallel safety, DEX pair health, live price, and holder/launch signals. Query token=<address> (address= alias) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint. Returns verdict, riskScore, riskFlags, summary, and structured sub-sections. Optional upstream failures degrade that section only.",
+        price: "$0.05",
+        atomic: "50000",
+        parameters: [
+          q("token", "Token contract or Solana mint"),
+          q("address", "Alias for token"),
+          q("chain", "base|solana|ethereum|bsc|arbitrum|polygon; omitted to auto-detect"),
+        ],
+        example: {
+          tool: "Deep token audit",
+          chain: "base",
+          verdict: "PASS",
+          riskScore: 12,
+          riskFlags: [],
+          degraded: false,
+        },
       }),
     },
     components: {
