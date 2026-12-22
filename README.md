@@ -10,6 +10,8 @@ Agent discovery:
 - [https://x402-tools.onrender.com/llms.txt](https://x402-tools.onrender.com/llms.txt)
 - [https://x402-tools.onrender.com/openapi.json](https://x402-tools.onrender.com/openapi.json)
 - [https://x402-tools.onrender.com/.well-known/x402](https://x402-tools.onrender.com/.well-known/x402)
+- [https://x402-tools.onrender.com/.well-known/x402.json](https://x402-tools.onrender.com/.well-known/x402.json)
+- [https://x402-tools.onrender.com/stats](https://x402-tools.onrender.com/stats)
 
 ## Use in Cursor / Claude Desktop / Any AI Agent (1 Command)
 
@@ -125,6 +127,8 @@ Pre-screened fresh Base and Solana token launches and active boosted pairs from 
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 9 paid endpoints, facilitator, network, and `payTo` |
+| `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
+| `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters. No PII, IP addresses, or secrets |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |
 | `GET /bazaar-status` | PayAI Bazaar listing count for this service's `payTo` address |
@@ -157,6 +161,8 @@ curl -s "https://x402-tools.onrender.com/check"
 curl -s "https://x402-tools.onrender.com/llms.txt"
 curl -s "https://x402-tools.onrender.com/openapi.json"
 curl -s "https://x402-tools.onrender.com/.well-known/x402"
+curl -s "https://x402-tools.onrender.com/.well-known/x402.json"
+curl -s "https://x402-tools.onrender.com/stats"
 curl -s "https://x402-tools.onrender.com/bazaar-status"
 ```
 

@@ -7,6 +7,8 @@
 //   GET /llms.txt  -> machine-readable agent discovery file
 //   GET /openapi.json -> OpenAPI 3.1 spec
 //   GET /.well-known/x402 -> x402 discovery document
+//   GET /.well-known/x402.json -> same discovery document (.json alias)
+//   GET /stats     -> in-memory unpaid-vs-paid funnel counters
 //   GET /logo.png /favicon.ico -> branding
 //   GET /bazaar-status -> PayAI Bazaar listing count for this payTo
 //
@@ -46,6 +48,7 @@ import {
 import { auditToken } from "./audit.mjs";
 import { listLaunches } from "./launches.mjs";
 import { openApiSpec, wellKnownX402 } from "./discovery.mjs";
+import { createFunnelStats, funnelStatsMiddleware, snapshotFunnelStats } from "./stats.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
 const PORT = Number(process.env.PORT) || 4021;
@@ -980,6 +983,8 @@ Base URL: ${PUBLIC_BASE_URL}
 - Discovery: unpaid paid-route responses include a payment-required header with an https:// resource URL and extensions.bazaar metadata
 - OpenAPI: ${PUBLIC_BASE_URL}/openapi.json
 - Well-known: ${PUBLIC_BASE_URL}/.well-known/x402
+- Well-known JSON alias: ${PUBLIC_BASE_URL}/.well-known/x402.json
+- Funnel stats: ${PUBLIC_BASE_URL}/stats
 - Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, RugCheck, public JSON-RPC). No paid API keys.
 - Caching: in-memory TTL with stale fallback; requests are bounded to 12 seconds.
 
@@ -1005,6 +1010,8 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 9 paid endpoints
+- [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
+- [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters (no PII)
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
 - [GET /favicon.ico](${PUBLIC_BASE_URL}/favicon.ico): favicon
 - [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): PayAI Bazaar listing count for this payTo
@@ -1025,6 +1032,8 @@ Agents should GET the paid URL, handle HTTP 402, then retry with payment.
     curl -s "${PUBLIC_BASE_URL}/llms.txt"
     curl -s "${PUBLIC_BASE_URL}/openapi.json"
     curl -s "${PUBLIC_BASE_URL}/.well-known/x402"
+    curl -s "${PUBLIC_BASE_URL}/.well-known/x402.json"
+    curl -s "${PUBLIC_BASE_URL}/stats"
     curl -s "${PUBLIC_BASE_URL}/preview"
 
 Market and safety data only. Not financial advice.
@@ -1040,7 +1049,9 @@ if (major < 18) {
 
 const payTo = await getPayToAddress();
 const app = express();
+const funnelStats = createFunnelStats();
 app.use(requestBudgetMiddleware(REQUEST_BUDGET_MS));
+app.use(funnelStatsMiddleware(funnelStats));
 
 const catalogPrices = {
   report: REPORT_PRICE,
@@ -1119,10 +1130,19 @@ app.get("/openapi.json", (_req, res) => {
   res.json(openApiSpec(discoveryContext()));
 });
 
-app.get("/.well-known/x402", (_req, res) => {
+function sendWellKnownX402(_req, res) {
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Cache-Control", "public, max-age=300");
   res.json(wellKnownX402(discoveryContext()));
+}
+
+app.get("/.well-known/x402", sendWellKnownX402);
+app.get("/.well-known/x402.json", sendWellKnownX402);
+
+app.get("/stats", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json(snapshotFunnelStats(funnelStats));
 });
 
 app.get("/logo.png", (_req, res) => {

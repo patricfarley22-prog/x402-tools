@@ -65,6 +65,18 @@ function q(name, description, extra = {}) {
   return { name, in: "query", required: Boolean(extra.required), description, schema: extra.schema || { type: "string" } };
 }
 
+function freeGet({ summary, description, parameters, responses }) {
+  const get = {
+    summary,
+    tags: ["free"],
+    security: [],
+    responses,
+  };
+  if (description) get.description = description;
+  if (parameters) get.parameters = parameters;
+  return { get };
+}
+
 export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
   return {
     openapi: "3.1.0",
@@ -73,6 +85,11 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       version: "1.1.0",
       description:
         "Pay-per-call crypto APIs for AI agents. Paid GET routes return HTTP 402 until the caller pays native USDC on Base mainnet via x402 v2 and the PayAI facilitator. Free public upstream APIs only.",
+      contact: {
+        name: "Patric's x402 Tools",
+        email: "patric-farley22-enf7tt@mail.grokbot.com",
+        url: "https://x402-tools.onrender.com",
+      },
     },
     servers: [{ url: publicBaseUrl }],
     tags: [
@@ -80,72 +97,56 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       { name: "paid", description: "x402-gated routes. HTTP 402 until paid." },
     ],
     paths: {
-      "/": {
-        get: {
-          summary: "Storefront or JSON catalog",
-          tags: ["free"],
-          parameters: [q("format", "Set to json for the machine catalog")],
-          responses: {
-            200: { description: "HTML dashboard or JSON catalog" },
-          },
+      "/": freeGet({
+        summary: "Storefront or JSON catalog",
+        parameters: [q("format", "Set to json for the machine catalog")],
+        responses: {
+          200: { description: "HTML dashboard or JSON catalog" },
         },
-      },
-      "/preview": {
-        get: {
-          summary: "Free top-3 launchpad preview",
-          tags: ["free"],
-          responses: { 200: { description: "Top 3 launchpads by 7-day fees" } },
-        },
-      },
-      "/check": {
-        get: {
-          summary: "Paywall self-test",
-          tags: ["free"],
-          responses: { 200: { description: "Reports whether each paid route returns 402" } },
-        },
-      },
-      "/llms.txt": {
-        get: {
-          summary: "Agent discovery file",
-          tags: ["free"],
-          responses: { 200: { description: "text/plain discovery document" } },
-        },
-      },
-      "/openapi.json": {
-        get: {
-          summary: "OpenAPI 3.1 specification",
-          tags: ["free"],
-          responses: { 200: { description: "This document" } },
-        },
-      },
-      "/.well-known/x402": {
-        get: {
-          summary: "x402 well-known discovery document",
-          tags: ["free"],
-          responses: { 200: { description: "JSON discovery document for all paid routes" } },
-        },
-      },
-      "/bazaar-status": {
-        get: {
-          summary: "PayAI Bazaar listing count",
-          tags: ["free"],
-          responses: { 200: { description: "Listing status for this payTo" } },
-        },
-      },
-      "/logo.png": {
-        get: {
-          summary: "Service logo",
-          tags: ["free"],
-          responses: { 200: { description: "512x512 PNG logo" } },
-        },
-      },
-      "/favicon.ico": {
-        get: {
-          summary: "Favicon",
-          tags: ["free"],
-          responses: { 200: { description: "ICO favicon" } },
-        },
-      },
+      }),
+      "/preview": freeGet({
+        summary: "Free top-3 launchpad preview",
+        responses: { 200: { description: "Top 3 launchpads by 7-day fees" } },
+      }),
+      "/check": freeGet({
+        summary: "Paywall self-test",
+        responses: { 200: { description: "Reports whether each paid route returns 402" } },
+      }),
+      "/llms.txt": freeGet({
+        summary: "Agent discovery file",
+        responses: { 200: { description: "text/plain discovery document" } },
+      }),
+      "/openapi.json": freeGet({
+        summary: "OpenAPI 3.1 specification",
+        responses: { 200: { description: "This document" } },
+      }),
+      "/.well-known/x402": freeGet({
+        summary: "x402 well-known discovery document",
+        responses: { 200: { description: "JSON discovery document for all paid routes" } },
+      }),
+      "/.well-known/x402.json": freeGet({
+        summary: "x402 well-known discovery document (.json alias)",
+        description: "Same JSON payload and headers as GET /.well-known/x402.",
+        responses: { 200: { description: "JSON discovery document for all paid routes" } },
+      }),
+      "/bazaar-status": freeGet({
+        summary: "PayAI Bazaar listing count",
+        responses: { 200: { description: "Listing status for this payTo" } },
+      }),
+      "/stats": freeGet({
+        summary: "Unpaid-vs-paid funnel counters",
+        description:
+          "In-memory since-boot counts for free discovery hits and paid-route 402/200 outcomes. No PII, IP addresses, or secrets. Does not affect paywall behavior.",
+        responses: { 200: { description: "JSON funnel counters with Cache-Control: no-store" } },
+      }),
+      "/logo.png": freeGet({
+        summary: "Service logo",
+        responses: { 200: { description: "512x512 PNG logo" } },
+      }),
+      "/favicon.ico": freeGet({
+        summary: "Favicon",
+        responses: { 200: { description: "ICO favicon" } },
+      }),
       "/report": paidGet({
         summary: "Launchpad fee leaderboard",
         description: "Top 15 launchpads by 7-day fees from DefiLlama.",
