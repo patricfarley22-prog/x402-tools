@@ -18,8 +18,8 @@ Usage:
 What you need:
   - Node 18+
   - A Base mainnet wallet private key in BUYER_PRIVATE_KEY (never commit this)
-  - At least ~$0.25 USDC on that wallet
-    (the 10 routes cost $0.21 USDC total: 0.01+0.02+0.01+0.02+0.01+0.01+0.03+0.03+0.02+0.05)
+  - At least ~$0.30 USDC on that wallet
+    (the 13 routes cost $0.26 USDC total: 0.01+0.02+0.01+0.02+0.01+0.01+0.01+0.02+0.02+0.03+0.03+0.02+0.05)
   - Payments settle back to payTo ${PAY_TO}
 
 The script pays:
@@ -29,6 +29,9 @@ The script pays:
   GET /wallet?chain=base&address=${PAY_TO}
   GET /gas?chain=base
   GET /dex?address=${WETH_BASE}&chain=base
+  GET /dex/trending?chain=all&limit=10
+  GET /dex/liquidity?token=${WETH_BASE}&chain=base&tradeSizeUsd=1000
+  GET /dex/new-pairs?chain=all&minLiquidityUsd=5000&limit=10
   GET /bundle?address=${WETH_BASE}&chain=base
   GET /audit?token=${WETH_BASE}&chain=base
   GET /launches?chain=all&minLiquidity=10000
@@ -71,6 +74,9 @@ function paidRoutes(baseUrl) {
     { name: "/wallet", url: `${baseUrl}/wallet?chain=base&address=${PAY_TO}` },
     { name: "/gas", url: `${baseUrl}/gas?chain=base` },
     { name: "/dex", url: `${baseUrl}/dex?address=${WETH_BASE}&chain=base` },
+    { name: "/dex/trending", url: `${baseUrl}/dex/trending?chain=all&limit=10` },
+    { name: "/dex/liquidity", url: `${baseUrl}/dex/liquidity?token=${WETH_BASE}&chain=base&tradeSizeUsd=1000` },
+    { name: "/dex/new-pairs", url: `${baseUrl}/dex/new-pairs?chain=all&minLiquidityUsd=5000&limit=10` },
     { name: "/bundle", url: `${baseUrl}/bundle?address=${WETH_BASE}&chain=base` },
     { name: "/audit", url: `${baseUrl}/audit?token=${WETH_BASE}&chain=base` },
     { name: "/launches", url: `${baseUrl}/launches?chain=all&minLiquidity=10000` },
@@ -151,5 +157,5 @@ if (failed) {
   process.exit(1);
 }
 
-console.log("\nAll 10 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
+console.log("\nAll 13 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
 console.log(`Check: https://facilitator.payai.network/discovery/resources?payTo=${PAY_TO}`);

@@ -7,6 +7,9 @@ export const PAID_ROUTES = [
   { path: "/wallet", price: "$0.02", atomic: "20000", summary: "Wallet security screen" },
   { path: "/gas", price: "$0.01", atomic: "10000", summary: "EVM gas snapshot" },
   { path: "/dex", price: "$0.01", atomic: "10000", summary: "DexScreener pool snapshot" },
+  { path: "/dex/trending", price: "$0.01", atomic: "10000", summary: "Top surging DEX pairs" },
+  { path: "/dex/liquidity", price: "$0.02", atomic: "20000", summary: "Aggregated token liquidity depth" },
+  { path: "/dex/new-pairs", price: "$0.02", atomic: "20000", summary: "Freshly created DEX pools" },
   { path: "/bundle", price: "$0.03", atomic: "30000", summary: "Pre-trade pack" },
   { path: "/audit", price: "$0.03", atomic: "30000", summary: "Solana + Base token safety audit" },
   { path: "/launches", price: "$0.02", atomic: "20000", summary: "Fresh Base and Solana launches" },
@@ -208,6 +211,45 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
           q("chain", "Optional chain filter"),
         ],
         example: { tool: "DexScreener pool snapshot", poolCount: 10 },
+      }),
+      "/dex/trending": paidGet({
+        summary: "Top surging DEX pairs",
+        description:
+          "Top surging DEX pairs ranked by volume and activity. Optional chain=base|solana|ethereum|all (default all) and limit (default 10, max 25).",
+        price: "$0.01",
+        atomic: "10000",
+        parameters: [
+          q("chain", "base|solana|ethereum|all (default all)"),
+          q("limit", "Number of pairs to return, default 10, max 25", { schema: { type: "integer" } }),
+        ],
+        example: { tool: "DEX trending pairs", chain: "all", count: 10 },
+      }),
+      "/dex/liquidity": paidGet({
+        summary: "Aggregated token liquidity depth",
+        description:
+          "Aggregated DEX liquidity for a token. Query token=<address> (or address=), optional chain, optional tradeSizeUsd (default 1000). Returns total liquidity, top pools, concentration, buy/sell ratios, and a constant-product slippage heuristic.",
+        price: "$0.02",
+        atomic: "20000",
+        parameters: [
+          q("token", "Token contract or Solana mint"),
+          q("address", "Alias for token"),
+          q("chain", "base|solana|ethereum; omitted to auto-detect"),
+          q("tradeSizeUsd", "USD trade size for the slippage heuristic, default 1000", { schema: { type: "number" } }),
+        ],
+        example: { tool: "DEX liquidity depth", chain: "base", totalLiquidityUsd: 250000 },
+      }),
+      "/dex/new-pairs": paidGet({
+        summary: "Freshly created DEX pools",
+        description:
+          "Recently created DEX pools. Optional chain=base|solana|ethereum|all (default all), minLiquidityUsd (default 5000), and limit (default 10, max 25). Returns age, liquidity, volume, buy/sell counts, and basic risk flags.",
+        price: "$0.02",
+        atomic: "20000",
+        parameters: [
+          q("chain", "base|solana|ethereum|all (default all)"),
+          q("minLiquidityUsd", "Minimum USD liquidity, default 5000", { schema: { type: "number" } }),
+          q("limit", "Number of pairs to return, default 10, max 25", { schema: { type: "integer" } }),
+        ],
+        example: { tool: "DEX new pairs", chain: "all", count: 10 },
       }),
       "/bundle": paidGet({
         summary: "Pre-trade pack",

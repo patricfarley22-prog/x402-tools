@@ -19,6 +19,9 @@
 //   GET /wallet?chain=base&address=0x...     $0.02  wallet security screen
 //   GET /gas?chain=base                      $0.01  EVM gas fee snapshot
 //   GET /dex?address=0x...                   $0.01  DexScreener pool snapshot
+//   GET /dex/trending                        $0.01  top surging DEX pairs
+//   GET /dex/liquidity?token=...             $0.02  aggregated token liquidity depth
+//   GET /dex/new-pairs                       $0.02  freshly created DEX pools
 //   GET /bundle?address=0x...&chain=base     $0.03  pre-trade pack
 //   GET /audit?token=...&chain=base|solana   $0.03  Solana + Base token safety audit
 //   GET /launches?chain=all&minLiquidity=    $0.02  fresh Base & Solana launches
@@ -52,6 +55,7 @@ import {
 import { auditToken } from "./audit.mjs";
 import { deepAudit } from "./deep-audit.mjs";
 import { listLaunches } from "./launches.mjs";
+import { listNewPairs, listTrending, tokenLiquidity } from "./dex-expand.mjs";
 import { openApiSpec, wellKnownX402 } from "./discovery.mjs";
 import { createFunnelStats, funnelStatsMiddleware, snapshotFunnelStats } from "./stats.mjs";
 
@@ -67,6 +71,9 @@ const PRICE_PRICE = "$0.01";
 const WALLET_PRICE = "$0.02";
 const GAS_PRICE = "$0.01";
 const DEX_PRICE = "$0.01";
+const DEX_TRENDING_PRICE = "$0.01";
+const DEX_LIQUIDITY_PRICE = "$0.02";
+const DEX_NEW_PAIRS_PRICE = "$0.02";
 const BUNDLE_PRICE = "$0.03";
 const AUDIT_PRICE = "$0.03";
 const LAUNCHES_PRICE = "$0.02";
@@ -1018,7 +1025,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - Well-known: ${PUBLIC_BASE_URL}/.well-known/x402
 - Well-known JSON alias: ${PUBLIC_BASE_URL}/.well-known/x402.json
 - Funnel stats: ${PUBLIC_BASE_URL}/stats
-- Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, RugCheck, public JSON-RPC). No paid API keys.
+- Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, GeckoTerminal, RugCheck, public JSON-RPC). No paid API keys.
 - Caching: bounded in-memory TTL (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
 
 Pay by reading the 402 payment-required header, signing an exact USDC payment on Base, and retrying the same GET with the x402 payment header.
@@ -1031,6 +1038,9 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 - [GET /wallet](${PUBLIC_BASE_URL}/wallet): $0.02 (20000 atomic USDC). Wallet security screen. Query: chain=base|ethereum|bsc|arbitrum|polygon and address=0x...
 - [GET /gas](${PUBLIC_BASE_URL}/gas): $0.01 (10000 atomic USDC). EVM gas snapshot. Optional query: chain=base|ethereum|bsc|arbitrum|polygon|all (default base).
 - [GET /dex](${PUBLIC_BASE_URL}/dex): $0.01 (10000 atomic USDC). DexScreener pool snapshot. Query: address=<tokenAddress> or q=<query>, optional chain=base|solana|ethereum|bsc|arbitrum|polygon.
+- [GET /dex/trending](${PUBLIC_BASE_URL}/dex/trending): $0.01 (10000 atomic USDC). Top surging DEX pairs ranked by volume and activity. Optional query: chain=base|solana|ethereum|all (default all) and limit=10 (max 25).
+- [GET /dex/liquidity](${PUBLIC_BASE_URL}/dex/liquidity): $0.02 (20000 atomic USDC). Aggregated token liquidity depth. Query: token=<address> or address=<tokenAddress>, optional chain=base|solana|ethereum, optional tradeSizeUsd=1000.
+- [GET /dex/new-pairs](${PUBLIC_BASE_URL}/dex/new-pairs): $0.02 (20000 atomic USDC). Freshly created DEX pools. Optional query: chain=base|solana|ethereum|all, minLiquidityUsd=5000, and limit=10 (max 25).
 - [GET /bundle](${PUBLIC_BASE_URL}/bundle): $0.03 (30000 atomic USDC). Pre-trade pack: price, GoPlus safety, DexScreener pools, and EVM gas in one JSON object. Query: address=<tokenAddress> and optional chain=base (default base).
 - [GET /audit](${PUBLIC_BASE_URL}/audit): $0.03 (30000 atomic USDC). One-shot Solana + Base token safety audit. Query: token=<address> and optional chain=base|solana (auto-detects 0x vs Solana mint).
 - [GET /launches](${PUBLIC_BASE_URL}/launches): $0.02 (20000 atomic USDC). Pre-screened fresh Base & Solana launches / boosted pairs. Optional query: chain=base|solana|all and minLiquidity=10000.
@@ -1043,7 +1053,7 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
-- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 10 paid endpoints
+- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 13 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters and cache hit/miss stats (no PII)
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
@@ -1060,6 +1070,9 @@ Agents should GET the paid URL, handle HTTP 402, then retry with payment.
     curl -i "${PUBLIC_BASE_URL}/wallet?chain=base&address=0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb"
     curl -i "${PUBLIC_BASE_URL}/gas?chain=base"
     curl -i "${PUBLIC_BASE_URL}/dex?address=0x4200000000000000000000000000000000000006&chain=base"
+    curl -i "${PUBLIC_BASE_URL}/dex/trending?chain=all&limit=10"
+    curl -i "${PUBLIC_BASE_URL}/dex/liquidity?token=0x4200000000000000000000000000000000000006&chain=base&tradeSizeUsd=1000"
+    curl -i "${PUBLIC_BASE_URL}/dex/new-pairs?chain=all&minLiquidityUsd=5000&limit=10"
     curl -i "${PUBLIC_BASE_URL}/bundle?address=0x4200000000000000000000000000000000000006&chain=base"
     curl -i "${PUBLIC_BASE_URL}/audit?token=0x4200000000000000000000000000000000000006&chain=base"
     curl -i "${PUBLIC_BASE_URL}/launches?chain=all&minLiquidity=10000"
@@ -1096,6 +1109,9 @@ const catalogPrices = {
   wallet: WALLET_PRICE,
   gas: GAS_PRICE,
   dex: DEX_PRICE,
+  dexTrending: DEX_TRENDING_PRICE,
+  dexLiquidity: DEX_LIQUIDITY_PRICE,
+  dexNewPairs: DEX_NEW_PAIRS_PRICE,
   bundle: BUNDLE_PRICE,
   audit: AUDIT_PRICE,
   launches: LAUNCHES_PRICE,
@@ -1222,6 +1238,9 @@ app.get("/check", async (_req, res) => {
     walletPaywall: await test("/wallet?chain=base&address=0x0000000000000000000000000000000000000001"),
     gasPaywall: await test("/gas?chain=base"),
     dexPaywall: await test("/dex?address=0x4200000000000000000000000000000000000006&chain=base"),
+    dexTrendingPaywall: await test("/dex/trending?chain=all&limit=10"),
+    dexLiquidityPaywall: await test("/dex/liquidity?token=0x4200000000000000000000000000000000000006&chain=base"),
+    dexNewPairsPaywall: await test("/dex/new-pairs?chain=all&minLiquidityUsd=5000"),
     bundlePaywall: await test("/bundle?address=0x4200000000000000000000000000000000000006&chain=base"),
     auditPaywall: await test("/audit?token=0x4200000000000000000000000000000000000006&chain=base"),
     launchesPaywall: await test("/launches?chain=all&minLiquidity=10000"),
@@ -1231,7 +1250,7 @@ app.get("/check", async (_req, res) => {
         const r = await fetch(base + "/llms.txt");
         const text = await r.text();
         const type = r.headers.get("content-type") || "";
-        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/bundle") && text.includes("/audit") && text.includes("/launches") && text.includes("/deep-audit")) {
+        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/dex/trending") && text.includes("/dex/liquidity") && text.includes("/dex/new-pairs") && text.includes("/bundle") && text.includes("/audit") && text.includes("/launches") && text.includes("/deep-audit")) {
           return "WORKING (free discovery file)";
         }
         return `NOT WORKING (got ${r.status} ${type})`;
@@ -1239,7 +1258,7 @@ app.get("/check", async (_req, res) => {
         return `ERROR: ${e.message}`;
       }
     })(),
-    meaning: "If all ten paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
+    meaning: "If all thirteen paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
   });
 });
 
@@ -1459,6 +1478,121 @@ app.use(
           }),
         },
       },
+      "GET /dex/trending": {
+        accepts: [{ scheme: "exact", price: DEX_TRENDING_PRICE, network: NETWORK, payTo }],
+        description:
+          "Top surging DEX pairs ranked by volume and activity. Optional query: ?chain=base|solana|ethereum|all&limit=10. Returns pair address, token symbol/address, chain, DEX, price USD, 24h/1h volume, liquidity, price change, and buy/sell tx counts.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/dex/trending",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "dex", "trending", "volume", "geckoterminal", "dexscreener"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { chain: "all", limit: 10 },
+            inputSchema: {
+              properties: {
+                chain: { type: "string", description: "base, solana, ethereum, or all", enum: ["base", "solana", "ethereum", "all"] },
+                limit: { type: "number", description: "Number of pairs, default 10, max 25" },
+              },
+            },
+            output: {
+              example: {
+                tool: "DEX trending pairs",
+                chain: "all",
+                limit: 10,
+                count: 1,
+                pairs: [{
+                  rank: 1,
+                  pairAddress: "0x0000000000000000000000000000000000000001",
+                  chain: "base",
+                  dex: "uniswap",
+                  tokenSymbol: "WETH",
+                  tokenAddress: "0x4200000000000000000000000000000000000006",
+                  priceUsd: 1488.23,
+                  volume24hUsd: 1200345.12,
+                  volume1hUsd: 84000.5,
+                  liquidityUsd: 250631.78,
+                  priceChange24hPct: -2.36,
+                  txns24h: { buys: 27358, sells: 29591, buySellRatio: 0.9245 },
+                }],
+              },
+            },
+          }),
+        },
+      },
+      "GET /dex/liquidity": {
+        accepts: [{ scheme: "exact", price: DEX_LIQUIDITY_PRICE, network: NETWORK, payTo }],
+        description:
+          "Aggregated DEX liquidity depth for a token. Query: ?token=<address> or ?address=<tokenAddress>, optional chain=base|solana|ethereum, optional tradeSizeUsd=1000. Returns total liquidity, top pools, concentration, buy/sell ratios, and a constant-product slippage heuristic.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/dex/liquidity",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "dex", "liquidity", "slippage", "dexscreener"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { token: "0x4200000000000000000000000000000000000006", chain: "base", tradeSizeUsd: 1000 },
+            inputSchema: {
+              properties: {
+                token: { type: "string", description: "Token contract or Solana mint. address= is accepted as an alias." },
+                address: { type: "string", description: "Alias for token" },
+                chain: { type: "string", description: "base, solana, or ethereum; omit to auto-detect", enum: ["base", "solana", "ethereum"] },
+                tradeSizeUsd: { type: "number", description: "USD trade size for the slippage heuristic, default 1000" },
+              },
+            },
+            output: {
+              example: {
+                tool: "DEX liquidity depth",
+                chain: "base",
+                token: "0x4200000000000000000000000000000000000006",
+                totalLiquidityUsd: 250631.78,
+                liquidityConcentrationPct: 62.5,
+                buySellRatio1h: 1.12,
+                buySellRatio24h: 0.98,
+                slippage: { tradeSizeUsd: 1000, deepestPoolImpactPct: 0.79 },
+              },
+            },
+          }),
+        },
+      },
+      "GET /dex/new-pairs": {
+        accepts: [{ scheme: "exact", price: DEX_NEW_PAIRS_PRICE, network: NETWORK, payTo }],
+        description:
+          "Freshly created DEX pools. Optional query: ?chain=base|solana|ethereum|all&minLiquidityUsd=5000&limit=10. Returns age, liquidity, initial volume, buy/sell counts, and basic risk flags.",
+        mimeType: "application/json",
+        resource: "https://x402-tools.onrender.com/dex/new-pairs",
+        serviceName: "Patric's x402 Tools",
+        tags: ["crypto", "dex", "new pairs", "launches", "geckoterminal"],
+        extensions: {
+          ...declareDiscoveryExtension({
+            input: { chain: "all", minLiquidityUsd: 5000, limit: 10 },
+            inputSchema: {
+              properties: {
+                chain: { type: "string", description: "base, solana, ethereum, or all", enum: ["base", "solana", "ethereum", "all"] },
+                minLiquidityUsd: { type: "number", description: "Minimum USD liquidity, default 5000" },
+                limit: { type: "number", description: "Number of pairs, default 10, max 25" },
+              },
+            },
+            output: {
+              example: {
+                tool: "DEX new pairs",
+                chain: "all",
+                minLiquidityUsd: 5000,
+                count: 1,
+                pairs: [{
+                  pairAddress: "0x0000000000000000000000000000000000000001",
+                  chain: "base",
+                  tokenSymbol: "DEMO",
+                  pairAgeHours: 0.4,
+                  liquidityUsd: 12000,
+                  volume24hUsd: 8000,
+                  txns24h: { buys: 40, sells: 12, buySellRatio: 3.3333 },
+                  riskFlags: ["pair_under_1h"],
+                }],
+              },
+            },
+          }),
+        },
+      },
       "GET /bundle": {
         accepts: [{ scheme: "exact", price: BUNDLE_PRICE, network: NETWORK, payTo }],
         description:
@@ -1665,6 +1799,33 @@ app.get("/dex", async (req, res) => {
     res.status(status).json(body);
   } catch (e) {
     sendHandlerError(res, e, "Could not reach DexScreener right now");
+  }
+});
+
+app.get("/dex/trending", async (req, res) => {
+  try {
+    const { status, body } = await withBudget(() => listTrending(req.query));
+    res.status(status).json(body);
+  } catch (e) {
+    sendHandlerError(res, e, "Could not load DEX trending pairs right now");
+  }
+});
+
+app.get("/dex/liquidity", async (req, res) => {
+  try {
+    const { status, body } = await withBudget(() => tokenLiquidity(req.query));
+    res.status(status).json(body);
+  } catch (e) {
+    sendHandlerError(res, e, "Could not load DEX liquidity right now");
+  }
+});
+
+app.get("/dex/new-pairs", async (req, res) => {
+  try {
+    const { status, body } = await withBudget(() => listNewPairs(req.query));
+    res.status(status).json(body);
+  } catch (e) {
+    sendHandlerError(res, e, "Could not load DEX new pairs right now");
   }
 });
 
