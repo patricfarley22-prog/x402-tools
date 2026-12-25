@@ -1,0 +1,953 @@
+// Public JSON-RPC + on-chain contract reads. No third-party market or safety APIs.
+
+import { CACHE_TTLS, cachedJson } from "./cache.mjs";
+
+export const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+export const SOLANA_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+export const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+export const DEAD_ADDRESSES = new Set([
+  ZERO_ADDRESS,
+  "0x000000000000000000000000000000000000dead",
+]);
+
+const EIP1967_IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
+const EIP1967_ADMIN_SLOT = "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103";
+const PAIR_CREATED_TOPIC = "0x0d3648bd0f6ba80134a33ba9275ac585d9d315f0ad8355cddefde31afa28d0e9";
+const POOL_CREATED_TOPIC = "0x783cca1c0412dd0d695e784568c96da2e9c22ff989357a2e8b1d9b2b4e6b7118";
+const SWAP_V2_TOPIC = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822";
+const SWAP_V3_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67";
+
+const SELECTORS = {
+  latestRoundData: "0xfeaf968c",
+  decimals: "0x313ce567",
+  name: "0x06fdde03",
+  symbol: "0x95d89b41",
+  totalSupply: "0x18160ddd",
+  owner: "0x8da5cb5b",
+  getOwner: "0x893d20e8",
+  getPair: "0xe6a43905",
+  getPool: "0x1698ee82",
+  getPoolStable: "0x79bc57d5",
+  getReserves: "0x0902f1ac",
+  slot0: "0x3850c7bd",
+  liquidity: "0x1a686502",
+  token0: "0x0dfe1681",
+  token1: "0xd21220a7",
+};
+
+const BYTECODE_SELECTORS = {
+  mint: ["40c10f19", "a0712d68", "4e6ec247"],
+  pause: ["8456cb59", "02329a29"],
+  blacklist: ["f9f92be4", "0ecb93c0", "e4997dc5", "fe575a87", "e47d6060"],
+  setFee: ["69fe0e2d", "8cd09d50", "0614117a", "c0246668", "dc1052e2"],
+};
+
+function envRpc(name, fallback) {
+  const value = String(process.env[name] || "").trim();
+  return value || fallback;
+}
+
+export const EVM_CHAINS = {
+  base: {
+    id: 8453,
+    rpc: envRpc("BASE_RPC_URL", "https://mainnet.base.org"),
+    rpcFallbacks: ["https://mainnet.base.org"],
+    nativeSymbol: "ETH",
+    nativeFeed: "ETH",
+    wrapped: "0x4200000000000000000000000000000000000006",
+    usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    factories: [
+      { dex: "uniswap-v2", kind: "v2", address: "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6" },
+      { dex: "uniswap-v3", kind: "v3", address: "0x33128a8fC17869897dcE68Ed026d694621f6FDfD" },
+      { dex: "aerodrome", kind: "aero", address: "0x420DD381b31aEf6683db6B902084cB0FFECe40Da" },
+    ],
+  },
+  ethereum: {
+    id: 1,
+    rpc: envRpc("ETH_RPC_URL", "https://cloudflare-eth.com"),
+    rpcFallbacks: ["https://cloudflare-eth.com", "https://1rpc.io/eth"],
+    nativeSymbol: "ETH",
+    nativeFeed: "ETH",
+    wrapped: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+    usdc: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    factories: [
+      { dex: "uniswap-v2", kind: "v2", address: "0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f" },
+      { dex: "uniswap-v3", kind: "v3", address: "0x1F98431c8aD98523631AE4a59f267346ea31F984" },
+    ],
+  },
+  bsc: {
+    id: 56,
+    rpc: envRpc("BSC_RPC_URL", "https://bsc-dataseed.bnbchain.org"),
+    rpcFallbacks: ["https://bsc-dataseed.bnbchain.org"],
+    nativeSymbol: "BNB",
+    nativeFeed: "BNB",
+    wrapped: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+    usdc: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+    factories: [
+      { dex: "pancakeswap-v2", kind: "v2", address: "0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73" },
+      { dex: "pancakeswap-v3", kind: "v3", address: "0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865" },
+    ],
+  },
+  arbitrum: {
+    id: 42161,
+    rpc: envRpc("ARBITRUM_RPC_URL", "https://arb1.arbitrum.io/rpc"),
+    rpcFallbacks: ["https://arb1.arbitrum.io/rpc"],
+    nativeSymbol: "ETH",
+    nativeFeed: "ETH",
+    wrapped: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+    usdc: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    factories: [
+      { dex: "uniswap-v3", kind: "v3", address: "0x1F98431c8aD98523631AE4a59f267346ea31F984" },
+    ],
+  },
+  polygon: {
+    id: 137,
+    rpc: envRpc("POLYGON_RPC_URL", "https://polygon-rpc.com"),
+    rpcFallbacks: ["https://polygon-rpc.com", "https://polygon.drpc.org"],
+    nativeSymbol: "POL",
+    nativeFeed: "MATIC",
+    wrapped: "0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270",
+    usdc: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+    factories: [
+      { dex: "uniswap-v3", kind: "v3", address: "0x1F98431c8aD98523631AE4a59f267346ea31F984" },
+    ],
+  },
+};
+
+export const SOLANA_RPC = envRpc("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com");
+
+const FEEDS = {
+  ethereum: {
+    ETH: "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+    BTC: "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c",
+    SOL: "0x4ffC43a60e009B551865A93d232E33Fce9f01507",
+    USDC: "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+    USDT: "0x3E7d1eAB13ad0104d2750B8863b489D65364e32D",
+    DAI: "0xAed0c38402a5d19df6E4c03F4E2DceD6e29c1ee9",
+    LINK: "0x2c1d072e956AFFC0D435Cb7AC38EF18d24d9127c",
+    UNI: "0x553303d460EE0afB37EdFf9bE42922D8FF63220e",
+    AAVE: "0x547a514d5e3769680Ce22B2361c10Ea13619e8a9",
+    BNB: "0x14e613AC84a31f709eadbdF89C6CC390fDc9540A",
+    MATIC: "0x7bAC85A8a13A4BcD8abb3eB7d6b4d632c5a57676",
+  },
+  base: {
+    ETH: "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+    BTC: "0x64c911996D3c6aC71f9b455B1E8E7266BcbD848F",
+    USDC: "0x7e860098F58bBFC8648a4311b374B1D669a2bc6B",
+  },
+};
+
+const SYMBOL_ALIASES = {
+  ETH: "ETH",
+  ETHEREUM: "ETH",
+  WETH: "ETH",
+  BTC: "BTC",
+  BITCOIN: "BTC",
+  WBTC: "BTC",
+  CBBTC: "BTC",
+  CBBTCUSD: "BTC",
+  SOL: "SOL",
+  SOLANA: "SOL",
+  USDC: "USDC",
+  USDT: "USDT",
+  DAI: "DAI",
+  LINK: "LINK",
+  UNI: "UNI",
+  AAVE: "AAVE",
+  ARB: "ARB",
+  MATIC: "MATIC",
+  POL: "MATIC",
+  BNB: "BNB",
+  BSC: "BNB",
+};
+
+const KNOWN_TOKENS = {
+  base: {
+    WETH: "0x4200000000000000000000000000000000000006",
+    ETH: "0x4200000000000000000000000000000000000006",
+    USDC: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    CBBTC: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+  },
+  ethereum: {
+    WETH: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+    ETH: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+    USDC: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    USDT: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+    DAI: "0x6B175474E89094C44Da98b954EedeAC495271d0F",
+    WBTC: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599",
+    LINK: "0x514910771AF9Ca656af840dff83E8264EcF986CA",
+    UNI: "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
+    AAVE: "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
+  },
+};
+
+export function isEvmAddress(address) {
+  return ADDRESS_RE.test(String(address || ""));
+}
+export function isSolanaAddress(address) {
+  return SOLANA_RE.test(String(address || ""));
+}
+
+export function normalizeEvmChain(raw) {
+  const key = String(raw || "").trim().toLowerCase();
+  if (key === "eth") return "ethereum";
+  if (key === "bnb") return "bsc";
+  if (key === "matic") return "polygon";
+  return EVM_CHAINS[key] ? key : null;
+}
+
+function round(n, digits = 6) {
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  const f = 10 ** digits;
+  return Math.round(n * f) / f;
+}
+
+function pad32(hex) {
+  return String(hex || "").replace(/^0x/, "").toLowerCase().padStart(64, "0");
+}
+
+function encodeAddressArg(address) {
+  return pad32(address);
+}
+
+function encodeUintArg(value) {
+  return pad32(BigInt(value).toString(16));
+}
+
+function decodeUint(data, index = 0) {
+  const hex = String(data || "0x").replace(/^0x/, "");
+  const slice = hex.slice(index * 64, index * 64 + 64);
+  if (!slice) return 0n;
+  return BigInt("0x" + slice);
+}
+
+function decodeInt(data, index = 0) {
+  const value = decodeUint(data, index);
+  const signBit = 1n << 255n;
+  return value >= signBit ? value - (1n << 256n) : value;
+}
+
+function decodeAddress(data, index = 0) {
+  const hex = String(data || "0x").replace(/^0x/, "");
+  const slice = hex.slice(index * 64, index * 64 + 64);
+  if (!slice) return ZERO_ADDRESS;
+  return ("0x" + slice.slice(24)).toLowerCase();
+}
+
+function decodeString(data) {
+  const hex = String(data || "0x").replace(/^0x/, "");
+  if (!hex) return null;
+  if (hex.length === 64) {
+    const buf = Buffer.from(hex, "hex");
+    const text = buf.toString("utf8").replace(/\0/g, "").trim();
+    return text || null;
+  }
+  try {
+    const offset = Number(decodeUint(data, 0));
+    const len = Number(decodeUint("0x" + hex.slice(offset * 2), 0));
+    const start = offset * 2 + 64;
+    const bytes = Buffer.from(hex.slice(start, start + len * 2), "hex");
+    const text = bytes.toString("utf8").replace(/\0/g, "").trim();
+    return text || null;
+  } catch {
+    return null;
+  }
+}
+
+async function rpcCall(url, method, params, { ttlMs = CACHE_TTLS.gas, timeoutMs = 8000 } = {}) {
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
+  const data = await cachedJson(url, {
+    method: "POST",
+    body,
+    timeoutMs,
+    ttlMs,
+    headers: { "content-type": "application/json" },
+    key: `rpc:${url}:${method}:${body}`,
+  });
+  if (data?.error) throw new Error(data.error.message || "RPC error");
+  return data.result;
+}
+
+async function rpcCallWithFallback(urls, method, params, options) {
+  const unique = [...new Set(urls.filter(Boolean))];
+  let lastError = null;
+  for (const url of unique) {
+    try {
+      return await rpcCall(url, method, params, options);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error("RPC unavailable");
+}
+
+export async function evmRpc(chain, method, params, options) {
+  const cfg = EVM_CHAINS[chain];
+  if (!cfg) throw new Error(`Unknown EVM chain ${chain}`);
+  return rpcCallWithFallback([cfg.rpc, ...(cfg.rpcFallbacks || [])], method, params, options);
+}
+
+export async function solanaRpc(method, params, options) {
+  return rpcCallWithFallback(
+    [SOLANA_RPC, "https://api.mainnet-beta.solana.com"],
+    method,
+    params,
+    { ttlMs: CACHE_TTLS.safety, timeoutMs: 8000, ...options }
+  );
+}
+
+export async function ethCall(chain, to, data, ttlMs = CACHE_TTLS.price) {
+  const result = await evmRpc(chain, "eth_call", [{ to, data }, "latest"], { ttlMs });
+  return result || "0x";
+}
+
+export async function readChainlinkUsd(symbol, preferredChain = "ethereum") {
+  const feedSymbol = SYMBOL_ALIASES[String(symbol || "").toUpperCase()];
+  if (!feedSymbol) return null;
+  const chains = preferredChain === "base" ? ["base", "ethereum"] : ["ethereum", "base"];
+  for (const chain of chains) {
+    const feed = FEEDS[chain]?.[feedSymbol];
+    if (!feed) continue;
+    try {
+      const [roundData, decimalsHex] = await Promise.all([
+        ethCall(chain, feed, SELECTORS.latestRoundData, CACHE_TTLS.price),
+        ethCall(chain, feed, SELECTORS.decimals, CACHE_TTLS.price),
+      ]);
+      const answer = decodeInt(roundData, 1);
+      const decimals = Number(decodeUint(decimalsHex, 0) || 8n);
+      if (answer <= 0n) continue;
+      return {
+        symbol: feedSymbol,
+        priceUsd: Number(answer) / 10 ** decimals,
+        feed,
+        chain,
+        source: "Chainlink AggregatorV3 latestRoundData",
+      };
+    } catch {
+      // try the next chain
+    }
+  }
+  return null;
+}
+
+export async function readNativeUsd(chain) {
+  const cfg = EVM_CHAINS[chain];
+  if (!cfg) return null;
+  const quote = await readChainlinkUsd(cfg.nativeFeed, chain === "base" ? "base" : "ethereum");
+  return quote?.priceUsd ?? null;
+}
+
+async function readErc20Meta(chain, address) {
+  const [nameHex, symbolHex, decimalsHex, supplyHex] = await Promise.all([
+    ethCall(chain, address, SELECTORS.name, CACHE_TTLS.safety).catch(() => "0x"),
+    ethCall(chain, address, SELECTORS.symbol, CACHE_TTLS.safety).catch(() => "0x"),
+    ethCall(chain, address, SELECTORS.decimals, CACHE_TTLS.safety).catch(() => "0x"),
+    ethCall(chain, address, SELECTORS.totalSupply, CACHE_TTLS.safety).catch(() => "0x"),
+  ]);
+  const decimals = decimalsHex && decimalsHex !== "0x" ? Number(decodeUint(decimalsHex, 0)) : null;
+  return {
+    name: decodeString(nameHex),
+    symbol: decodeString(symbolHex),
+    decimals: Number.isFinite(decimals) ? decimals : null,
+    totalSupply: supplyHex && supplyHex !== "0x" ? decodeUint(supplyHex, 0).toString() : null,
+  };
+}
+
+async function readOwner(chain, address) {
+  for (const selector of [SELECTORS.owner, SELECTORS.getOwner]) {
+    try {
+      const raw = await ethCall(chain, address, selector, CACHE_TTLS.safety);
+      if (raw && raw !== "0x") return decodeAddress(raw, 0);
+    } catch {
+      // try next selector
+    }
+  }
+  return null;
+}
+
+function hasOpcode(hex, opcode) {
+  let i = 0;
+  while (i < hex.length) {
+    const op = hex.slice(i, i + 2);
+    i += 2;
+    const n = Number.parseInt(op, 16);
+    if (n >= 0x60 && n <= 0x7f) i += (n - 0x5f) * 2;
+    else if (op === opcode) return true;
+  }
+  return false;
+}
+
+function bytecodeFlags(code) {
+  const hex = String(code || "0x").replace(/^0x/, "").toLowerCase();
+  const has = (sels) => sels.some((sel) => hex.includes(sel));
+  return {
+    bytecodeSize: hex.length / 2,
+    mintSelector: has(BYTECODE_SELECTORS.mint),
+    pauseSelector: has(BYTECODE_SELECTORS.pause),
+    blacklistSelector: has(BYTECODE_SELECTORS.blacklist),
+    setFeeSelector: has(BYTECODE_SELECTORS.setFee),
+    selfdestruct: hasOpcode(hex, "ff"),
+    delegatecall: hasOpcode(hex, "f4"),
+    eip1167: hex.startsWith("363d3d373d3d3d363d73"),
+  };
+}
+
+export async function inspectEvmToken(chain, address) {
+  const token = String(address).toLowerCase();
+  const [code, implSlot, adminSlot] = await Promise.all([
+    evmRpc(chain, "eth_getCode", [token, "latest"], { ttlMs: CACHE_TTLS.safety }),
+    evmRpc(chain, "eth_getStorageAt", [token, EIP1967_IMPLEMENTATION_SLOT, "latest"], { ttlMs: CACHE_TTLS.safety }).catch(() => "0x"),
+    evmRpc(chain, "eth_getStorageAt", [token, EIP1967_ADMIN_SLOT, "latest"], { ttlMs: CACHE_TTLS.safety }).catch(() => "0x"),
+  ]);
+  if (!code || code === "0x" || code === "0x0") {
+    const err = new Error("No contract bytecode at this address.");
+    err.status = 404;
+    throw err;
+  }
+  const flags = bytecodeFlags(code);
+  const implementation = decodeAddress(implSlot || "0x", 0);
+  const admin = decodeAddress(adminSlot || "0x", 0);
+  const meta = await readErc20Meta(chain, token);
+  const owner = await readOwner(chain, token);
+  const pools = await findTokenPools(chain, token);
+  return {
+    chain,
+    address: token,
+    ...meta,
+    owner,
+    ownerRenounced: owner ? DEAD_ADDRESSES.has(owner) : null,
+    proxy: flags.eip1167 || (implementation && implementation !== ZERO_ADDRESS),
+    implementation: implementation !== ZERO_ADDRESS ? implementation : null,
+    proxyAdmin: admin !== ZERO_ADDRESS ? admin : null,
+    ...flags,
+    pools,
+  };
+}
+
+export async function inspectSolanaMint(mint) {
+  const info = await solanaRpc("getAccountInfo", [mint, { encoding: "jsonParsed" }]);
+  const parsed = info?.value?.data?.parsed?.info;
+  if (!parsed) {
+    const err = new Error("No SPL mint account found.");
+    err.status = 404;
+    throw err;
+  }
+  let largest = [];
+  try {
+    const top = await solanaRpc("getTokenLargestAccounts", [mint]);
+    largest = Array.isArray(top?.value) ? top.value : [];
+  } catch {
+    largest = [];
+  }
+  const supply = Number(parsed.supply || 0);
+  const decimals = Number(parsed.decimals || 0);
+  const uiSupply = decimals >= 0 ? supply / 10 ** decimals : supply;
+  const holders = largest.slice(0, 10).map((row) => {
+    const amount = Number(row.uiAmount ?? row.amount ?? 0);
+    const percent = uiSupply > 0 ? (amount / uiSupply) * 100 : 0;
+    return { address: row.address || null, amount, percent: round(percent, 2) };
+  });
+  const top10HoldersPct = round(holders.reduce((s, h) => s + (h.percent || 0), 0), 2);
+  return {
+    mint,
+    mintAuthority: parsed.mintAuthority ?? null,
+    freezeAuthority: parsed.freezeAuthority ?? null,
+    supply: parsed.supply ?? null,
+    decimals,
+    isInitialized: Boolean(parsed.isInitialized),
+    holders,
+    top10HoldersPct,
+  };
+}
+
+export async function inspectEvmWallet(chain, address) {
+  const wallet = String(address).toLowerCase();
+  const [balanceHex, nonceHex, code] = await Promise.all([
+    evmRpc(chain, "eth_getBalance", [wallet, "latest"], { ttlMs: CACHE_TTLS.wallet }),
+    evmRpc(chain, "eth_getTransactionCount", [wallet, "latest"], { ttlMs: CACHE_TTLS.wallet }),
+    evmRpc(chain, "eth_getCode", [wallet, "latest"], { ttlMs: CACHE_TTLS.wallet }),
+  ]);
+  const nativeUsd = await readNativeUsd(chain);
+  const balanceWei = BigInt(balanceHex || "0x0");
+  const nativeBalance = Number(balanceWei) / 1e18;
+  const isContract = Boolean(code && code !== "0x" && code !== "0x0");
+  return {
+    address: wallet,
+    chain,
+    nativeBalance: round(nativeBalance, 8),
+    nativeBalanceUsd: nativeUsd == null ? null : round(nativeBalance * nativeUsd, 4),
+    nonce: Number(BigInt(nonceHex || "0x0")),
+    isContract,
+    bytecodeSize: isContract ? (String(code).length - 2) / 2 : 0,
+  };
+}
+
+async function readV2Pool(chain, pair, factory) {
+  const [token0, token1, reserves] = await Promise.all([
+    ethCall(chain, pair, SELECTORS.token0, CACHE_TTLS.dex),
+    ethCall(chain, pair, SELECTORS.token1, CACHE_TTLS.dex),
+    ethCall(chain, pair, SELECTORS.getReserves, CACHE_TTLS.dex),
+  ]);
+  return {
+    pairAddress: pair.toLowerCase(),
+    dexId: factory.dex,
+    kind: "v2",
+    token0: decodeAddress(token0, 0),
+    token1: decodeAddress(token1, 0),
+    reserve0: decodeUint(reserves, 0),
+    reserve1: decodeUint(reserves, 1),
+  };
+}
+
+async function readV3Pool(chain, pool, factory) {
+  const [token0, token1, slot0, liquidity] = await Promise.all([
+    ethCall(chain, pool, SELECTORS.token0, CACHE_TTLS.dex),
+    ethCall(chain, pool, SELECTORS.token1, CACHE_TTLS.dex),
+    ethCall(chain, pool, SELECTORS.slot0, CACHE_TTLS.dex),
+    ethCall(chain, pool, SELECTORS.liquidity, CACHE_TTLS.dex).catch(() => "0x"),
+  ]);
+  return {
+    pairAddress: pool.toLowerCase(),
+    dexId: factory.dex,
+    kind: "v3",
+    token0: decodeAddress(token0, 0),
+    token1: decodeAddress(token1, 0),
+    sqrtPriceX96: decodeUint(slot0, 0),
+    liquidity: liquidity && liquidity !== "0x" ? decodeUint(liquidity, 0) : 0n,
+  };
+}
+
+async function lookupFactoryPool(chain, factory, tokenA, tokenB) {
+  const a = encodeAddressArg(tokenA);
+  const b = encodeAddressArg(tokenB);
+  if (factory.kind === "v2") {
+    const raw = await ethCall(chain, factory.address, SELECTORS.getPair + a + b, CACHE_TTLS.dex);
+    const pair = decodeAddress(raw, 0);
+    if (!pair || pair === ZERO_ADDRESS) return null;
+    return readV2Pool(chain, pair, factory);
+  }
+  if (factory.kind === "v3") {
+    for (const fee of [500, 3000, 10000]) {
+      try {
+        const raw = await ethCall(chain, factory.address, SELECTORS.getPool + a + b + encodeUintArg(fee), CACHE_TTLS.dex);
+        const pool = decodeAddress(raw, 0);
+        if (pool && pool !== ZERO_ADDRESS) return readV3Pool(chain, pool, factory);
+      } catch {
+        // try next fee tier
+      }
+    }
+    return null;
+  }
+  if (factory.kind === "aero") {
+    for (const stable of [0, 1]) {
+      try {
+        const raw = await ethCall(
+          chain,
+          factory.address,
+          SELECTORS.getPoolStable + a + b + encodeUintArg(stable),
+          CACHE_TTLS.dex
+        );
+        const pool = decodeAddress(raw, 0);
+        if (pool && pool !== ZERO_ADDRESS) {
+          try {
+            return await readV2Pool(chain, pool, factory);
+          } catch {
+            return await readV3Pool(chain, pool, factory);
+          }
+        }
+      } catch {
+        // try next stable flag
+      }
+    }
+  }
+  return null;
+}
+
+export async function findTokenPools(chain, token) {
+  const cfg = EVM_CHAINS[chain];
+  if (!cfg) return [];
+  const quotes = [...new Set([cfg.wrapped, cfg.usdc].map((v) => v.toLowerCase()))];
+  const found = [];
+  for (const factory of cfg.factories) {
+    for (const quote of quotes) {
+      if (quote === token.toLowerCase()) continue;
+      try {
+        const pool = await lookupFactoryPool(chain, factory, token, quote);
+        if (pool) found.push(pool);
+      } catch {
+        // factory may not implement this lookup
+      }
+    }
+  }
+  const priced = [];
+  for (const pool of found) {
+    priced.push(await enrichPool(chain, pool, token));
+  }
+  priced.sort((a, b) => (b.liquidityUsd || 0) - (a.liquidityUsd || 0));
+  return priced;
+}
+
+async function tokenDecimals(chain, address) {
+  try {
+    const raw = await ethCall(chain, address, SELECTORS.decimals, CACHE_TTLS.safety);
+    return Number(decodeUint(raw, 0));
+  } catch {
+    return 18;
+  }
+}
+
+async function quoteUsd(chain, address) {
+  const cfg = EVM_CHAINS[chain];
+  const lower = address.toLowerCase();
+  if (lower === cfg.wrapped.toLowerCase()) return readNativeUsd(chain);
+  if (lower === cfg.usdc.toLowerCase()) {
+    const usdc = await readChainlinkUsd("USDC", chain === "base" ? "base" : "ethereum");
+    return usdc?.priceUsd ?? 1;
+  }
+  const meta = await readErc20Meta(chain, address).catch(() => null);
+  if (meta?.symbol) {
+    const feed = await readChainlinkUsd(meta.symbol, chain === "base" ? "base" : "ethereum");
+    if (feed) return feed.priceUsd;
+  }
+  return null;
+}
+
+async function enrichPool(chain, pool, queriedToken) {
+  const [dec0, dec1, meta0, meta1] = await Promise.all([
+    tokenDecimals(chain, pool.token0),
+    tokenDecimals(chain, pool.token1),
+    readErc20Meta(chain, pool.token0).catch(() => ({})),
+    readErc20Meta(chain, pool.token1).catch(() => ({})),
+  ]);
+  let priceToken1PerToken0 = null;
+  let liquidityUsd = null;
+  if (pool.kind === "v2" && pool.reserve0 > 0n && pool.reserve1 > 0n) {
+    const r0 = Number(pool.reserve0) / 10 ** dec0;
+    const r1 = Number(pool.reserve1) / 10 ** dec1;
+    priceToken1PerToken0 = r0 > 0 ? r1 / r0 : null;
+    const usd0 = await quoteUsd(chain, pool.token0);
+    const usd1 = await quoteUsd(chain, pool.token1);
+    if (usd0 != null) liquidityUsd = r0 * usd0 * 2;
+    else if (usd1 != null) liquidityUsd = r1 * usd1 * 2;
+  } else if (pool.kind === "v3" && pool.sqrtPriceX96 > 0n) {
+    const ratio = Number(pool.sqrtPriceX96) / 2 ** 96;
+    priceToken1PerToken0 = ratio * ratio * 10 ** (dec0 - dec1);
+    const usd0 = await quoteUsd(chain, pool.token0);
+    const usd1 = await quoteUsd(chain, pool.token1);
+    if (usd0 != null && usd1 != null && pool.liquidity > 0n) {
+      liquidityUsd = null;
+    }
+  }
+
+  const tokenIs0 = queriedToken && queriedToken.toLowerCase() === pool.token0;
+  const price0Usd = await quoteUsd(chain, pool.token0);
+  const price1Usd = await quoteUsd(chain, pool.token1);
+  let queriedPriceUsd = null;
+  if (queriedToken) {
+    if (tokenIs0 && priceToken1PerToken0 != null && price1Usd != null) queriedPriceUsd = priceToken1PerToken0 * price1Usd;
+    else if (!tokenIs0 && priceToken1PerToken0) queriedPriceUsd = price0Usd != null ? price0Usd / priceToken1PerToken0 : null;
+    if (queriedPriceUsd == null) queriedPriceUsd = tokenIs0 ? price0Usd : price1Usd;
+  }
+
+  return {
+    chainId: chain,
+    dexId: pool.dexId,
+    pairAddress: pool.pairAddress,
+    url: null,
+    baseToken: { address: pool.token0, name: meta0.name || null, symbol: meta0.symbol || null },
+    quoteToken: { address: pool.token1, name: meta1.name || null, symbol: meta1.symbol || null },
+    tokenSide: queriedToken ? (tokenIs0 ? "base" : "quote") : null,
+    priceUsd: queriedPriceUsd == null ? null : round(queriedPriceUsd, 8),
+    priceChange24hPct: null,
+    liquidityUsd: liquidityUsd == null ? null : round(liquidityUsd, 2),
+    volume24hUsd: null,
+    txns24h: { buys: 0, sells: 0, buySellRatio: null },
+    fdv: null,
+    marketCap: null,
+    kind: pool.kind,
+  };
+}
+
+export async function priceTokenOnChain(chain, address) {
+  const token = String(address).toLowerCase();
+  const cfg = EVM_CHAINS[chain];
+  if (token === cfg.wrapped.toLowerCase()) {
+    const native = await readChainlinkUsd(cfg.nativeFeed, chain === "base" ? "base" : "ethereum");
+    const meta = await readErc20Meta(chain, token).catch(() => ({}));
+    return {
+      priceUsd: native?.priceUsd ?? null,
+      symbol: meta.symbol || cfg.nativeSymbol,
+      decimals: meta.decimals ?? 18,
+      source: native?.source || "Chainlink AggregatorV3 latestRoundData",
+      liquidityUsd: null,
+    };
+  }
+  const meta = await readErc20Meta(chain, token).catch(() => ({}));
+  if (meta.symbol) {
+    const feed = await readChainlinkUsd(meta.symbol, chain === "base" ? "base" : "ethereum");
+    if (feed) {
+      return {
+        priceUsd: feed.priceUsd,
+        symbol: meta.symbol,
+        decimals: meta.decimals,
+        source: feed.source,
+        liquidityUsd: null,
+      };
+    }
+  }
+  const pools = await findTokenPools(chain, token);
+  const best = pools.find((p) => p.priceUsd != null) || pools[0];
+  if (!best || best.priceUsd == null) {
+    const err = new Error("Price not found for this token.");
+    err.status = 404;
+    throw err;
+  }
+  return {
+    priceUsd: best.priceUsd,
+    symbol: meta.symbol || null,
+    decimals: meta.decimals ?? null,
+    source: "On-chain DEX pool reserves + Chainlink USD quote",
+    liquidityUsd: best.liquidityUsd,
+    pool: best,
+  };
+}
+
+export async function priceSymbolOnChain(symbolRaw) {
+  const symbol = String(symbolRaw || "").trim().toUpperCase();
+  const feed = await readChainlinkUsd(symbol, "ethereum");
+  if (!feed) {
+    const err = new Error("Price not found for this symbol.");
+    err.status = 404;
+    throw err;
+  }
+  return feed;
+}
+
+export function resolveKnownToken(chain, query) {
+  const raw = String(query || "").trim();
+  if (isEvmAddress(raw)) return raw;
+  const table = KNOWN_TOKENS[chain] || {};
+  return table[raw.toUpperCase()] || null;
+}
+
+async function latestBlock(chain) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const hex = await evmRpc(chain, "eth_blockNumber", [], { ttlMs: CACHE_TTLS.gas });
+      return Number(BigInt(hex));
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error("Could not read latest block");
+}
+
+async function getLogs(chain, filter, ttlMs) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const logs = await evmRpc(chain, "eth_getLogs", [filter], { ttlMs, timeoutMs: 9000 });
+      return Array.isArray(logs) ? logs : [];
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error("Could not read logs");
+}
+
+function topicAddress(topic) {
+  return decodeAddress(topic || "0x", 0);
+}
+
+export async function scanNewPools(chain, { blocks = 1200 } = {}) {
+  const cfg = EVM_CHAINS[chain];
+  const latest = await latestBlock(chain);
+  const fromBlock = Math.max(0, latest - blocks);
+  const rows = [];
+  for (const factory of cfg.factories) {
+    const topic = factory.kind === "v3" ? POOL_CREATED_TOPIC : PAIR_CREATED_TOPIC;
+    try {
+      const logs = await getLogs(
+        chain,
+        {
+          address: factory.address,
+          fromBlock: "0x" + fromBlock.toString(16),
+          toBlock: "0x" + latest.toString(16),
+          topics: [topic],
+        },
+        CACHE_TTLS.newPairs
+      );
+      for (const log of logs) {
+        const token0 = topicAddress(log.topics?.[1]);
+        const token1 = topicAddress(log.topics?.[2]);
+        let pairAddress = null;
+        if (factory.kind === "v3") pairAddress = decodeAddress(log.data, 1);
+        else pairAddress = decodeAddress(log.data, 0);
+        rows.push({
+          chainId: chain,
+          dexId: factory.dex,
+          pairAddress,
+          token0,
+          token1,
+          blockNumber: Number(BigInt(log.blockNumber || "0x0")),
+        });
+      }
+    } catch {
+      // factory may reject the log query
+    }
+  }
+  const enriched = [];
+  for (const row of rows.slice(-25)) {
+    const [meta0, meta1] = await Promise.all([
+      readErc20Meta(chain, row.token0).catch(() => ({})),
+      readErc20Meta(chain, row.token1).catch(() => ({})),
+    ]);
+    let liquidityUsd = null;
+    let priceUsd = null;
+    try {
+      const factory = cfg.factories.find((item) => item.dex === row.dexId) || cfg.factories[0];
+      const raw = factory.kind === "v3" ? await readV3Pool(chain, row.pairAddress, factory) : await readV2Pool(chain, row.pairAddress, factory);
+      const priced = await enrichPool(chain, raw, row.token0);
+      liquidityUsd = priced.liquidityUsd;
+      priceUsd = priced.priceUsd;
+    } catch {
+      liquidityUsd = null;
+    }
+    enriched.push({
+      ...row,
+      baseToken: { address: row.token0, name: meta0.name || null, symbol: meta0.symbol || null },
+      quoteToken: { address: row.token1, name: meta1.name || null, symbol: meta1.symbol || null },
+      liquidityUsd,
+      priceUsd,
+      pairAgeHours: null,
+      blockAge: latest - row.blockNumber,
+    });
+  }
+  enriched.sort((a, b) => b.blockNumber - a.blockNumber);
+  return { latestBlock: latest, fromBlock, pools: enriched };
+}
+
+export async function scanTrendingPools(chain, { blocks = 400, limit = 10 } = {}) {
+  const cfg = EVM_CHAINS[chain];
+  const latest = await latestBlock(chain);
+  const fromBlock = Math.max(0, latest - blocks);
+  const candidates = [];
+  const majors = [cfg.wrapped, cfg.usdc];
+  for (const token of majors) {
+    const pools = await findTokenPools(chain, token);
+    for (const pool of pools.slice(0, 4)) candidates.push(pool);
+  }
+  try {
+    const created = await scanNewPools(chain, { blocks: Math.min(blocks * 2, 1200) });
+    for (const row of created.pools.slice(0, 8)) {
+      candidates.push({
+        pairAddress: row.pairAddress,
+        dexId: row.dexId,
+        chainId: chain,
+        baseToken: row.baseToken,
+        quoteToken: row.quoteToken,
+        liquidityUsd: row.liquidityUsd,
+        priceUsd: null,
+      });
+    }
+  } catch {
+    // keep major pools
+  }
+
+  const seen = new Set();
+  const ranked = [];
+  for (const pool of candidates) {
+    const addr = String(pool.pairAddress || "").toLowerCase();
+    if (!addr || seen.has(addr)) continue;
+    seen.add(addr);
+    let swaps = 0;
+    try {
+      const logs = await getLogs(
+        chain,
+        {
+          address: addr,
+          fromBlock: "0x" + fromBlock.toString(16),
+          toBlock: "0x" + latest.toString(16),
+          topics: [[SWAP_V2_TOPIC, SWAP_V3_TOPIC]],
+        },
+        CACHE_TTLS.trending
+      );
+      swaps = logs.length;
+    } catch {
+      swaps = 0;
+    }
+    ranked.push({
+      pairAddress: addr,
+      chain,
+      dex: pool.dexId || null,
+      tokenSymbol: pool.baseToken?.symbol || null,
+      tokenAddress: pool.baseToken?.address || null,
+      priceUsd: pool.priceUsd ?? null,
+      volume24hUsd: null,
+      volume1hUsd: null,
+      liquidityUsd: pool.liquidityUsd ?? null,
+      priceChange24hPct: null,
+      txns24h: { buys: swaps, sells: 0, buySellRatio: null },
+      txns1h: { buys: swaps, sells: 0 },
+      recentSwapCount: swaps,
+    });
+  }
+  ranked.sort((a, b) => b.recentSwapCount - a.recentSwapCount || (b.liquidityUsd || 0) - (a.liquidityUsd || 0));
+  return ranked.slice(0, limit).map((row, index) => ({ rank: index + 1, ...row }));
+}
+
+export async function snapshotGasOnChain(chain) {
+  const cfg = EVM_CHAINS[chain];
+  const [gasHex, priorityHex, nativePriceUsd] = await Promise.all([
+    evmRpc(chain, "eth_gasPrice", [], { ttlMs: CACHE_TTLS.gas }),
+    evmRpc(chain, "eth_maxPriorityFeePerGas", [], { ttlMs: CACHE_TTLS.gas }).catch(() => null),
+    readNativeUsd(chain),
+  ]);
+  const gasPriceWei = gasHex ? BigInt(gasHex) : null;
+  const priorityWei = priorityHex ? BigInt(priorityHex) : null;
+  const fee = (units) => {
+    if (gasPriceWei == null) return { gas: units, native: null, usd: null };
+    const native = Number(gasPriceWei * BigInt(units)) / 1e18;
+    return {
+      gas: units,
+      native: round(native, 12),
+      usd: nativePriceUsd == null ? null : round(native * nativePriceUsd, 6),
+    };
+  };
+  return {
+    chain,
+    nativeSymbol: cfg.nativeSymbol,
+    nativePriceUsd,
+    gasPriceGwei: gasPriceWei == null ? null : round(Number(gasPriceWei) / 1e9, 6),
+    maxPriorityFeeGwei: priorityWei == null ? null : round(Number(priorityWei) / 1e9, 6),
+    transfer: fee(21000),
+    swap: fee(150000),
+    source: "public JSON-RPC + Chainlink USD feed",
+  };
+}
+
+export async function buildOnchainReport() {
+  const symbols = ["ETH", "BTC", "SOL", "USDC", "USDT", "DAI", "LINK", "UNI", "AAVE", "BNB", "MATIC"];
+  const assets = [];
+  for (const symbol of symbols) {
+    const row = await readChainlinkUsd(symbol, "ethereum");
+    if (row) assets.push({ symbol: row.symbol, priceUsd: round(row.priceUsd, 6), feed: row.feed, chain: row.chain });
+  }
+  let newPools = 0;
+  try {
+    const scanned = await scanNewPools("base", { blocks: 800 });
+    newPools = scanned.pools.length;
+  } catch {
+    newPools = 0;
+  }
+  return {
+    report: "On-chain market snapshot",
+    source: "Chainlink AggregatorV3 + public JSON-RPC",
+    generatedAt: new Date().toISOString(),
+    assetsTracked: assets.length,
+    assets,
+    baseNewPoolsRecent: newPools,
+    note: "On-chain oracle and DEX data only, not financial advice.",
+  };
+}

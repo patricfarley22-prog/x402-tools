@@ -10,7 +10,7 @@ export const TOOLS = [
     price: "free",
     atomic: "0",
     description:
-      "$0.00 FREE. No wallet or private key required. Returns a live launchpad fee preview of the top 3 launchpads by 7-day fees, plus the full list of available MCP tools, HTTP routes, and exact USDC prices.",
+      "$0.00 FREE. No wallet or private key required. Returns a live Chainlink preview of the top 3 major asset USD prices, plus the full list of available MCP tools, HTTP routes, and exact USDC prices.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -20,7 +20,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Returns the full launchpad fee leaderboard: top 15 launchpads by 7-day fees, market share, biggest 7-day gainers, and Robinhood Chain launchpads. No input parameters. Launchpad fee data from DefiLlama.",
+      "$0.01 USDC. Returns an on-chain market snapshot: Chainlink USD prices for major assets plus a recent Base pool-creation count. No input parameters. Prices come from AggregatorV3 latestRoundData.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -30,14 +30,14 @@ export const TOOLS = [
     price: "$0.02",
     atomic: "20000",
     description:
-      "$0.02 USDC. Returns a PASS, CAUTION, or SKIP token safety screen from GoPlus: honeypot, tax, top-10 holder, dev wallet, and locked-liquidity findings. Inputs: chain and token contract address. Single-source EVM token contract screen. Wallet address screens are returned by x402_wallet. Safety combined with DEX context is returned by x402_audit and x402_deep_audit.",
+      "$0.02 USDC. Returns a PASS, CAUTION, or SKIP token safety screen from on-chain bytecode, proxy slots, owner, ERC-20 metadata, and DEX pool liquidity. Inputs: chain and token contract address. Single-source EVM token contract screen. Wallet address screens are returned by x402_wallet. Safety combined with DEX context is returned by x402_audit and x402_deep_audit.",
     inputSchema: {
       type: "object",
       properties: {
         chain: {
           type: "string",
           description: "Chain name",
-          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "robinhood", "robinhood-chain"],
+          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon"],
         },
         address: { type: "string", description: "Token contract address (0x...)" },
       },
@@ -74,7 +74,7 @@ export const TOOLS = [
     price: "$0.02",
     atomic: "20000",
     description:
-      "$0.02 USDC. Returns CLEAN, CAUTION, or FLAGGED from GoPlus Address Security. Inputs: chain and wallet/EOA address. Token contract safety screens are returned by x402_safety, x402_audit, and x402_deep_audit.",
+      "$0.02 USDC. Returns CLEAN or CAUTION from an on-chain wallet snapshot: native balance, nonce, and contract bytecode. Inputs: chain and wallet/EOA address. Token contract safety screens are returned by x402_safety, x402_audit, and x402_deep_audit.",
     inputSchema: {
       type: "object",
       properties: {
@@ -116,7 +116,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Returns a live DexScreener pool snapshot for one token address or search query: top pools sorted by liquidity, with volume, txns, and price. Inputs: address or q, optional chain. Aggregated depth and slippage are returned by x402_dex_liquidity. Market-wide movers are returned by x402_dex_trending. Freshly created pools are returned by x402_dex_new_pairs.",
+      "$0.01 USDC. Returns an on-chain DEX pool snapshot for one token address or known symbol: top pools sorted by liquidity, with price. Inputs: address or q, optional chain. Aggregated depth and slippage are returned by x402_dex_liquidity. Market-wide movers are returned by x402_dex_trending. Freshly created pools are returned by x402_dex_new_pairs.",
     inputSchema: {
       type: "object",
       properties: {
@@ -138,7 +138,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Returns top surging DEX pairs ranked by volume and activity across the market. Optional inputs: chain and limit. Single-token pool listings are returned by x402_dex. Pre-screened new tokens are returned by x402_launches.",
+      "$0.01 USDC. Returns DEX pairs ranked by recent on-chain swap activity. Optional inputs: chain and limit. Single-token pool listings are returned by x402_dex. Freshly created pools are returned by x402_launches.",
     inputSchema: {
       type: "object",
       properties: {
@@ -214,7 +214,7 @@ export const TOOLS = [
     price: "$0.03",
     atomic: "30000",
     description:
-      "$0.03 USDC. Returns a token safety audit combining contract safety with DEX pool and liquidity context. Inputs: token, optional chain. Base and Solana. Auto-detects 0x vs Solana mint. Broader than the GoPlus-only x402_safety payload; narrower than the composite x402_deep_audit payload.",
+      "$0.03 USDC. Returns a token safety audit combining contract safety with DEX pool and liquidity context. Inputs: token, optional chain. Base and Solana. Auto-detects 0x vs Solana mint. Broader than the on-chain x402_safety payload; narrower than the composite x402_deep_audit payload.",
     inputSchema: {
       type: "object",
       properties: {
@@ -232,7 +232,7 @@ export const TOOLS = [
     price: "$0.02",
     atomic: "20000",
     description:
-      "$0.02 USDC. Returns pre-screened fresh Base and Solana token launches and boosted pairs, with pair age, liquidity, volume, buy/sell ratio, and safety flags. Optional inputs: chain and minLiquidity. Newly created pools without that screening are returned by x402_dex_new_pairs.",
+      "$0.02 USDC. Returns fresh Base DEX pools from on-chain creation logs, with liquidity and safety flags. Optional inputs: chain and minLiquidity. Newly created pools are also returned by x402_dex_new_pairs.",
     inputSchema: {
       type: "object",
       properties: {

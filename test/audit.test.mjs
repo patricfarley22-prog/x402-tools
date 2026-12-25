@@ -22,42 +22,42 @@ describe("audit handler logic", () => {
     assert.equal(bad.status, 400);
   });
 
-  it("flags a Base honeypot as HIGH or CRITICAL", () => {
+  it("flags risky Base bytecode and thin liquidity as HIGH or CRITICAL", () => {
     const judged = judgeBaseAudit(
       {
-        is_honeypot: "1",
-        cannot_sell_all: "1",
-        buy_tax: "0.2",
-        sell_tax: "0.2",
-        is_open_source: "1",
-        token_name: "Trap",
-        token_symbol: "TRAP",
+        bytecodeSize: 1200,
+        mintSelector: true,
+        pauseSelector: true,
+        blacklistSelector: true,
+        setFeeSelector: true,
+        proxy: true,
+        owner: "0x1111111111111111111111111111111111111111",
+        ownerRenounced: false,
+        name: "Trap",
+        symbol: "TRAP",
       },
-      { chainId: "base", liquidity: { usd: 5000 }, volume: { h24: 100 }, txns: { h24: { buys: 1, sells: 9 } }, pairCreatedAt: Date.now() - 3600000 }
+      { chainId: "base", liquidityUsd: 5000, pairAddress: "0xpair" }
     );
-    assert.equal(judged.flags.honeypot, true);
+    assert.equal(judged.flags.mintable, true);
     assert.ok(["HIGH", "CRITICAL"].includes(judged.riskLevel));
-    assert.match(judged.summary, /risk/i);
+    assert.match(judged.summary, /on-chain data screen/i);
+    assert.match(judged.summary, /not financial or investment advice/i);
     assert.ok(judged.redFlags.length >= 1);
   });
 
   it("flags active Solana mint and freeze authorities", () => {
-    const judged = judgeSolanaAudit(
-      {
-        mintAuthority: "Mint1111111111111111111111111111111111111",
-        freezeAuthority: "Freeze11111111111111111111111111111111111",
-        score_normalised: 80,
-        risks: [{ name: "Mint", level: "danger", description: "Mint authority is enabled" }],
-        topHolders: [{ owner: "Holder1", pct: 40 }, { owner: "Holder2", pct: 20 }],
-        totalHolders: 12,
-        tokenMeta: { name: "Demo", symbol: "DEMO", mutable: true },
-      },
-      { chainId: "solana", liquidity: { usd: 8000 }, priceUsd: "0.01", txns: { h24: { buys: 2, sells: 2 } } }
-    );
+    const judged = judgeSolanaAudit({
+      mintAuthority: "Mint1111111111111111111111111111111111111",
+      freezeAuthority: "Freeze11111111111111111111111111111111111",
+      isInitialized: true,
+      top10HoldersPct: 60,
+      holders: [{ address: "Holder1", percent: 40 }, { address: "Holder2", percent: 20 }],
+    });
     assert.equal(judged.flags.mintAuthorityActive, true);
     assert.equal(judged.flags.freezeAuthorityActive, true);
     assert.ok(["HIGH", "CRITICAL"].includes(judged.riskLevel));
     assert.equal(judged.holders.top10HoldersPct, 60);
+    assert.match(judged.summary, /not financial or investment advice/i);
   });
 
   it("returns 400 when token is missing", async () => {
@@ -65,7 +65,7 @@ describe("audit handler logic", () => {
     assert.equal(result.status, 400);
   });
 
-  it("audits a live Base token from free public APIs", async () => {
+  it("audits a live Base token from public JSON-RPC", async () => {
     const result = await auditToken({
       token: "0x4200000000000000000000000000000000000006",
       chain: "base",
@@ -74,11 +74,12 @@ describe("audit handler logic", () => {
     assert.equal(result.body.chain, "base");
     assert.ok(result.body.riskLevel);
     assert.ok(result.body.summary);
+    assert.match(result.body.note, /not financial or investment advice/i);
     assert.ok(result.body.market);
     assert.ok(Array.isArray(result.body.sources));
   });
 
-  it("audits a live Solana token from free public APIs", async () => {
+  it("audits a live Solana token from public JSON-RPC", async () => {
     const result = await auditToken({
       token: "So11111111111111111111111111111111111111112",
     });
@@ -87,5 +88,6 @@ describe("audit handler logic", () => {
     assert.equal(result.body.autoDetected, true);
     assert.ok(result.body.riskLevel);
     assert.ok(result.body.flags);
+    assert.match(result.body.note, /not financial or investment advice/i);
   });
 });

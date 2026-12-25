@@ -189,14 +189,11 @@ describe("in-memory TTL cache", () => {
   });
 
   it("uses shorter TTLs for live market data than for safety data", () => {
-    assert.equal(ttlForUrl("https://coins.llama.fi/prices/current/coingecko:ethereum"), 60_000);
-    assert.equal(ttlForUrl("https://api.dexscreener.com/latest/dex/tokens/0xabc"), 60_000);
-    assert.equal(ttlForUrl("https://api.geckoterminal.com/api/v2/networks/base/trending_pools"), 60_000);
-    assert.equal(ttlForUrl("https://api.geckoterminal.com/api/v2/networks/base/new_pools"), 60_000);
-    assert.equal(ttlForUrl("https://api.gopluslabs.io/api/v1/token_security/8453"), 180_000);
-    assert.equal(ttlForUrl("https://api.rugcheck.xyz/v1/tokens/mint/report"), 180_000);
-    assert.equal(ttlForUrl("https://api.dexscreener.com/token-boosts/latest/v1"), 180_000);
     assert.equal(ttlForUrl("https://mainnet.base.org"), 60_000);
+    assert.equal(ttlForUrl("https://cloudflare-eth.com"), 60_000);
+    assert.equal(ttlForUrl("https://bsc-dataseed.bnbchain.org"), 60_000);
+    assert.equal(ttlForUrl("https://arb1.arbitrum.io/rpc"), 60_000);
+    assert.equal(ttlForUrl("https://api.mainnet-beta.solana.com"), 180_000);
   });
 
   it("keeps every production TTL inside the 60-300s range", () => {
@@ -207,14 +204,12 @@ describe("in-memory TTL cache", () => {
       assert.ok(ttlMs <= CACHE_TTL_MAX_MS, `${name} TTL ${ttlMs} above 300s`);
     }
     const urls = [
-      "https://coins.llama.fi/prices/current/coingecko:ethereum",
-      "https://api.llama.fi/overview/fees",
-      "https://api.dexscreener.com/latest/dex/tokens/0xabc",
-      "https://api.geckoterminal.com/api/v2/networks/base/trending_pools",
-      "https://api.gopluslabs.io/api/v1/token_security/8453",
-      "https://api.gopluslabs.io/api/v1/address_security/0xabc",
-      "https://api.rugcheck.xyz/v1/tokens/mint/report",
       "https://mainnet.base.org",
+      "https://cloudflare-eth.com",
+      "https://bsc-dataseed.bnbchain.org",
+      "https://arb1.arbitrum.io/rpc",
+      "https://polygon-rpc.com",
+      "https://api.mainnet-beta.solana.com",
     ];
     for (const url of urls) {
       const ttlMs = ttlForUrl(url);
@@ -228,7 +223,7 @@ describe("in-memory TTL cache", () => {
       calls += 1;
       return jsonResponse({ n: calls });
     };
-    const url = "https://coins.llama.fi/prices/current/coingecko:ethereum";
+    const url = "https://mainnet.base.org";
     const ttlMs = ttlForUrl(url);
     const first = await cachedJson(url, { fetchImpl, ttlMs, swr: false });
     const second = await cachedJson(url, { fetchImpl, ttlMs, swr: false });

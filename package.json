@@ -23,6 +23,7 @@
     "discovery.mjs",
     "facilitator.mjs",
     "launches.mjs",
+    "onchain.mjs",
     "stats.mjs",
     "CHANGELOG.md",
     ".env.example",

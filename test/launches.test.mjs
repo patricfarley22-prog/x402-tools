@@ -22,42 +22,34 @@ describe("launches handler logic", () => {
   it("collects Base and Solana candidates and ignores other chains", () => {
     const candidates = collectCandidates(
       [[
-        { chainId: "base", tokenAddress: "0xabc", totalAmount: 10 },
-        { chainId: "solana", tokenAddress: "Mint111", amount: 5 },
-        { chainId: "bsc", tokenAddress: "0xdef", totalAmount: 9 },
+        { chainId: "base", tokenAddress: "0xabc" },
+        { chainId: "solana", tokenAddress: "Mint111" },
+        { chainId: "bsc", tokenAddress: "0xdef" },
       ]],
       "all"
     );
     assert.equal(candidates.length, 2);
-    assert.ok(candidates.some((c) => c.chain === "base" && c.boosted));
+    assert.ok(candidates.some((c) => c.chain === "base"));
     assert.ok(candidates.some((c) => c.chain === "solana"));
   });
 
-  it("maps pair age, liquidity, volume, ratio, and safety flags", () => {
+  it("maps pool metadata, liquidity, and safety flags", () => {
     const pair = {
       chainId: "base",
       pairAddress: "0xpair",
-      dexId: "uniswap",
-      url: "https://dexscreener.com/base/0xpair",
+      dexId: "uniswap-v2",
       baseToken: { address: "0xtoken", name: "Demo", symbol: "DEMO" },
-      priceUsd: "1.23",
-      liquidity: { usd: 12000 },
-      volume: { h24: 0 },
-      pairCreatedAt: Date.now() - 30 * 60_000,
-      txns: { h24: { buys: 2, sells: 10 } },
-      fdv: 900000,
+      priceUsd: 1.23,
+      liquidityUsd: 12000,
+      blockNumber: 123,
+      blockAge: 20,
     };
-    const mapped = mapLaunch(pair, { chain: "base", tokenAddress: "0xtoken", boosted: true, boostAmount: 10 });
+    const mapped = mapLaunch(pair, { chain: "base", tokenAddress: "0xtoken", recent: true });
     assert.equal(mapped.symbol, "DEMO");
     assert.equal(mapped.liquidityUsd, 12000);
-    assert.equal(mapped.txns24h.buySellRatio, 0.2);
-    assert.ok(mapped.pairAgeHours < 1);
-    const flags = launchFlags(pair, { boosted: true });
+    const flags = launchFlags(pair, { recent: true });
     assert.ok(flags.includes("pair_under_1h"));
     assert.ok(flags.includes("thin_liquidity"));
-    assert.ok(flags.includes("sell_pressure"));
-    assert.ok(flags.includes("boosted"));
-    assert.ok(flags.includes("no_24h_volume"));
   });
 
   it("returns 400 for an unknown chain", async () => {
@@ -65,16 +57,11 @@ describe("launches handler logic", () => {
     assert.equal(result.status, 400);
   });
 
-  it("loads live DexScreener launches for Base and Solana", async () => {
-    const result = await listLaunches({ chain: "all", minLiquidity: 10000 });
+  it("loads live on-chain Base launches", async () => {
+    const result = await listLaunches({ chain: "base", minLiquidity: 0 });
     assert.equal(result.status, 200);
-    assert.equal(result.body.chain, "all");
+    assert.equal(result.body.chain, "base");
     assert.ok(Array.isArray(result.body.launches));
-    if (result.body.launches.length) {
-      const row = result.body.launches[0];
-      assert.ok(row.chain === "base" || row.chain === "solana");
-      assert.ok(row.liquidityUsd >= 10000);
-      assert.ok(Array.isArray(row.safetyFlags));
-    }
+    assert.match(result.body.source, /on-chain/i);
   });
 });

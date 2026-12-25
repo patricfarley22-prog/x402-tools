@@ -62,7 +62,7 @@ function startMockApi() {
             { path: "/price", price: "$0.002", description: "Token price lookup" },
             { path: "/wallet", price: "$0.02", description: "Wallet security screen" },
             { path: "/gas", price: "$0.002", description: "EVM gas snapshot" },
-            { path: "/dex", price: "$0.01", description: "DexScreener pool snapshot" },
+            { path: "/dex", price: "$0.01", description: "On-chain DEX pool snapshot" },
             { path: "/dex/trending", price: "$0.01", description: "Top surging DEX pairs" },
             { path: "/dex/liquidity", price: "$0.02", description: "Aggregated token liquidity depth" },
             { path: "/dex/new-pairs", price: "$0.02", description: "Freshly created DEX pools" },

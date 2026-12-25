@@ -48,16 +48,9 @@ export function cacheKey(parts) {
 
 export function ttlForUrl(url) {
   const u = String(url || "").toLowerCase();
-  if (/token-boosts|token-profiles|community-takeovers/.test(u)) return CACHE_TTLS.launches;
-  if (/gopluslabs\.io\/api\/v1\/address_security/.test(u)) return CACHE_TTLS.wallet;
-  if (/gopluslabs\.io|rugcheck\.xyz/.test(u)) return CACHE_TTLS.safety;
-  if (/geckoterminal\.com/.test(u) && /trending_pools/.test(u)) return CACHE_TTLS.trending;
-  if (/geckoterminal\.com/.test(u) && /new_pools/.test(u)) return CACHE_TTLS.newPairs;
-  if (/dexscreener\.com|geckoterminal\.com/.test(u)) return CACHE_TTLS.dex;
-  if (/coins\.llama\.fi/.test(u)) return CACHE_TTLS.price;
-  if (/llama\.fi\/overview/.test(u)) return CACHE_TTLS.report;
   if (/discovery\/resources/.test(u)) return CACHE_TTLS.bazaar;
-  if (/eth_gasprice|maxpriorityfee|mainnet\.base\.org|publicnode\.com|binance\.org|arbitrum\.io/.test(u)) {
+  if (/mainnet-beta\.solana\.com/.test(u)) return CACHE_TTLS.safety;
+  if (/eth_gasprice|maxpriorityfee|mainnet\.base\.org|cloudflare-eth\.com|1rpc\.io|bnbchain\.org|arbitrum\.io|polygon-rpc\.com|polygon\.drpc\.org/.test(u)) {
     return CACHE_TTLS.gas;
   }
   return clampCacheTtl(CACHE_TTL_MS);

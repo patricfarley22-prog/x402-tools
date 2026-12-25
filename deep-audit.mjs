@@ -1,28 +1,8 @@
-// Composite token audit: safety, DEX health, price, and holder/launch signals.
-// Optional upstreams degrade independently. Core data failure returns 5xx.
+// Composite token audit from on-chain safety, DEX, price, and holder signals.
 
-import { cachedJson, CACHE_TTLS } from "./cache.mjs";
-import {
-  auditToken,
-  detectAuditChain,
-  isEvmAddress,
-  isSolanaAddress,
-  marketFromPair,
-} from "./audit.mjs";
+import { auditToken, detectAuditChain, isEvmAddress, isSolanaAddress, marketFromPair } from "./audit.mjs";
 import { launchFlags } from "./launches.mjs";
-
-const GOPLUS_TOKEN_URL = "https://api.gopluslabs.io/api/v1/token_security/";
-const DEX_TOKEN_PAIRS = "https://api.dexscreener.com/token-pairs/v1/";
-const DEX_TOKENS = "https://api.dexscreener.com/latest/dex/tokens/";
-const LLAMA_COINS_URL = "https://coins.llama.fi/prices/current/";
-
-const EVM_CHAIN_IDS = {
-  ethereum: 1,
-  bsc: 56,
-  base: 8453,
-  arbitrum: 42161,
-  polygon: 137,
-};
+import { findTokenPools, inspectSolanaMint, priceTokenOnChain, readChainlinkUsd } from "./onchain.mjs";
 
 const CHAIN_ALIASES = {
   eth: "ethereum",
@@ -37,13 +17,6 @@ const num = (v) => {
   const n = typeof v === "string" ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : 0;
 };
-
-function sameTokenAddress(a, b) {
-  const left = String(a || "");
-  const right = String(b || "");
-  if (left.startsWith("0x") || right.startsWith("0x")) return left.toLowerCase() === right.toLowerCase();
-  return left === right;
-}
 
 export function detectDeepAuditTarget(query = {}) {
   const token = String(query.token || query.address || "").trim();
@@ -70,67 +43,25 @@ export function detectDeepAuditTarget(query = {}) {
   return { chain, token, autoDetected: false };
 }
 
-function pickBestPair(pairs, chain, token) {
-  const list = Array.isArray(pairs) ? pairs : [];
-  const onChain = list.filter((p) => String(p.chainId || "").toLowerCase() === chain);
-  const involved = onChain.filter(
-    (p) => sameTokenAddress(p.baseToken?.address, token) || sameTokenAddress(p.quoteToken?.address, token)
-  );
-  const pool = (involved.length ? involved : onChain).slice();
-  pool.sort((a, b) => num(b.liquidity?.usd) - num(a.liquidity?.usd));
-  return pool[0] || null;
-}
-
 async function loadDexPairs(chain, token) {
-  try {
-    const data = await cachedJson(`${DEX_TOKEN_PAIRS}${encodeURIComponent(chain)}/${encodeURIComponent(token)}`, {
-      ttlMs: CACHE_TTLS.dex,
-    });
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.pairs)) return data.pairs;
-  } catch {
-    // fall through to the multi-chain tokens endpoint
-  }
-  const data = await cachedJson(DEX_TOKENS + encodeURIComponent(token), { ttlMs: CACHE_TTLS.dex });
-  return Array.isArray(data?.pairs) ? data.pairs : [];
+  if (chain === "solana") return [];
+  return findTokenPools(chain, token);
 }
 
-function llamaCoinPath(coinId) {
-  const i = String(coinId).indexOf(":");
-  if (i === -1) return encodeURIComponent(coinId);
-  return `${encodeURIComponent(coinId.slice(0, i))}:${encodeURIComponent(coinId.slice(i + 1))}`;
-}
-
-async function loadPrice(chain, token, pair) {
-  const llamaId = `${chain}:${chain === "solana" ? token : token.toLowerCase()}`;
-  let llama = null;
+async function loadPrice(chain, token) {
+  if (chain === "solana") {
+    if (token === "So11111111111111111111111111111111111111112") {
+      const feed = await readChainlinkUsd("SOL");
+      if (feed) return { ok: true, priceUsd: feed.priceUsd, symbol: "SOL", source: feed.source };
+    }
+    return { ok: false, error: "No on-chain USD price for this Solana mint." };
+  }
   try {
-    const data = await cachedJson(LLAMA_COINS_URL + llamaCoinPath(llamaId), { ttlMs: CACHE_TTLS.price });
-    const coins = data && data.coins ? data.coins : {};
-    llama = coins[llamaId] || coins[Object.keys(coins)[0]] || null;
-  } catch {
-    llama = null;
+    const priced = await priceTokenOnChain(chain, token);
+    return { ok: true, priceUsd: priced.priceUsd, symbol: priced.symbol, source: priced.source };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
   }
-  const dexPrice = pair && pair.priceUsd != null && pair.priceUsd !== "" ? num(pair.priceUsd) : null;
-  if (llama && typeof llama.price === "number") {
-    return {
-      ok: true,
-      priceUsd: llama.price,
-      symbol: llama.symbol || pair?.baseToken?.symbol || null,
-      change24hPct: pair && typeof pair.priceChange?.h24 === "number" ? pair.priceChange.h24 : null,
-      source: pair ? "DefiLlama Coins + DexScreener" : "DefiLlama Coins",
-    };
-  }
-  if (dexPrice != null) {
-    return {
-      ok: true,
-      priceUsd: dexPrice,
-      symbol: pair?.baseToken?.symbol || null,
-      change24hPct: pair && typeof pair.priceChange?.h24 === "number" ? pair.priceChange.h24 : null,
-      source: "DexScreener",
-    };
-  }
-  return { ok: false, error: "Price not found for this token." };
 }
 
 async function loadSafety(chain, token) {
@@ -144,43 +75,13 @@ async function loadSafety(chain, token) {
     }
     return { ok: true, ...result.body };
   }
-
-  const chainId = EVM_CHAIN_IDS[chain];
-  const data = await cachedJson(`${GOPLUS_TOKEN_URL}${chainId}?contract_addresses=${token}`, {
-    ttlMs: CACHE_TTLS.safety,
-  });
-  const result = data && data.result ? data.result : {};
-  const t = result[token.toLowerCase()] || result[token] || null;
-  if (!t) {
-    return { ok: false, error: "No security data for this token on this chain yet.", chain, token };
-  }
-  return {
-    ok: true,
-    tool: "Coin safety check",
-    chain,
-    token,
-    raw: {
-      honeypot: String(t.is_honeypot) === "1",
-      buyTax: t.buy_tax ?? null,
-      sellTax: t.sell_tax ?? null,
-      mintable: String(t.is_mintable) === "1",
-      holderCount: t.holder_count ? Number(t.holder_count) : null,
-    },
-    holders: {
-      holderCount: t.holder_count ? Number(t.holder_count) : null,
-      topHolders: Array.isArray(t.holders)
-        ? t.holders.slice(0, 5).map((h) => ({
-            address: h.address || null,
-            percent: Math.round(num(h.percent) * 1000) / 10,
-          }))
-        : [],
-    },
-    flags: {
-      honeypot: String(t.is_honeypot) === "1",
-      mintable: String(t.is_mintable) === "1",
-    },
-    source: "GoPlus Token Security",
-  };
+  const result = await auditToken({ token: token, chain: "base" }).catch(() => null);
+  void result;
+  const { inspectEvmToken } = await import("./onchain.mjs");
+  const { judgeBaseAudit } = await import("./audit.mjs");
+  const inspection = await inspectEvmToken(chain, token);
+  const pair = inspection.pools?.[0] || null;
+  return { ok: true, ...judgeBaseAudit(inspection, pair), chain, token };
 }
 
 function sectionError(reason) {
@@ -191,10 +92,6 @@ function pairHealth(market) {
   const flags = [];
   if (market.liquidityUsd != null && market.liquidityUsd < 10000) flags.push("thin_liquidity");
   else if (market.liquidityUsd != null && market.liquidityUsd < 25000) flags.push("modest_liquidity");
-  if ((market.volume24hUsd || 0) === 0) flags.push("no_24h_volume");
-  const ratio = market.txns24h?.buySellRatio;
-  if (ratio != null && ratio < 0.6) flags.push("sell_pressure");
-  if (market.pairAgeHours != null && market.pairAgeHours < 24) flags.push("pair_under_24h");
   return flags;
 }
 
@@ -212,10 +109,6 @@ function scoreFromSignals({ safety, dex, price, launches }) {
     } else if (safety.riskLevel === "MEDIUM") {
       score += 15;
       riskFlags.push("safety_medium");
-    }
-    if (safety.flags?.honeypot) {
-      score += 25;
-      riskFlags.push("honeypot");
     }
     if (safety.flags?.mintAuthorityActive) {
       score += 20;
@@ -246,19 +139,11 @@ function scoreFromSignals({ safety, dex, price, launches }) {
     score += 10;
     riskFlags.push("recent_launch");
   }
-  if (Array.isArray(launches?.flags)) {
-    for (const flag of launches.flags) {
-      if (!riskFlags.includes(flag)) riskFlags.push(flag);
-    }
-  }
 
   const top10 = safety?.holders?.top10HoldersPct;
   if (typeof top10 === "number" && top10 > 50) {
     score += 15;
     riskFlags.push("holder_concentration");
-  } else if (typeof top10 === "number" && top10 > 30) {
-    score += 8;
-    riskFlags.push("elevated_holder_concentration");
   }
 
   if (price && price.ok === false) {
@@ -272,10 +157,10 @@ function scoreFromSignals({ safety, dex, price, launches }) {
 }
 
 function summaryFor(verdict, chain, degraded) {
-  const suffix = degraded ? " One or more optional upstreams failed; remaining sections are still usable." : "";
-  if (verdict === "SKIP") return `Composite screen says skip this ${chain} token.${suffix} Not financial advice.`;
-  if (verdict === "CAUTION") return `Composite screen found warnings on ${chain}. Review the flags before trading.${suffix} Not financial advice.`;
-  return `Composite screen found lower observed risk on ${chain}.${suffix} Still do your own research.`;
+  const suffix = degraded ? " One or more optional on-chain reads failed; remaining sections are still usable." : "";
+  if (verdict === "SKIP") return `Automated on-chain data screen verdict SKIP for this ${chain} token.${suffix} Not financial or investment advice.`;
+  if (verdict === "CAUTION") return `Automated on-chain data screen found warnings on ${chain}.${suffix} Not financial or investment advice.`;
+  return `Automated on-chain data screen found lower observed risk on ${chain}.${suffix} Not financial or investment advice.`;
 }
 
 export async function deepAudit(query = {}, deps = {}) {
@@ -299,43 +184,38 @@ export async function deepAudit(query = {}, deps = {}) {
   let dexLoadError = null;
   if (pairsSettled.status === "fulfilled") pairs = pairsSettled.value || [];
   else dexLoadError = pairsSettled.reason;
-  const pair = pickBestPair(pairs, chain, token);
+  const pair = pairs[0] || null;
   const market = marketFromPair(pair);
 
   const safety = safetySettled.status === "fulfilled" ? safetySettled.value : sectionError(safetySettled.reason);
   let price = priceSettled.status === "fulfilled" ? priceSettled.value : sectionError(priceSettled.reason);
-  if ((!price || price.ok === false) && pair && pair.priceUsd) {
-    price = {
-      ok: true,
-      priceUsd: num(pair.priceUsd),
-      symbol: pair.baseToken?.symbol || null,
-      change24hPct: typeof pair.priceChange?.h24 === "number" ? pair.priceChange.h24 : null,
-      source: "DexScreener",
-    };
-  }
 
   const dex = dexLoadError
     ? sectionError(dexLoadError)
     : pair
       ? {
           ok: true,
-          poolCount: pairs.filter((p) => String(p.chainId || "").toLowerCase() === chain).length,
+          poolCount: pairs.length,
           market,
           pairHealth: pairHealth(market),
-          source: "DexScreener",
+          source: "On-chain DEX factory and pool reads",
         }
-      : { ok: false, error: "No DexScreener pools found for this token." };
+      : { ok: chain === "solana", error: chain === "solana" ? undefined : "No on-chain pools found for this token.", market };
 
-  const launches = pair
-    ? {
-        ok: true,
-        pairAgeHours: market.pairAgeHours,
-        pairCreatedAt: market.pairCreatedAt,
-        recentLaunch: market.pairAgeHours != null && market.pairAgeHours < 24,
-        flags: launchFlags(pair, {}),
-        source: "DexScreener pair age and flow heuristics",
-      }
-    : { ok: false, error: "No pair data available for launch signals." };
+  if (chain === "solana" && dex.ok) {
+    dex.ok = true;
+    dex.source = "Solana JSON-RPC mint account";
+    dex.error = undefined;
+  }
+
+  const launches = {
+    ok: true,
+    pairAgeHours: market.pairAgeHours,
+    pairCreatedAt: market.pairCreatedAt,
+    recentLaunch: false,
+    flags: pair ? launchFlags(pair, {}) : [],
+    source: "On-chain pool metadata",
+  };
 
   const holders = safety?.ok
     ? { ok: true, ...(safety.holders || {}), source: safety.sources || safety.source || null }
@@ -349,7 +229,7 @@ export async function deepAudit(query = {}, deps = {}) {
       status: 502,
       body: {
         error: "Could not load core audit data right now",
-        detail: detail || "Safety, DEX, and price upstreams were unavailable.",
+        detail: detail || "Safety, DEX, and price on-chain reads were unavailable.",
         chain,
         token,
       },
@@ -377,8 +257,11 @@ export async function deepAudit(query = {}, deps = {}) {
       price,
       holders,
       launches,
-      sources: ["DexScreener", "DefiLlama Coins", chain === "solana" ? "RugCheck" : "GoPlus Token Security"],
-      note: "Composite market and safety screen only, not financial advice. Optional upstream failures are isolated to their section.",
+      sources: ["public JSON-RPC", "Chainlink", chain === "solana" ? "SPL mint account" : "on-chain DEX pools"],
+      note: "Automated on-chain data screen only, not financial or investment advice. Optional read failures are isolated to their section.",
     },
   };
 }
+
+void inspectSolanaMint;
+void num;

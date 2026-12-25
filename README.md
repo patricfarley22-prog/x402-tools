@@ -81,7 +81,7 @@ Copy [`.env.example`](./.env.example) and fill in values locally or on Render. N
 
 Each paid route declares `extensions.bazaar` metadata: HTTP method, path, query schema, output schema and example, price, and a factual description of 500 characters or fewer. After the CDP Facilitator settles a payment for a route, Coinbase can index that route in the CDP Bazaar and Agentic.Market catalogs. PayAI Bazaar indexing continues to use the same discovery metadata.
 
-All market and safety data comes from free public APIs: DefiLlama, GoPlus, DexScreener, GeckoTerminal, RugCheck, and public JSON-RPC. No paid API keys are required.
+All market and safety data comes from public blockchain JSON-RPC, Chainlink price feeds, and on-chain DEX factory/pool reads. No paid API keys are required.
 
 Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries with LRU eviction, in-flight request deduplication, and stale fallback on later upstream errors. Every upstream TTL is in the 60–300 second range. Live price, gas, DEX, trending, and new-pair data stay cached for 60 seconds. Token safety, liquidity, audit, wallet, and launch data stay cached for 180–300 seconds. Error responses, timeouts, and 4xx/5xx upstreams are never stored. Cached JSON responses include `X-Cache: HIT` or `X-Cache: MISS`. `GET /stats` reports cache hit/miss counters. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller.
 
@@ -90,7 +90,7 @@ Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries w
 | Route | Price | Query parameters |
 | --- | --- | --- |
 | `GET /report` | `$0.01` | none |
-| `GET /safety` | `$0.02` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|robinhood`, `address=0x...` |
+| `GET /safety` | `$0.02` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon`, `address=0x...` |
 | `GET /price` | `$0.002` | `symbol=ETH` **or** `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana` and `address` |
 | `GET /wallet` | `$0.02` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon`, `address=0x...` |
 | `GET /gas` | `$0.002` | optional `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|all` (default `base`) |
@@ -105,31 +105,31 @@ Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries w
 
 ### `/report`
 
-Launchpad fee leaderboard from DefiLlama: top 15 launchpads by 7-day fees, market share, biggest 7-day gainers, and Robinhood Chain launchpads.
+On-chain market snapshot from Chainlink `latestRoundData` feeds, plus a recent Base pool-creation count from `PairCreated` / `PoolCreated` logs.
 
 ### `/safety`
 
-Coin safety screen from GoPlus plus a holder/liquidity filter. Returns `PASS`, `CAUTION`, or `SKIP` with honeypot, tax, top-10 holder, dev wallet, and locked-liquidity reasons.
+On-chain coin safety screen. Returns `PASS`, `CAUTION`, or `SKIP` from bytecode, proxy slots, owner, ERC-20 metadata, and DEX pool liquidity.
 
 ### `/price`
 
-USD price lookup by ticker or by chain + token address. Uses DefiLlama Coins, with DexScreener as fallback. Includes 24h change, liquidity, and volume when available.
+USD price lookup by ticker or by chain + token address. Uses Chainlink feeds for major assets and on-chain DEX pool reserves for other EVM tokens.
 
 ### `/wallet`
 
-Wallet security screen from GoPlus Address Security. Returns `CLEAN`, `CAUTION`, or `FLAGGED`.
+On-chain wallet snapshot. Returns native balance, nonce, contract bytecode flag, and `CLEAN` or `CAUTION`.
 
 ### `/gas`
 
-EVM gas snapshot from public RPC plus DefiLlama native-token prices. Returns gwei and estimated USD cost of a transfer and a swap.
+EVM gas snapshot from public RPC plus Chainlink native-token USD prices. Returns gwei and estimated USD cost of a transfer and a swap.
 
 ### `/dex`
 
-Live DexScreener pool snapshot. Returns the top pools sorted by liquidity, each with `liquidityUsd`, `volume24hUsd`, `txns24h` (`buys`, `sells`, `buySellRatio`), `priceUsd`, `priceChange24hPct`, `fdv`, `marketCap`, `dexId`, `pairAddress`, and `url`.
+On-chain DEX pool snapshot. Returns the top pools sorted by liquidity, each with `liquidityUsd`, `priceUsd`, `dexId`, `pairAddress`, and token metadata from factory and pool reads.
 
 ### `/dex/trending`
 
-Top surging DEX pairs ranked by 24h/1h volume and transaction activity. Uses GeckoTerminal public trending pools, with DexScreener as fallback. Returns pair address, token symbol/address, chain, DEX, price USD, 24h/1h volume, liquidity USD, price change %, and buy/sell tx counts.
+DEX pairs ranked by recent on-chain swap activity over a bounded block window. Returns pair address, token symbol/address, chain, DEX, price USD, liquidity USD, and recent swap count.
 
 ### `/dex/liquidity`
 
@@ -137,19 +137,19 @@ Aggregated liquidity depth for one token across DEX pools. Accepts `token` or `a
 
 ### `/dex/new-pairs`
 
-Freshly created DEX pools from GeckoTerminal new-pool feeds, with DexScreener as fallback. Returns pair age, liquidity USD, initial volume, buy/sell counts, and basic risk flags such as low liquidity and extreme buy/sell skew.
+Freshly created DEX pools from `PairCreated` / `PoolCreated` logs. Returns pair address, token addresses, block number, liquidity USD, and basic risk flags such as low liquidity.
 
 ### `/bundle`
 
-One-call pre-trade pack. Runs price lookup, GoPlus token safety, DexScreener pool liquidity/volume, and an EVM gas estimate in parallel. A single upstream failure is reported on that section only; the rest of the JSON object still returns.
+One-call pre-trade pack. Runs on-chain price lookup, token safety, DEX pool liquidity, and an EVM gas estimate in parallel. A single read failure is reported on that section only; the rest of the JSON object still returns.
 
 ### `/audit`
 
-One-shot Solana + Base token safety/rug audit. Combines DexScreener pair, liquidity, volume, price, and age with GoPlus Token Security on Base or RugCheck on Solana. Returns a plain-language risk summary, mint/freeze authority or honeypot/tax flags, liquidity, top-holder concentration when available, and an overall risk level.
+One-shot Solana + Base token safety audit. Base uses bytecode, proxy, owner, ERC-20 metadata, and DEX pool liquidity. Solana uses SPL mint account fields and top holder concentration. Returns a plain-language risk summary and an overall risk level.
 
 ### `/launches`
 
-Pre-screened fresh Base and Solana token launches and active boosted pairs from DexScreener. Returns cleaned pair age, liquidity, 24h volume, buy/sell ratio, and quick safety flags.
+Fresh Base DEX pools from on-chain creation logs. Returns token metadata, liquidity, block number, and quick safety flags.
 
 ### `/deep-audit`
 
@@ -160,7 +160,7 @@ Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair he
 | Route | Purpose |
 | --- | --- |
 | `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
-| `GET /preview` | Top 3 launchpads from the fee report |
+| `GET /preview` | Top 3 Chainlink USD asset prices from the on-chain report |
 | `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 13`, facilitator names, and in-memory cache status. Does not call upstream APIs and does not include secrets |
 | `GET /check` | Self-test that all 13 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
@@ -238,4 +238,4 @@ Open `http://localhost:4021/` in a browser for the HTML dashboard, or `http://lo
 
 MIT. See [LICENSE](./LICENSE).
 
-Market and safety data only. Not financial advice.
+Automated on-chain data screens only. Not financial or investment advice.

@@ -11,12 +11,12 @@ export function catalogJson({ payTo, network, prices }) {
   return {
     service: "Patric's x402 Tools",
     tools: {
-      "/report": `${prices.report} - Crypto launchpad fee leaderboard (DefiLlama data)`,
-      "/safety?chain=base&address=0x...": `${prices.safety} - Coin safety check: honeypot, taxes, top-10 holders, dev wallet, locked liquidity`,
-      "/price?symbol=ETH": `${prices.price} - Token price lookup by symbol or chain+address (DefiLlama + DexScreener)`,
-      "/wallet?chain=base&address=0x...": `${prices.wallet} - Wallet security screen: phishing, mixer, sanctions, stealing, honeypot links`,
+      "/report": `${prices.report} - On-chain Chainlink USD snapshot for major assets`,
+      "/safety?chain=base&address=0x...": `${prices.safety} - On-chain coin safety check: bytecode, proxy, owner, metadata, pool liquidity`,
+      "/price?symbol=ETH": `${prices.price} - Token price lookup by symbol or chain+address (Chainlink + DEX pools)`,
+      "/wallet?chain=base&address=0x...": `${prices.wallet} - On-chain wallet snapshot: balance, nonce, contract bytecode`,
       "/gas?chain=base": `${prices.gas} - EVM gas snapshot: gwei plus USD cost of a transfer and a swap`,
-      "/dex?address=0x...": `${prices.dex} - DexScreener pool snapshot: liquidity, volume, txns, price, FDV, market cap`,
+      "/dex?address=0x...": `${prices.dex} - On-chain DEX pool snapshot: liquidity, price, pair address, token metadata`,
       "/dex/trending?chain=all&limit=10": `${prices.dexTrending} - Top surging DEX pairs ranked by volume and activity`,
       "/dex/liquidity?token=0x...&tradeSizeUsd=1000": `${prices.dexLiquidity} - Aggregated token liquidity depth, concentration, buy/sell ratios, and slippage heuristic`,
       "/dex/new-pairs?chain=all&minLiquidityUsd=5000": `${prices.dexNewPairs} - Freshly created DEX pools with age, liquidity, volume, and risk flags`,
@@ -50,8 +50,8 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       path: "/report",
       price: prices.report,
       category: "markets",
-      title: "Launchpad fee report",
-      description: "Top 15 crypto launchpads by 7-day fees, market share, biggest gainers, and Robinhood Chain launchpads.",
+      title: "On-chain market snapshot",
+      description: "Chainlink USD prices for major assets plus a recent Base pool-creation count.",
       params: "No query params",
       curl: `curl -i "${publicBaseUrl}/report"`,
     },
@@ -61,8 +61,8 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       price: prices.safety,
       category: "safety",
       title: "Coin safety check",
-      description: "PASS / CAUTION / SKIP screen for honeypot risk, taxes, top-10 holders, dev wallet, and locked liquidity.",
-      params: "chain=base | ethereum | bsc | arbitrum | polygon | robinhood, address=0x...",
+      description: "PASS / CAUTION / SKIP screen from bytecode, proxy slots, owner, ERC-20 metadata, and pool liquidity.",
+      params: "chain=base | ethereum | bsc | arbitrum | polygon, address=0x...",
       curl: `curl -i "${publicBaseUrl}/safety?chain=base&address=0x4200000000000000000000000000000000000006"`,
     },
     {
@@ -81,7 +81,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       price: prices.wallet,
       category: "safety",
       title: "Wallet security screen",
-      description: "CLEAN / CAUTION / FLAGGED screen for phishing, mixers, sanctions, stealing, and honeypot links.",
+      description: "CLEAN / CAUTION snapshot of native balance, nonce, and contract bytecode.",
       params: "chain=base | ethereum | bsc | arbitrum | polygon, address=0x...",
       curl: `curl -i "${publicBaseUrl}/wallet?chain=base&address=0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb"`,
     },
@@ -101,7 +101,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       price: prices.dex,
       category: "markets",
       title: "DEX pool snapshot",
-      description: "DexScreener pools sorted by liquidity, with volume, txns, price, FDV, and market cap.",
+      description: "On-chain pools sorted by liquidity, with price, pair address, and token metadata.",
       params: "address=0x... or q=WETH, optional chain=base | solana | ethereum | bsc | arbitrum | polygon",
       curl: `curl -i "${publicBaseUrl}/dex?address=0x4200000000000000000000000000000000000006&chain=base"`,
     },
@@ -111,7 +111,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       price: prices.dexTrending,
       category: "markets",
       title: "DEX trending pairs",
-      description: "Top surging DEX pairs ranked by 24h/1h volume and transaction activity.",
+      description: "DEX pairs ranked by recent on-chain swap activity.",
       params: "optional chain=base | solana | ethereum | all (default all), limit=10 (max 25)",
       curl: `curl -i "${publicBaseUrl}/dex/trending?chain=all&limit=10"`,
     },
@@ -131,7 +131,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       price: prices.dexNewPairs,
       category: "markets",
       title: "DEX new pairs",
-      description: "Freshly created DEX pools with age, liquidity, initial volume, buy/sell counts, and basic risk flags.",
+      description: "Freshly created DEX pools from PairCreated/PoolCreated logs, with liquidity and risk flags.",
       params: "optional chain=base | solana | ethereum | all, minLiquidityUsd=5000, limit=10 (max 25)",
       curl: `curl -i "${publicBaseUrl}/dex/new-pairs?chain=all&minLiquidityUsd=5000&limit=10"`,
     },
@@ -161,7 +161,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       price: prices.launches,
       category: "markets",
       title: "Fresh token launches",
-      description: "Pre-screened Base and Solana launches and boosted pairs with age, liquidity, volume, buy/sell ratio, and quick flags.",
+      description: "Fresh Base DEX pools from on-chain creation logs, with liquidity and quick flags.",
       params: "optional chain=base | solana | all, minLiquidity=10000",
       curl: `curl -i "${publicBaseUrl}/launches?chain=all&minLiquidity=10000"`,
     },
@@ -316,7 +316,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
         <div class="preview-head">
           <div>
             <h2>Live /preview Output</h2>
-            <p class="muted" id="preview-status">Fetching free launchpad fee data…</p>
+            <p class="muted" id="preview-status">Fetching free Chainlink price preview…</p>
           </div>
           <button type="button" id="refresh-preview">Refresh</button>
         </div>
@@ -381,36 +381,32 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
 
     function renderPreview(data) {
       const rows = Array.isArray(data.preview) ? data.preview : [];
-      const max = Math.max(1, ...rows.map((r) => Number(r.fees7d) || 0));
+      const max = Math.max(1, ...rows.map((r) => Number(r.priceUsd) || 0));
       if (!rows.length) {
         document.getElementById("preview-table").innerHTML = '<p class="error">No preview rows returned.</p>';
         return;
       }
       document.getElementById("preview-table").innerHTML =
-        "<table><thead><tr><th>Launchpad</th><th>7d fees</th><th>Share</th><th>24h</th><th>7d change</th></tr></thead><tbody>" +
+        "<table><thead><tr><th>Asset</th><th>USD price</th><th>Chain</th><th>Feed</th></tr></thead><tbody>" +
         rows.map((r) => {
-          const fees = Number(r.fees7d) || 0;
-          const width = Math.max(6, Math.round((fees / max) * 100));
-          const change = r.change7dPct == null ? "—" : ((r.change7dPct > 0 ? "+" : "") + r.change7dPct + "%");
-          return "<tr><td data-label='Launchpad'><strong>" + String(r.name || "") + "</strong><div class='muted'>" +
-            (Array.isArray(r.chains) ? r.chains.join(", ") : "") +
-            "</div></td><td data-label='7d fees'>" + money(fees) + "<div class='bar'><span style='width:" + width + "%'></span></div></td><td data-label='Share'>" +
-            (r.share7dPct == null ? "—" : r.share7dPct + "%") + "</td><td data-label='24h'>" + money(r.fees24h) +
-            "</td><td data-label='7d change'>" + change + "</td></tr>";
+          const price = Number(r.priceUsd) || 0;
+          const width = Math.max(6, Math.round((price / max) * 100));
+          return "<tr><td data-label='Asset'><strong>" + String(r.symbol || r.name || "") + "</strong></td><td data-label='USD price'>" + money(price) + "<div class='bar'><span style='width:" + width + "%'></span></div></td><td data-label='Chain'>" +
+            String(r.chain || "") + "</td><td data-label='Feed'>" + String(r.feed || "") + "</td></tr>";
         }).join("") +
         "</tbody></table>";
     }
 
     async function loadPreview() {
       const status = document.getElementById("preview-status");
-      status.textContent = "Fetching free launchpad fee data…";
+      status.textContent = "Fetching free Chainlink price preview…";
       try {
         const res = await fetch("/preview", { headers: { accept: "application/json" } });
         const data = await res.json();
         document.getElementById("preview-json").textContent = JSON.stringify(data, null, 2);
         if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
         renderPreview(data);
-        status.textContent = "Live DefiLlama preview · top 3 launchpads by 7-day fees";
+        status.textContent = "Live Chainlink preview · top 3 major asset USD prices";
       } catch (err) {
         status.innerHTML = '<span class="error">Could not load /preview: ' + String(err.message || err) + "</span>";
       }
