@@ -87,7 +87,7 @@ describe("MIT license metadata", () => {
     assert.match(license, /Permission is hereby granted, free of charge/);
     const pkg = JSON.parse(fs.readFileSync(new URL("./package.json", ROOT), "utf8"));
     assert.equal(pkg.license, "MIT");
-    assert.equal(pkg.name, "x402-launchpad-report");
+    assert.equal(pkg.name, "x402-tools");
     assert.equal(pkg.version, "1.1.0");
   });
 });
