@@ -24,6 +24,8 @@ const EXPECTED = {
   "/audit": { price: "$0.03", atomic: "30000", usd: 0.03 },
   "/launches": { price: "$0.02", atomic: "20000", usd: 0.02 },
   "/deep-audit": { price: "$0.05", atomic: "50000", usd: 0.05 },
+  "/pre-trade": { price: "$0.01", atomic: "10000", usd: 0.01 },
+  "/tx": { price: "$0.005", atomic: "5000", usd: 0.005 },
 };
 
 const PAID_QUERIES = {
@@ -40,6 +42,8 @@ const PAID_QUERIES = {
   "/audit": "/audit?token=0x4200000000000000000000000000000000000006&chain=base",
   "/launches": "/launches?chain=all&minLiquidity=10000",
   "/deep-audit": "/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base",
+  "/pre-trade": "/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006",
+  "/tx": "/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
 };
 
 let child;
@@ -63,7 +67,7 @@ function decodePaymentRequired(header) {
 
 describe("route pricing: /price and /gas at $0.002, other routes unchanged", () => {
   it("keeps discovery, stats, and MCP catalogs aligned with the expected prices", () => {
-    assert.equal(PAID_ROUTES.length, 13);
+    assert.equal(PAID_ROUTES.length, 15);
     const spec = openApiSpec({
       publicBaseUrl: "https://x402-tools.onrender.com",
       payTo: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
@@ -100,6 +104,10 @@ describe("route pricing: /price and /gas at $0.002, other routes unchanged", () 
     assert.match(mcpGas.description, /^\$0\.002 USDC\./);
     assert.equal(TOOLS.find((tool) => tool.name === "x402_report").price, "$0.01");
     assert.equal(TOOLS.find((tool) => tool.name === "x402_deep_audit").price, "$0.05");
+    assert.equal(TOOLS.find((tool) => tool.name === "x402_pre_trade").price, "$0.01");
+    assert.equal(TOOLS.find((tool) => tool.name === "x402_pre_trade").atomic, "10000");
+    assert.equal(TOOLS.find((tool) => tool.name === "x402_tx").price, "$0.005");
+    assert.equal(TOOLS.find((tool) => tool.name === "x402_tx").atomic, "5000");
   });
 });
 
@@ -124,6 +132,9 @@ describe("live unpaid paywalls and discovery documents", () => {
     assert.match(llms, /\$0\.002 = 2000 atomic USDC/);
     assert.match(llms, /GET \/report\]\([^)]+\): \$0\.01 \(10000 atomic USDC\)/);
     assert.match(llms, /GET \/deep-audit\]\([^)]+\): \$0\.05 \(50000 atomic USDC\)/);
+    assert.match(llms, /GET \/pre-trade\]\([^)]+\): \$0\.01 \(10000 atomic USDC\)/);
+    assert.match(llms, /GET \/tx\]\([^)]+\): \$0\.005 \(5000 atomic USDC\)/);
+    assert.match(llms, /\$0\.005 = 5000 atomic USDC/);
 
     const html = await (await fetch(BASE + "/", { headers: { accept: "text/html" } })).text();
     assert.match(html, /\$0\.002/);

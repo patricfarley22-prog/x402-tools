@@ -28,6 +28,8 @@ export const PAID_ROUTE_PRICES = {
   "/audit": 0.03,
   "/launches": 0.02,
   "/deep-audit": 0.05,
+  "/pre-trade": 0.01,
+  "/tx": 0.005,
 };
 
 export const LATENCY_WINDOW_SIZE = 256;

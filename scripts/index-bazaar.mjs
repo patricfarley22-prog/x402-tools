@@ -19,7 +19,7 @@ What you need:
   - Node 18+
   - A Base mainnet wallet private key in BUYER_PRIVATE_KEY (never commit this)
   - At least ~$0.30 USDC on that wallet
-    (the 13 routes cost $0.244 USDC total: 0.01+0.02+0.002+0.02+0.002+0.01+0.01+0.02+0.02+0.03+0.03+0.02+0.05)
+    (the 15 routes cost $0.259 USDC total: 0.01+0.02+0.002+0.02+0.002+0.01+0.01+0.02+0.02+0.03+0.03+0.02+0.05+0.01+0.005)
   - Payments settle back to payTo ${PAY_TO}
 
 The script pays:
@@ -36,6 +36,8 @@ The script pays:
   GET /audit?token=${WETH_BASE}&chain=base
   GET /launches?chain=all&minLiquidity=10000
   GET /deep-audit?token=${WETH_BASE}&chain=base
+  GET /pre-trade?chain=base&address=${WETH_BASE}
+  GET /tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d
 `);
 }
 
@@ -81,6 +83,8 @@ function paidRoutes(baseUrl) {
     { name: "/audit", url: `${baseUrl}/audit?token=${WETH_BASE}&chain=base` },
     { name: "/launches", url: `${baseUrl}/launches?chain=all&minLiquidity=10000` },
     { name: "/deep-audit", url: `${baseUrl}/deep-audit?token=${WETH_BASE}&chain=base` },
+    { name: "/pre-trade", url: `${baseUrl}/pre-trade?chain=base&address=${WETH_BASE}` },
+    { name: "/tx", url: `${baseUrl}/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d` },
   ];
 }
 
@@ -157,5 +161,5 @@ if (failed) {
   process.exit(1);
 }
 
-console.log("\nAll 13 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
+console.log("\nAll 15 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
 console.log(`Check: https://facilitator.payai.network/discovery/resources?payTo=${PAY_TO}`);

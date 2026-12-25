@@ -19,6 +19,8 @@ const PAID = [
   "/audit?token=0x4200000000000000000000000000000000000006&chain=base",
   "/launches?chain=all&minLiquidity=10000",
   "/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base",
+  "/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006",
+  "/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
 ];
 
 let child;
@@ -80,7 +82,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     }
   });
 
-  it("homepage keeps the tagline and lists thirteen paid endpoints", async () => {
+  it("homepage keeps the tagline and lists fifteen paid endpoints", async () => {
     const html = await (await fetch(BASE + "/", { headers: { accept: "text/html" } })).text();
     assert.match(html, /Running a vending machine that only works for robots/);
     assert.match(html, /MCP \/ One-Command Setup/);
@@ -91,11 +93,16 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.match(html, /\/dex\/trending/);
     assert.match(html, /\/dex\/liquidity/);
     assert.match(html, /\/dex\/new-pairs/);
+    assert.match(html, /\/pre-trade/);
+    assert.match(html, /\/tx/);
+    assert.match(html, /claude_desktop_config\.json/);
+    assert.match(html, /\.cursor\/mcp\.json/);
+    assert.match(html, /@x402\/fetch/);
     assert.match(html, /favicon\.ico/);
     assert.match(html, /og:image/);
     const catalog = await (await fetch(BASE + "/?format=json")).json();
     const keys = Object.keys(catalog.tools).join(" ");
-    for (const route of ["/report", "/safety", "/price", "/wallet", "/gas", "/dex", "/dex/trending", "/dex/liquidity", "/dex/new-pairs", "/bundle", "/audit", "/launches", "/deep-audit"]) {
+    for (const route of ["/report", "/safety", "/price", "/wallet", "/gas", "/dex", "/dex/trending", "/dex/liquidity", "/dex/new-pairs", "/bundle", "/audit", "/launches", "/deep-audit", "/pre-trade", "/tx"]) {
       assert.match(keys, new RegExp(route.replaceAll("/", "\\/")));
     }
     assert.ok(catalog.free.includes("/openapi.json"));
@@ -105,10 +112,10 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.ok(catalog.free.includes("/health"));
   });
 
-  it("OpenAPI and well-known documents cover all 13 paid routes", async () => {
+  it("OpenAPI and well-known documents cover all 15 paid routes", async () => {
     const spec = await (await fetch(BASE + "/openapi.json")).json();
     assert.equal(spec.openapi, "3.1.0");
-    for (const route of ["/report", "/safety", "/price", "/wallet", "/gas", "/dex", "/dex/trending", "/dex/liquidity", "/dex/new-pairs", "/bundle", "/audit", "/launches", "/deep-audit"]) {
+    for (const route of ["/report", "/safety", "/price", "/wallet", "/gas", "/dex", "/dex/trending", "/dex/liquidity", "/dex/new-pairs", "/bundle", "/audit", "/launches", "/deep-audit", "/pre-trade", "/tx"]) {
       assert.ok(spec.paths[route], route);
       assert.ok(spec.paths[route].get.responses["402"], `${route} documents 402`);
     }
@@ -118,7 +125,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.match(wellKnown.facilitator, /facilitator\.payai\.network/);
     assert.match(wellKnown.openapi, /openapi\.json/);
     assert.match(wellKnown.llmsTxt, /llms\.txt/);
-    assert.equal(wellKnown.resources.length, 13);
+    assert.equal(wellKnown.resources.length, 15);
     const deep = wellKnown.resources.find((row) => row.path === "/deep-audit");
     assert.ok(deep);
     assert.equal(deep.price, "$0.05");
@@ -134,7 +141,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(created.price, "$0.02");
   });
 
-  it("returns 402 with x402 payment requirements on all 13 paid endpoints", async () => {
+  it("returns 402 with x402 payment requirements on all 15 paid endpoints", async () => {
     for (const path of PAID) {
       const res = await fetch(BASE + path);
       assert.equal(res.status, 402, path);
@@ -162,7 +169,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     delete canonicalBody.updated;
     delete aliasBody.updated;
     assert.deepEqual(aliasBody, canonicalBody);
-    assert.equal(aliasBody.resources.length, 13);
+    assert.equal(aliasBody.resources.length, 15);
   });
 
   it("exposes free GET /stats and counts discovery hits plus unpaid 402s", async () => {
@@ -300,11 +307,11 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(body.ok, true);
     assert.equal(typeof body.uptimeSeconds, "number");
     assert.ok(body.uptimeSeconds >= 0);
-    assert.equal(body.version, "1.1.4");
+    assert.equal(body.version, "1.2.0");
     assert.equal(body.facilitators.cdpConfigured, false);
     assert.deepEqual(body.facilitators.facilitators, ["payai"]);
     assert.equal(JSON.stringify(body).includes("CDP_API_KEY"), false);
-    assert.equal(body.paidRoutes, 13);
+    assert.equal(body.paidRoutes, 15);
     assert.equal(typeof body.cache.entries, "number");
     assert.equal(body.cache.maxEntries, 750);
   });

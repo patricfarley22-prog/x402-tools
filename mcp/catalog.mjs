@@ -264,6 +264,50 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "x402_pre_trade",
+    paid: true,
+    path: "/pre-trade",
+    price: "$0.01",
+    atomic: "10000",
+    description:
+      "$0.01 USDC. Returns price, liquidity, safety, gas, and screenSummary in one JSON object from public JSON-RPC, Chainlink, and DEX pool reads. Required inputs: chain and address. Supported chains: base, ethereum, bsc, arbitrum, polygon, solana. screenSummary lists automated on-chain data flags and is labeled Market data and automated on-chain screen only, not financial advice.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chain: {
+          type: "string",
+          description: "Chain name",
+          enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana"],
+        },
+        address: { type: "string", description: "Token contract or Solana mint address" },
+      },
+      required: ["chain", "address"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "x402_tx",
+    paid: true,
+    path: "/tx",
+    price: "$0.005",
+    atomic: "5000",
+    description:
+      "$0.005 USDC. Returns transaction status confirmed, failed, or pending, plus block or slot, from, to, native value, fee in native units and USD, and decoded ERC-20 Transfer logs when present. Required inputs: chain and hash. Hash is an EVM transaction hash or a Solana signature. Supported chains: base, ethereum, bsc, arbitrum, polygon, solana.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chain: {
+          type: "string",
+          description: "Chain name",
+          enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana"],
+        },
+        hash: { type: "string", description: "EVM transaction hash or Solana signature" },
+      },
+      required: ["chain", "hash"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));

@@ -4,6 +4,11 @@ import { CACHE_TTLS, cachedJson } from "./cache.mjs";
 
 export const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 export const SOLANA_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+export const EVM_TX_HASH_RE = /^0x[a-fA-F0-9]{64}$/;
+export const SOLANA_SIG_RE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+export const PRETRADE_CHAINS = ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana"];
+export const WRAPPED_SOL_MINT = "So11111111111111111111111111111111111111112";
 export const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 export const DEAD_ADDRESSES = new Set([
   ZERO_ADDRESS,
@@ -186,6 +191,22 @@ export function isEvmAddress(address) {
 }
 export function isSolanaAddress(address) {
   return SOLANA_RE.test(String(address || ""));
+}
+export function isEvmTxHash(hash) {
+  return EVM_TX_HASH_RE.test(String(hash || ""));
+}
+export function isSolanaSignature(hash) {
+  return SOLANA_SIG_RE.test(String(hash || ""));
+}
+
+export function normalizeTradeChain(raw) {
+  const key = String(raw || "").trim().toLowerCase();
+  if (key === "eth") return "ethereum";
+  if (key === "bnb") return "bsc";
+  if (key === "matic") return "polygon";
+  if (key === "sol") return "solana";
+  if (key === "solana") return "solana";
+  return EVM_CHAINS[key] ? key : null;
 }
 
 export function normalizeEvmChain(raw) {
@@ -949,5 +970,193 @@ export async function buildOnchainReport() {
     assets,
     baseNewPoolsRecent: newPools,
     note: "On-chain oracle and DEX data only, not financial advice.",
+  };
+}
+
+function hexToBigInt(value) {
+  if (value == null || value === "") return 0n;
+  try {
+    return BigInt(value);
+  } catch {
+    return 0n;
+  }
+}
+
+function hexToNumber(value) {
+  if (value == null || value === "") return null;
+  try {
+    return Number(BigInt(value));
+  } catch {
+    return null;
+  }
+}
+
+export function decodeErc20Transfers(logs) {
+  const rows = [];
+  for (const log of Array.isArray(logs) ? logs : []) {
+    const topics = Array.isArray(log?.topics) ? log.topics : [];
+    if (String(topics[0] || "").toLowerCase() !== TRANSFER_TOPIC) continue;
+    if (topics.length !== 3) continue;
+    rows.push({
+      token: String(log.address || "").toLowerCase() || null,
+      from: topicAddress(topics[1]),
+      to: topicAddress(topics[2]),
+      rawAmount: decodeUint(log.data || "0x", 0).toString(),
+    });
+  }
+  return rows;
+}
+
+export function evmTxStatus(tx, receipt) {
+  if (!tx) return "pending";
+  if (!receipt) return "pending";
+  const status = receipt.status;
+  if (status === "0x0" || status === 0 || status === "0") return "failed";
+  return "confirmed";
+}
+
+export function solanaTxStatus(tx) {
+  if (!tx) return "pending";
+  if (tx.meta?.err) return "failed";
+  return "confirmed";
+}
+
+export async function snapshotSolanaFees() {
+  const [fees, native] = await Promise.all([
+    solanaRpc("getRecentPrioritizationFees", [], { ttlMs: CACHE_TTLS.gas }).catch(() => []),
+    readChainlinkUsd("SOL"),
+  ]);
+  const samples = (Array.isArray(fees) ? fees : [])
+    .map((row) => Number(row?.prioritizationFee || 0))
+    .filter((n) => Number.isFinite(n) && n >= 0)
+    .sort((a, b) => a - b);
+  const median = samples.length ? samples[Math.floor(samples.length / 2)] : 0;
+  const nativePriceUsd = native?.priceUsd ?? null;
+  const baseLamports = 5000;
+  const nativeFee = baseLamports / 1e9;
+  return {
+    chain: "solana",
+    nativeSymbol: "SOL",
+    nativePriceUsd,
+    priorityFeeMicroLamports: median,
+    transfer: {
+      lamports: baseLamports,
+      native: round(nativeFee, 12),
+      usd: nativePriceUsd == null ? null : round(nativeFee * nativePriceUsd, 6),
+    },
+    source: "Solana JSON-RPC getRecentPrioritizationFees + Chainlink USD feed",
+  };
+}
+
+export async function lookupEvmTransaction(chain, hash) {
+  const txHash = String(hash).toLowerCase();
+  const [tx, receipt] = await Promise.all([
+    evmRpc(chain, "eth_getTransactionByHash", [txHash], { ttlMs: CACHE_TTLS.tx }),
+    evmRpc(chain, "eth_getTransactionReceipt", [txHash], { ttlMs: CACHE_TTLS.tx }),
+  ]);
+  const status = evmTxStatus(tx, receipt);
+  const nativeUsd = await readNativeUsd(chain);
+  const cfg = EVM_CHAINS[chain];
+  const valueWei = tx ? hexToBigInt(tx.value) : 0n;
+  const nativeValue = tx ? Number(valueWei) / 1e18 : null;
+  const gasUsed = receipt ? hexToBigInt(receipt.gasUsed) : null;
+  const gasPrice = receipt?.effectiveGasPrice
+    ? hexToBigInt(receipt.effectiveGasPrice)
+    : tx?.gasPrice
+      ? hexToBigInt(tx.gasPrice)
+      : null;
+  const feeWei = gasUsed != null && gasPrice != null ? gasUsed * gasPrice : null;
+  const feeNative = feeWei == null ? null : Number(feeWei) / 1e18;
+  return {
+    chain,
+    hash: txHash,
+    found: Boolean(tx),
+    status,
+    blockNumber: receipt ? hexToNumber(receipt.blockNumber) : tx ? hexToNumber(tx.blockNumber) : null,
+    slot: null,
+    from: tx?.from ? String(tx.from).toLowerCase() : null,
+    to: tx?.to ? String(tx.to).toLowerCase() : null,
+    nativeValue: nativeValue == null ? null : round(nativeValue, 12),
+    nativeSymbol: cfg.nativeSymbol,
+    fee: {
+      gasUsed: gasUsed == null ? null : Number(gasUsed),
+      gasPriceWei: gasPrice == null ? null : gasPrice.toString(),
+      native: feeNative == null ? null : round(feeNative, 12),
+      usd: feeNative == null || nativeUsd == null ? null : round(feeNative * nativeUsd, 6),
+      nativeSymbol: cfg.nativeSymbol,
+    },
+    transfers: decodeErc20Transfers(receipt?.logs),
+    source: "public JSON-RPC eth_getTransactionByHash + eth_getTransactionReceipt + Chainlink USD feed",
+  };
+}
+
+function solanaNativeTransfer(tx) {
+  const pre = Array.isArray(tx?.meta?.preBalances) ? tx.meta.preBalances : [];
+  const post = Array.isArray(tx?.meta?.postBalances) ? tx.meta.postBalances : [];
+  if (!pre.length || pre.length !== post.length) return null;
+  const fee = Number(tx?.meta?.fee || 0);
+  const delta = Number(pre[0] || 0) - Number(post[0] || 0) - fee;
+  if (!Number.isFinite(delta)) return null;
+  return Math.abs(delta) / 1e9;
+}
+
+function solanaAccountKeys(tx) {
+  const keys = tx?.transaction?.message?.accountKeys;
+  if (!Array.isArray(keys) || !keys.length) return { from: null, to: null };
+  const first = keys[0];
+  const second = keys[1];
+  const from = typeof first === "string" ? first : first?.pubkey || null;
+  const to = typeof second === "string" ? second : second?.pubkey || null;
+  return { from, to };
+}
+
+export async function lookupSolanaTransaction(signature) {
+  const tx = await solanaRpc(
+    "getTransaction",
+    [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }],
+    { ttlMs: CACHE_TTLS.tx }
+  );
+  const status = solanaTxStatus(tx);
+  const native = await readChainlinkUsd("SOL");
+  const nativePriceUsd = native?.priceUsd ?? null;
+  const feeLamports = tx?.meta?.fee != null ? Number(tx.meta.fee) : null;
+  const feeNative = feeLamports == null ? null : feeLamports / 1e9;
+  const accounts = solanaAccountKeys(tx);
+  const transfers = [];
+  const instructions = [
+    ...(Array.isArray(tx?.transaction?.message?.instructions) ? tx.transaction.message.instructions : []),
+    ...((Array.isArray(tx?.meta?.innerInstructions) ? tx.meta.innerInstructions : []).flatMap((row) => row.instructions || [])),
+  ];
+  for (const ix of instructions) {
+    const parsed = ix?.parsed;
+    if (!parsed || (parsed.type !== "transfer" && parsed.type !== "transferChecked")) continue;
+    const info = parsed.info || {};
+    if (!info.mint && parsed.type === "transfer" && info.lamports != null) continue;
+    transfers.push({
+      token: info.mint || null,
+      from: info.source || info.authority || null,
+      to: info.destination || null,
+      rawAmount: String(info.amount ?? info.tokenAmount?.amount ?? ""),
+    });
+  }
+  return {
+    chain: "solana",
+    hash: signature,
+    found: Boolean(tx),
+    status,
+    blockNumber: null,
+    slot: tx?.slot ?? null,
+    from: accounts.from,
+    to: accounts.to,
+    nativeValue: tx ? round(solanaNativeTransfer(tx), 12) : null,
+    nativeSymbol: "SOL",
+    fee: {
+      lamports: feeLamports,
+      native: feeNative == null ? null : round(feeNative, 12),
+      usd: feeNative == null || nativePriceUsd == null ? null : round(feeNative * nativePriceUsd, 6),
+      nativeSymbol: "SOL",
+    },
+    transfers,
+    source: "Solana JSON-RPC getTransaction + Chainlink USD feed",
   };
 }

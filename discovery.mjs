@@ -475,6 +475,94 @@ const DEEP_AUDIT_EXAMPLE = {
   note: "Automated on-chain data screen only, not financial or investment advice. Optional read failures are isolated to their section.",
 };
 
+const PRE_TRADE_EXAMPLE = {
+  tool: "Pre-trade combo",
+  chain: "base",
+  address: "0x4200000000000000000000000000000000000006",
+  checkedAt: "2026-12-21T22:30:00.000Z",
+  price: {
+    ok: true,
+    priceUsd: 1488.23,
+    symbol: "WETH",
+    decimals: 18,
+    source: "Chainlink AggregatorV3 latestRoundData",
+  },
+  liquidity: {
+    ok: true,
+    poolCount: 2,
+    totalLiquidityUsd: 250632.12,
+    topPools: [
+      {
+        pairAddress: "0xd0b53d9277642d899df5c87a3966a349a798f224",
+        dexId: "uniswap-v2",
+        priceUsd: 1488.23,
+        liquidityUsd: 180000.5,
+        baseToken: { address: "0x4200000000000000000000000000000000000006", name: "Wrapped Ether", symbol: "WETH" },
+        quoteToken: { address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", name: "USD Coin", symbol: "USDC" },
+      },
+    ],
+    source: "On-chain Uniswap/Aerodrome/PancakeSwap factory and pool reads",
+  },
+  safety: {
+    ok: true,
+    verdict: "PASS",
+    riskLevel: "LOW",
+    name: "Wrapped Ether",
+    symbol: "WETH",
+    owner: null,
+    proxy: false,
+    bytecodeSize: 3124,
+    redFlags: [],
+    warnings: [],
+    goodSigns: ["No EIP-1967 or EIP-1167 proxy pattern detected."],
+    source: "public JSON-RPC eth_getCode/eth_getStorageAt/eth_call + DEX pool reads",
+  },
+  gas: {
+    ok: true,
+    chain: "base",
+    nativeSymbol: "ETH",
+    nativePriceUsd: 1488.23,
+    gasPriceGwei: 0.006,
+    maxPriorityFeeGwei: 0.001,
+    transfer: { gas: 21000, native: 0.000000126, usd: 0.000188 },
+    swap: { gas: 150000, native: 0.0000009, usd: 0.001339 },
+    source: "public JSON-RPC + Chainlink USD feed",
+  },
+  screenSummary: {
+    flags: ["On-chain USD spot price is 1488.23 from Chainlink AggregatorV3 latestRoundData.", "Automated safety verdict is PASS."],
+    text: "On-chain USD spot price is 1488.23 from Chainlink AggregatorV3 latestRoundData. Automated safety verdict is PASS.",
+    note: "Market data and automated on-chain screen only, not financial advice",
+  },
+  sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
+  note: "Market data and automated on-chain screen only, not financial advice",
+};
+
+const TX_EXAMPLE = {
+  tool: "Transaction lookup",
+  chain: "base",
+  hash: "0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
+  found: true,
+  status: "confirmed",
+  blockNumber: 12345678,
+  slot: null,
+  from: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
+  to: "0x4200000000000000000000000000000000000006",
+  nativeValue: 0.01,
+  nativeSymbol: "ETH",
+  fee: { gasUsed: 21000, gasPriceWei: "6000000", native: 0.000000126, usd: 0.000188, nativeSymbol: "ETH" },
+  transfers: [
+    {
+      token: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      from: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
+      to: "0x4200000000000000000000000000000000000006",
+      rawAmount: "1000000",
+    },
+  ],
+  source: "public JSON-RPC eth_getTransactionByHash + eth_getTransactionReceipt + Chainlink USD feed",
+  checkedAt: "2026-12-21T22:30:00.000Z",
+  note: "On-chain transaction data only, not financial advice.",
+};
+
 export const PAID_ROUTES = [
   {
     path: "/report",
@@ -1081,6 +1169,112 @@ export const PAID_ROUTES = [
       { additionalProperties: false, required: ["tool", "chain", "token", "verdict", "riskScore", "riskFlags", "summary", "degraded"] }
     ),
   },
+  {
+    path: "/pre-trade",
+    price: "$0.01",
+    atomic: "10000",
+    summary: "One-shot pre-trade combo",
+    description:
+      "Returns price, liquidity, safety, gas, and screenSummary in one JSON object from public JSON-RPC, Chainlink, and DEX pool reads. Required query: chain and address. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, solana, sol. screenSummary lists automated on-chain data flags and is labeled Market data and automated on-chain screen only, not financial advice. Cost: $0.01 (10000 atomic USDC on Base).",
+    supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
+    inputExample: { chain: "base", address: "0x4200000000000000000000000000000000000006" },
+    inputSchema: obj(
+      {
+        chain: str("Chain name", {
+          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
+          example: "base",
+        }),
+        address: str("Token contract or Solana mint", { example: "0x4200000000000000000000000000000000000006" }),
+      },
+      { additionalProperties: false, required: ["chain", "address"] }
+    ),
+    outputExample: PRE_TRADE_EXAMPLE,
+    outputSchema: obj(
+      {
+        tool: str("Tool name"),
+        chain: str("Resolved chain"),
+        address: str("Requested token address or mint"),
+        checkedAt: str("ISO-8601 check timestamp"),
+        price: obj({ ok: bool("Whether the price section succeeded"), error: str("Section error") }, { additionalProperties: true }),
+        liquidity: obj({ ok: bool("Whether the liquidity section succeeded"), error: str("Section error") }, { additionalProperties: true }),
+        safety: obj({ ok: bool("Whether the safety section succeeded"), error: str("Section error") }, { additionalProperties: true }),
+        gas: obj({ ok: bool("Whether the gas section succeeded"), error: str("Section error") }, { additionalProperties: true }),
+        screenSummary: obj(
+          {
+            flags: arr(str("Automated on-chain data flag"), "Plain-language flags"),
+            text: str("Joined flag text"),
+            note: str("Disclaimer"),
+          },
+          { additionalProperties: false }
+        ),
+        sources: arr(str("Source name"), "On-chain sources used by the combo"),
+        note: str("Disclaimer"),
+      },
+      { additionalProperties: false, required: ["tool", "chain", "address", "price", "liquidity", "safety", "gas", "screenSummary"] }
+    ),
+  },
+  {
+    path: "/tx",
+    price: "$0.005",
+    atomic: "5000",
+    summary: "On-chain transaction lookup",
+    description:
+      "Returns status confirmed, failed, or pending, plus block or slot, from, to, native value, fee in native units and USD from Chainlink, and decoded ERC-20 Transfer logs with from, to, token, and raw amount when present. Required query: chain and hash. Hash is an EVM transaction hash or a Solana signature. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, solana, sol. Cost: $0.005 (5000 atomic USDC on Base).",
+    supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
+    inputExample: { chain: "base", hash: "0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d" },
+    inputSchema: obj(
+      {
+        chain: str("Chain name", {
+          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
+          example: "base",
+        }),
+        hash: str("EVM transaction hash or Solana signature", {
+          example: "0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
+        }),
+      },
+      { additionalProperties: false, required: ["chain", "hash"] }
+    ),
+    outputExample: TX_EXAMPLE,
+    outputSchema: obj(
+      {
+        tool: str("Tool name"),
+        chain: str("Resolved chain"),
+        hash: str("Transaction hash or Solana signature"),
+        found: bool("True when the node returned a transaction object"),
+        status: str("confirmed, failed, or pending", { enum: ["confirmed", "failed", "pending"] }),
+        blockNumber: nullable(int("EVM block number")),
+        slot: nullable(int("Solana slot")),
+        from: nullable(str("Sender or fee payer")),
+        to: nullable(str("Recipient or second account")),
+        nativeValue: nullable(num("Native token value transferred")),
+        nativeSymbol: str("Native token symbol"),
+        fee: obj(
+          {
+            native: nullable(num("Fee paid in native units")),
+            usd: nullable(num("Fee paid in USD")),
+            nativeSymbol: str("Native token symbol"),
+          },
+          { additionalProperties: true }
+        ),
+        transfers: arr(
+          obj(
+            {
+              token: nullable(str("Token contract or mint")),
+              from: nullable(str("Transfer sender")),
+              to: nullable(str("Transfer recipient")),
+              rawAmount: str("Raw token amount"),
+            },
+            { additionalProperties: false }
+          ),
+          "Decoded token transfers"
+        ),
+        source: str("Data source"),
+        checkedAt: str("ISO-8601 check timestamp"),
+        note: str("Disclaimer"),
+      },
+      { additionalProperties: true, required: ["tool", "chain", "hash", "status", "fee", "transfers"] }
+    ),
+  },
 ];
 
 export const PAID_ROUTE_PATHS = PAID_ROUTES.map((route) => route.path);
@@ -1202,7 +1396,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.1.4",
+      version: "1.2.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1259,7 +1453,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.1.4", paidRoutes: 13 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.2.0", paidRoutes: 15 },
               },
             },
           },

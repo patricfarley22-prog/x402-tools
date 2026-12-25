@@ -25,6 +25,7 @@ export const CACHE_TTLS = {
   wallet: 180_000,
   launches: 180_000,
   bazaar: 60_000,
+  tx: 60_000,
 };
 
 export function clampCacheTtl(ttlMs) {
@@ -148,7 +149,7 @@ async function runFetch(url, { timeoutMs, fetchImpl, headers, method, body }) {
       method: method || "GET",
       headers: {
         accept: "application/json",
-        "user-agent": "x402-tools/1.1.4",
+        "user-agent": "x402-tools/1.2.0",
         ...(headers || {}),
       },
       body,
