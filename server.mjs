@@ -670,7 +670,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /audit](${PUBLIC_BASE_URL}/audit): $0.03 (30000 atomic USDC). One-shot Solana + Base token safety audit from RPC and contract reads. Query: token=<address> and optional chain=base|solana (auto-detects 0x vs Solana mint).
 - [GET /launches](${PUBLIC_BASE_URL}/launches): $0.02 (20000 atomic USDC). Fresh Base DEX pools from on-chain creation logs. Optional query: chain=base|solana|all and minLiquidity=10000.
 - [GET /deep-audit](${PUBLIC_BASE_URL}/deep-audit): $0.05 (50000 atomic USDC). Composite on-chain audit: token safety, DEX pool health, live price, and holder/launch signals. Query: token=<address> (or address=) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint.
-- [GET /pre-trade](${PUBLIC_BASE_URL}/pre-trade): $0.01 (10000 atomic USDC). One-call pre-trade combo: on-chain USD price, DEX liquidity, safety screen, gas, screenSummary, and verdict.rating LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana and address=<token or mint>. Default unpaid GET /pre-trade returns HTTP 402.
+- [GET /pre-trade](${PUBLIC_BASE_URL}/pre-trade): $0.01 (10000 atomic USDC). One-call pre-trade combo: on-chain USD price, DEX liquidity, safety screen, gas, simulation, deployer history, screenSummary, and verdict.rating LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana and address=<token or mint>. Default unpaid GET /pre-trade returns HTTP 402.
 - [GET /pre-trade?trial=true](${PUBLIC_BASE_URL}/pre-trade?trial=true): free trial of the same JSON payload, 3 calls per client IP per UTC day. Header X-Trial: true is also accepted. Exhausted quota returns HTTP 402 with trialExhausted: true.
 - [GET /tx](${PUBLIC_BASE_URL}/tx): $0.005 (5000 atomic USDC). On-chain transaction lookup: status, block or slot, from/to, native value, fee in native units and USD, and ERC-20 Transfer logs. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana and hash=<tx hash or Solana signature>.
 
@@ -684,7 +684,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.4.0
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.5.0
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo

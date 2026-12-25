@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0] - 2026-12-25
+
+- Add read-only deployer history inside `GET /pre-trade` via `deployer.mjs`. The lookup binary-searches public JSON-RPC `eth_getCode` to find the creation block, then reads the creation transaction for `deployer`, `creation_block`, and `creation_tx`.
+- Attach a backward-compatible `deployer` object to `/pre-trade` with `status`, `address`, `creation_block`, `creation_tx`, `deployer_tx_count`, `prior_tokens_found`, `prior_rugs_found`, `prior_rug_signals`, and `note`. Existing v1.4.0 fields, including `verdict` and `simulation`, are unchanged.
+- When free public RPCs prune historical state, throttle, time out, or the chain is Solana, return `deployer.status: "insufficient_data"` with a factual note. Do not guess a creator and do not inflate `verdict` from missing deployer history.
+- Bound prior-token discovery to free-RPC log windows. If prior deployments cannot be enumerated, return `prior_tokens_found: "insufficient_data"`. Fold only verified prior rug evidence (`prior_rugs_found > 0`) into `HIGH_RISK`.
+- Keep `LOW_RISK | ELEVATED_RISK | HIGH_RISK | INSUFFICIENT_DATA` ratings and the existing non-advice disclaimer. Paid route count stays 15. Bump the service version to 1.5.0.
+
 ## [1.4.0] - 2026-12-25
 
 - Freeze paid routes at 15 and document that `GET /pre-trade` is the flagship endpoint, with `GET /tx` as the companion lookup. New work goes into proving and hardening `/pre-trade`.

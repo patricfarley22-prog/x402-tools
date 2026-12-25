@@ -17,6 +17,7 @@ import {
   snapshotSolanaFees,
 } from "./onchain.mjs";
 import { notCheckedSimulation, simulateTokenTrade } from "./trade-sim.mjs";
+import { inspectDeployerHistory, insufficientDeployer } from "./deployer.mjs";
 
 export const SCREEN_NOTE = "Market data and automated on-chain screen only, not financial advice";
 export const VERDICT_DISCLAIMER =
@@ -147,7 +148,24 @@ async function loadGas(chain) {
   return snapshotGasOnChain(chain);
 }
 
-export function buildScreenSummary({ chain, price, liquidity, safety, gas, simulation }) {
+export function applyDeployerToVerdict(verdict, deployer) {
+  const reasons = [...(verdict?.reasons || [])];
+  let rating = verdict?.rating || "INSUFFICIENT_DATA";
+  const rugs = deployer?.prior_rugs_found;
+  if (typeof rugs === "number" && rugs > 0) {
+    rating = "HIGH_RISK";
+    const signals = Array.isArray(deployer.prior_rug_signals) ? deployer.prior_rug_signals.filter(Boolean) : [];
+    pushReason(
+      reasons,
+      `Verified prior rug evidence for deployer ${deployer.address || "unknown"}: prior_rugs_found=${rugs}${
+        signals.length ? `. ${signals[0]}` : "."
+      }`
+    );
+  }
+  return { ...verdict, rating, reasons: reasons.slice(0, 16) };
+}
+
+export function buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer }) {
   const flags = [];
   if (!price?.ok) flags.push(`Price read failed: ${price?.error || "unavailable"}.`);
   else if (price.priceUsd == null) flags.push("No on-chain USD spot price was returned.");
@@ -185,6 +203,14 @@ export function buildScreenSummary({ chain, price, liquidity, safety, gas, simul
     );
   } else if (simulation) {
     flags.push(`Buy/sell simulation was not checked${simulation.note ? `: ${simulation.note}` : "."}`);
+  }
+
+  if (deployer?.status === "ok" || deployer?.status === "partial") {
+    flags.push(
+      `Token deployer ${deployer.address || "unknown"} was read from public JSON-RPC at creation block ${deployer.creation_block ?? "unknown"}.`
+    );
+  } else if (deployer) {
+    flags.push(`Deployer history is insufficient_data${deployer.note ? `: ${deployer.note}` : "."}`);
   }
 
   return {
@@ -382,6 +408,9 @@ export async function preTradeCheck(query) {
   const body = await cachedCompute(
     cacheKey,
     async () => {
+      const deployerPromise = inspectDeployerHistory({ chain, address: token, timeoutMs: 4500 }).catch((err) =>
+        insufficientDeployer(`Deployer history was not checked: ${String(err?.message || err)}.`)
+      );
       const [price, liquidity, safety, gas] = await Promise.all([
         settleSection("price", () => loadPrice(chain, token)),
         settleSection("liquidity", () => loadLiquidity(chain, token)),
@@ -399,6 +428,7 @@ export async function preTradeCheck(query) {
       } catch (err) {
         simulation = notCheckedSimulation(`Buy/sell simulation was not checked: ${String(err?.message || err)}.`);
       }
+      const deployer = await deployerPromise;
       return {
         tool: "Pre-trade combo",
         chain,
@@ -409,8 +439,9 @@ export async function preTradeCheck(query) {
         safety,
         gas,
         simulation,
-        screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation }),
-        verdict: buildVerdict({ chain, price, liquidity, safety, gas, simulation }),
+        deployer,
+        screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer }),
+        verdict: applyDeployerToVerdict(buildVerdict({ chain, price, liquidity, safety, gas, simulation }), deployer),
         sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
         note: SCREEN_NOTE,
       };

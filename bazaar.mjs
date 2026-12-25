@@ -25,7 +25,7 @@ export async function fetchJsonNative(url, { timeoutMs = 8000, fetchImpl = fetch
       method: "GET",
       headers: {
         accept: "application/json",
-        "user-agent": "x402-tools/1.4.0",
+        "user-agent": "x402-tools/1.5.0",
       },
       signal: controller.signal,
     });
