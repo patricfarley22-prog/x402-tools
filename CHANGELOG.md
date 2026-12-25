@@ -7,6 +7,7 @@
 - Wire both routes into the x402 paywall, Bazaar discovery metadata, `discovery.mjs`, `llms.txt`, `openapi.json`, the homepage, MCP catalog/server, and `scripts/index-bazaar.mjs`.
 - Add copy-paste 30-second install snippets for Claude Desktop, Cursor, and a Node.js `@x402/fetch` paid call.
 - Document `/stats` latency and payer fields, Render free-tier cold starts, and revenue triggers for an always-on upgrade in `docs/baseline-and-upgrade-triggers.md`.
+- Fix `GET /bazaar-status`, which returned HTTP 502 with `fetchJson is not defined` after the on-chain rewrite. The route now uses native `fetch` against the public Coinbase CDP Bazaar merchant discovery endpoint.
 
 ## 1.1.4
 

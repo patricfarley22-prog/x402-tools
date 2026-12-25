@@ -11,7 +11,7 @@
 //   GET /.well-known/x402.json -> same discovery document (.json alias)
 //   GET /stats     -> in-memory unpaid-vs-paid funnel counters
 //   GET /logo.png /favicon.ico -> branding
-//   GET /bazaar-status -> PayAI Bazaar listing count for this payTo
+//   GET /bazaar-status -> Coinbase CDP Bazaar listing count for this payTo
 //
 // PAID pages (USDC on Base mainnet):
 //   GET /report                              $0.01  on-chain Chainlink market snapshot
@@ -82,6 +82,7 @@ import {
   buildFacilitatorClients,
   facilitatorStatus,
 } from "./facilitator.mjs";
+import { loadBazaarStatus } from "./bazaar.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
 const PORT = Number(process.env.PORT) || 4021;
@@ -679,7 +680,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
 - [GET /favicon.ico](${PUBLIC_BASE_URL}/favicon.ico): favicon
-- [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): PayAI Bazaar listing count for this payTo
+- [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): Coinbase CDP Bazaar listing count for this payTo from the public merchant discovery endpoint
 
 ## Example calls
 
@@ -792,21 +793,7 @@ function sendPublicFile(res, filename, type) {
 }
 
 async function getBazaarStatus() {
-  return cachedCompute(
-    `bazaar:${payTo}`,
-    async () => {
-      const url = `${FACILITATOR_URL}/discovery/resources?payTo=${encodeURIComponent(payTo)}&limit=20`;
-      const data = await fetchJson(url, 8000);
-      const items = Array.isArray(data.items) ? data.items : [];
-      return {
-        facilitator: FACILITATOR_URL,
-        payTo,
-        listed: Number(data.pagination?.total ?? items.length) || 0,
-        resources: items.map((item) => item.resource).filter(Boolean),
-      };
-    },
-    { ttlMs: CACHE_TTLS.bazaar }
-  );
+  return cachedCompute(`bazaar:${payTo}`, () => loadBazaarStatus(payTo), { ttlMs: CACHE_TTLS.bazaar });
 }
 
 app.get("/", (req, res) => {
@@ -831,7 +818,7 @@ app.get("/bazaar-status", async (_req, res) => {
   try {
     res.json(await getBazaarStatus());
   } catch (e) {
-    res.status(502).json({ error: "Could not reach PayAI Bazaar right now", detail: String(e.message || e) });
+    res.status(502).json({ error: "Could not reach Coinbase CDP Bazaar right now", detail: String(e.message || e) });
   }
 });
 

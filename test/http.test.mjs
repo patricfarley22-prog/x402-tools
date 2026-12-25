@@ -66,6 +66,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
       ["/openapi.json", "application/json"],
       ["/.well-known/x402", "application/json"],
       ["/.well-known/x402.json", "application/json"],
+      ["/bazaar-status", "application/json"],
       ["/stats", "application/json"],
       ["/logo.png", "image/png"],
       ["/favicon.ico", "image/"],

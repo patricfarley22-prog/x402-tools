@@ -318,7 +318,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
         </div>
         <div class="pills">
           <span class="pill ok">Base mainnet USDC · ${net}</span>
-          <span class="pill" id="bazaar-pill">PayAI Bazaar · checking…</span>
+          <span class="pill" id="bazaar-pill">CDP Bazaar · checking…</span>
         </div>
       </div>
       <nav class="links">
@@ -423,10 +423,10 @@ console.log(await res.json());</pre>
         const res = await fetch("/bazaar-status", { headers: { accept: "application/json" } });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-        if (data.listed > 0) setBazaarPill("PayAI Bazaar · " + data.listed + " listed", "ok");
-        else setBazaarPill("PayAI Bazaar · awaiting first paid call", "wait");
+        if (data.listed > 0) setBazaarPill("CDP Bazaar · " + data.listed + " listed", "ok");
+        else setBazaarPill("CDP Bazaar · awaiting first paid call", "wait");
       } catch (err) {
-        setBazaarPill("PayAI Bazaar · status unavailable", "bad");
+        setBazaarPill("CDP Bazaar · status unavailable", "bad");
       }
     }
 

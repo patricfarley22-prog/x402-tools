@@ -1481,7 +1481,9 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
         responses: { 200: { description: "JSON discovery document for all paid routes" } },
       }),
       "/bazaar-status": freeGet({
-        summary: "PayAI Bazaar listing count",
+        summary: "Coinbase CDP Bazaar listing count",
+        description:
+          "Free public lookup of this payTo on the Coinbase CDP Bazaar merchant discovery endpoint. Returns listed count and resource URLs. Also includes PayAI Bazaar listing data when that public catalog responds.",
         responses: { 200: { description: "Listing status for this payTo" } },
       }),
       "/stats": freeGet({

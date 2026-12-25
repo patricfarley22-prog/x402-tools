@@ -220,7 +220,7 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |
-| `GET /bazaar-status` | PayAI Bazaar listing count for this service's `payTo` address |
+| `GET /bazaar-status` | Coinbase CDP Bazaar listing count for this service's `payTo` address, from the public merchant discovery endpoint |
 
 ## curl examples
 
