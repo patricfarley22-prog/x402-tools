@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { PAID_ROUTES } from "../discovery.mjs";
 import { TOOLS } from "../mcp/catalog.mjs";
-import { buildScreenSummary, preTradeCheck, SCREEN_NOTE } from "../pretrade.mjs";
+import { buildScreenSummary, buildVerdict, preTradeCheck, SCREEN_NOTE, VERDICT_DISCLAIMER } from "../pretrade.mjs";
 import { PRETRADE_CHAINS } from "../onchain.mjs";
 
 const PORT = 14025;
@@ -63,12 +63,48 @@ describe("pre-trade validation and screen summary", () => {
     assert.ok(summary.flags.length >= 3);
   });
 
+  it("builds LOW_RISK / ELEVATED_RISK / HIGH_RISK / INSUFFICIENT_DATA ratings from on-chain sections", () => {
+    const low = buildVerdict({
+      chain: "base",
+      price: { ok: true, priceUsd: 1488.23, source: "Chainlink AggregatorV3 latestRoundData" },
+      liquidity: { ok: true, poolCount: 2, totalLiquidityUsd: 180000 },
+      safety: { ok: true, verdict: "PASS", riskLevel: "LOW", redFlags: [], warnings: [], proxy: false, ownerRenounced: true, bytecodeSize: 3124 },
+      gas: { ok: true, gasPriceGwei: 0.006 },
+    });
+    assert.equal(low.rating, "LOW_RISK");
+    assert.equal(low.confidence, "high");
+    assert.equal(low.disclaimer, VERDICT_DISCLAIMER);
+    assert.equal(low.disclaimer.includes("SAFE"), false);
+    assert.ok(low.reasons.length >= 3);
+    assert.equal(low.reasons.some((reason) => /SAFE|guarantee of token safety/i.test(reason) && !/not a guarantee/.test(reason)), false);
+
+    const high = buildVerdict({
+      chain: "base",
+      price: { ok: true, priceUsd: 1 },
+      liquidity: { ok: true, poolCount: 0, totalLiquidityUsd: null },
+      safety: { ok: true, verdict: "SKIP", riskLevel: "HIGH", redFlags: ["No contract bytecode at this address."], warnings: [], proxy: true },
+      gas: { ok: true },
+    });
+    assert.equal(high.rating, "HIGH_RISK");
+
+    const unknown = buildVerdict({
+      chain: "base",
+      price: { ok: false, error: "timeout" },
+      liquidity: { ok: false, error: "timeout" },
+      safety: { ok: false, error: "timeout" },
+      gas: { ok: false, error: "timeout" },
+    });
+    assert.equal(unknown.rating, "INSUFFICIENT_DATA");
+    assert.equal(unknown.confidence, "low");
+  });
+
   it("lists /pre-trade in discovery and MCP catalogs at $0.01", () => {
     const route = PAID_ROUTES.find((row) => row.path === "/pre-trade");
     assert.ok(route);
     assert.equal(route.price, "$0.01");
     assert.equal(route.atomic, "10000");
     assert.match(route.description, /screenSummary/);
+    assert.match(route.description, /verdict/);
     const tool = TOOLS.find((row) => row.name === "x402_pre_trade");
     assert.equal(tool.path, "/pre-trade");
     assert.equal(tool.price, "$0.01");

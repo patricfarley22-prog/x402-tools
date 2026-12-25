@@ -9,6 +9,8 @@
 //   GET /openapi.json -> OpenAPI 3.1 spec
 //   GET /.well-known/x402 -> x402 discovery document
 //   GET /.well-known/x402.json -> same discovery document (.json alias)
+//   GET /.well-known/agent.json -> Google A2A Agent Card
+//   GET /mcp / POST /mcp -> remote Streamable HTTP MCP
 //   GET /stats     -> in-memory unpaid-vs-paid funnel counters
 //   GET /logo.png /favicon.ico -> branding
 //   GET /bazaar-status -> Coinbase CDP Bazaar listing count for this payTo
@@ -27,7 +29,8 @@
 //   GET /audit?token=...&chain=base|solana   $0.03  Solana + Base token safety audit
 //   GET /launches?chain=all&minLiquidity=    $0.02  fresh Base & Solana launches
 //   GET /deep-audit?token=...                $0.05  composite safety, DEX, price, holder, and launch audit
-//   GET /pre-trade?chain=base&address=0x...  $0.01  one-shot price, liquidity, safety, and gas combo
+//   GET /pre-trade?chain=base&address=0x...  $0.01  one-shot price, liquidity, safety, gas, and LOW_RISK/ELEVATED_RISK/HIGH_RISK rating
+//   GET /pre-trade?trial=true&chain=...      free   3 trial calls per IP per UTC day; default unpaid /pre-trade stays HTTP 402
 //   GET /tx?chain=base&hash=0x...            $0.005 on-chain transaction status and Transfer logs
 //
 // Nothing to edit. Double-click the START file for your computer.
@@ -56,6 +59,9 @@ import {
 } from "./cache.mjs";
 import { auditToken, judgeBaseAudit } from "./audit.mjs";
 import { preTradeCheck } from "./pretrade.mjs";
+import { clientIp, createTrialLimiter, wantsTrial } from "./trial.mjs";
+import { agentCard } from "./agent-card.mjs";
+import { createRemoteMcp } from "./mcp/http.mjs";
 import { txCheck } from "./tx.mjs";
 import { deepAudit } from "./deep-audit.mjs";
 import { listLaunches } from "./launches.mjs";
@@ -664,7 +670,8 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /audit](${PUBLIC_BASE_URL}/audit): $0.03 (30000 atomic USDC). One-shot Solana + Base token safety audit from RPC and contract reads. Query: token=<address> and optional chain=base|solana (auto-detects 0x vs Solana mint).
 - [GET /launches](${PUBLIC_BASE_URL}/launches): $0.02 (20000 atomic USDC). Fresh Base DEX pools from on-chain creation logs. Optional query: chain=base|solana|all and minLiquidity=10000.
 - [GET /deep-audit](${PUBLIC_BASE_URL}/deep-audit): $0.05 (50000 atomic USDC). Composite on-chain audit: token safety, DEX pool health, live price, and holder/launch signals. Query: token=<address> (or address=) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint.
-- [GET /pre-trade](${PUBLIC_BASE_URL}/pre-trade): $0.01 (10000 atomic USDC). One-call pre-trade combo: on-chain USD price, DEX liquidity, safety screen, gas, and screenSummary. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana and address=<token or mint>.
+- [GET /pre-trade](${PUBLIC_BASE_URL}/pre-trade): $0.01 (10000 atomic USDC). One-call pre-trade combo: on-chain USD price, DEX liquidity, safety screen, gas, screenSummary, and verdict.rating LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana and address=<token or mint>. Default unpaid GET /pre-trade returns HTTP 402.
+- [GET /pre-trade?trial=true](${PUBLIC_BASE_URL}/pre-trade?trial=true): free trial of the same JSON payload, 3 calls per client IP per UTC day. Header X-Trial: true is also accepted. Exhausted quota returns HTTP 402 with trialExhausted: true.
 - [GET /tx](${PUBLIC_BASE_URL}/tx): $0.005 (5000 atomic USDC). On-chain transaction lookup: status, block or slot, from/to, native value, fee in native units and USD, and ERC-20 Transfer logs. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana and hash=<tx hash or Solana signature>.
 
 ## Free routes
@@ -677,6 +684,8 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.3.0
+- [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
 - [GET /favicon.ico](${PUBLIC_BASE_URL}/favicon.ico): favicon
@@ -700,6 +709,9 @@ Unpaid GET requests to the paid URLs below return HTTP 402 with x402 payment req
     curl -i "${PUBLIC_BASE_URL}/launches?chain=all&minLiquidity=10000"
     curl -i "${PUBLIC_BASE_URL}/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"
     curl -i "${PUBLIC_BASE_URL}/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006"
+    curl -s "${PUBLIC_BASE_URL}/pre-trade?trial=true&chain=base&address=0x4200000000000000000000000000000000000006"
+    curl -s "${PUBLIC_BASE_URL}/mcp"
+    curl -s "${PUBLIC_BASE_URL}/.well-known/agent.json"
     curl -i "${PUBLIC_BASE_URL}/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"
     curl -s "${PUBLIC_BASE_URL}/llms.txt"
     curl -s "${PUBLIC_BASE_URL}/openapi.json"
@@ -733,6 +745,14 @@ Cursor .cursor/mcp.json:
       }
     }
 
+Remote MCP (zero install) Cursor:
+
+    { "mcpServers": { "x402-tools": { "url": "${PUBLIC_BASE_URL}/mcp" } } }
+
+Remote MCP (zero install) Claude Desktop:
+
+    { "mcpServers": { "x402-tools": { "type": "http", "url": "${PUBLIC_BASE_URL}/mcp" } } }
+
 Paid Node.js call with @x402/fetch after setting BUYER_PRIVATE_KEY to a Base wallet that holds native USDC. This example uses the public x402 client libraries. It is not a Coinbase product listing.
 
     import { wrapFetchWithPaymentFromConfig } from "@x402/fetch";
@@ -759,8 +779,16 @@ if (major < 18) {
 const payTo = await getPayToAddress();
 const facilitatorClients = await buildFacilitatorClients();
 const app = express();
+app.set("trust proxy", 1);
 const funnelStats = createFunnelStats();
+const trialLimiter = createTrialLimiter();
+const remoteMcp = createRemoteMcp({
+  version: PACKAGE_JSON.version,
+  localBaseUrl: `http://127.0.0.1:${PORT}`,
+  publicBaseUrl: PUBLIC_BASE_URL,
+});
 app.use(requestBudgetMiddleware(REQUEST_BUDGET_MS));
+app.use("/mcp", express.json({ limit: "1mb" }));
 app.use(funnelStatsMiddleware(funnelStats));
 app.use(cacheHeaderMiddleware());
 
@@ -842,6 +870,16 @@ function sendWellKnownX402(_req, res) {
 
 app.get("/.well-known/x402", sendWellKnownX402);
 app.get("/.well-known/x402.json", sendWellKnownX402);
+
+app.get("/.well-known/agent.json", (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Cache-Control", "public, max-age=300");
+  res.json(agentCard({ publicBaseUrl: PUBLIC_BASE_URL, version: PACKAGE_JSON.version }));
+});
+
+app.options("/mcp", (req, res) => remoteMcp.handleOptions(req, res));
+app.get("/mcp", (req, res) => remoteMcp.handleGet(req, res));
+app.post("/mcp", (req, res) => remoteMcp.handlePost(req, res));
 
 app.get("/health", (_req, res) => {
   const snap = snapshotFunnelStats(funnelStats);
@@ -948,6 +986,47 @@ function paidRoutePayment(path, price, tags) {
     },
   };
 }
+
+function stampTrialExhausted(res, quota) {
+  const trial = { remaining: 0, limit: quota.limit, resetUtc: quota.resetUtc };
+  const stamp = (body) => {
+    if (body && typeof body === "object" && !Buffer.isBuffer(body)) {
+      return { ...body, trialExhausted: true, trial };
+    }
+    if (typeof body === "string") {
+      try {
+        return JSON.stringify({ ...JSON.parse(body), trialExhausted: true, trial });
+      } catch {
+        return body;
+      }
+    }
+    return body;
+  };
+  const originalSend = res.send.bind(res);
+  res.send = (body) => originalSend(stamp(body));
+}
+
+app.use(async (req, res, next) => {
+  if (req.method !== "GET" || req.path !== "/pre-trade" || !wantsTrial(req)) {
+    next();
+    return;
+  }
+  const quota = trialLimiter.consume(clientIp(req));
+  if (!quota.allowed) {
+    stampTrialExhausted(res, quota);
+    next();
+    return;
+  }
+  try {
+    const { status, body } = await withBudget(() => preTradeCheck(req.query));
+    res.status(status).json({
+      ...body,
+      trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
+    });
+  } catch (e) {
+    sendHandlerError(res, e, "Could not build the pre-trade combo right now");
+  }
+});
 
 app.use(
   paymentMiddleware(

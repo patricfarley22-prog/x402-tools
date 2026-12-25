@@ -271,7 +271,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Returns price, liquidity, safety, gas, and screenSummary in one JSON object from public JSON-RPC, Chainlink, and DEX pool reads. Required inputs: chain and address. Supported chains: base, ethereum, bsc, arbitrum, polygon, solana. screenSummary lists automated on-chain data flags and is labeled Market data and automated on-chain screen only, not financial advice.",
+      "$0.01 USDC. Returns price, liquidity, safety, gas, screenSummary, and verdict.rating LOW_RISK, ELEVATED_RISK, HIGH_RISK, or INSUFFICIENT_DATA. Required inputs: chain and address. Chains: base, ethereum, bsc, arbitrum, polygon, solana. Optional trial=true uses 3 free calls per IP per UTC day.",
     inputSchema: {
       type: "object",
       properties: {

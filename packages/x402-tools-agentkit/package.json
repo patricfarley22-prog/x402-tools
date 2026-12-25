@@ -1,0 +1,32 @@
+{
+  "name": "x402-tools-agentkit",
+  "version": "1.0.0",
+  "description": "Unofficial AgentKit-compatible action provider for Patric's x402 Tools. Not affiliated with Coinbase, Anthropic, or Google.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "src/"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "x402",
+    "agentkit",
+    "base",
+    "usdc"
+  ]
+}

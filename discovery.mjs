@@ -533,6 +533,18 @@ const PRE_TRADE_EXAMPLE = {
     text: "On-chain USD spot price is 1488.23 from Chainlink AggregatorV3 latestRoundData. Automated safety verdict is PASS.",
     note: "Market data and automated on-chain screen only, not financial advice",
   },
+  verdict: {
+    rating: "LOW_RISK",
+    confidence: "high",
+    reasons: [
+      "On-chain USD spot price is 1488.23 from Chainlink AggregatorV3 latestRoundData.",
+      "On-chain DEX factory/pool reads returned 2 pool(s).",
+      "Sum of observed pool liquidityUsd is 250632.12.",
+      "EIP-1967 implementation slot is empty and EIP-1167 prefix is absent.",
+    ],
+    disclaimer:
+      "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety.",
+  },
   sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
   note: "Market data and automated on-chain screen only, not financial advice",
 };
@@ -1175,7 +1187,7 @@ export const PAID_ROUTES = [
     atomic: "10000",
     summary: "One-shot pre-trade combo",
     description:
-      "Returns price, liquidity, safety, gas, and screenSummary in one JSON object from public JSON-RPC, Chainlink, and DEX pool reads. Required query: chain and address. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, solana, sol. screenSummary lists automated on-chain data flags and is labeled Market data and automated on-chain screen only, not financial advice. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns price, liquidity, safety, gas, screenSummary, and verdict.rating LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA from public JSON-RPC, Chainlink, and DEX pools. Query: chain, address. Chains: base, ethereum, bsc, arbitrum, polygon, solana. Cost: $0.01 (10000 atomic USDC on Base).",
     supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
     inputExample: { chain: "base", address: "0x4200000000000000000000000000000000000006" },
     inputSchema: obj(
@@ -1207,10 +1219,23 @@ export const PAID_ROUTES = [
           },
           { additionalProperties: false }
         ),
+        verdict: obj(
+          {
+            rating: str("LOW_RISK, ELEVATED_RISK, HIGH_RISK, or INSUFFICIENT_DATA", {
+              enum: ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"],
+            }),
+            confidence: str("high, medium, or low", { enum: ["high", "medium", "low"] }),
+            reasons: arr(str("Verifiable on-chain technical fact"), "On-chain technical reasons"),
+            disclaimer: str(
+              "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety."
+            ),
+          },
+          { additionalProperties: false, required: ["rating", "confidence", "reasons", "disclaimer"] }
+        ),
         sources: arr(str("Source name"), "On-chain sources used by the combo"),
         note: str("Disclaimer"),
       },
-      { additionalProperties: false, required: ["tool", "chain", "address", "price", "liquidity", "safety", "gas", "screenSummary"] }
+      { additionalProperties: false, required: ["tool", "chain", "address", "price", "liquidity", "safety", "gas", "screenSummary", "verdict"] }
     ),
   },
   {
@@ -1396,7 +1421,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.2.0",
+      version: "1.3.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1453,7 +1478,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.2.0", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.3.0", paidRoutes: 15 },
               },
             },
           },
@@ -1480,6 +1505,28 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
         description: "Same JSON payload and headers as GET /.well-known/x402.",
         responses: { 200: { description: "JSON discovery document for all paid routes" } },
       }),
+      "/.well-known/agent.json": freeGet({
+        summary: "Google A2A Agent Card",
+        description:
+          "Agent Card for x402-tools 1.3.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+        responses: { 200: { description: "A2A Agent Card JSON" } },
+      }),
+      "/mcp": {
+        get: {
+          summary: "Remote MCP endpoint info",
+          tags: ["free"],
+          security: [],
+          responses: { 200: { description: "JSON info, or SSE when Accept includes text/event-stream" } },
+        },
+        post: {
+          summary: "Remote Streamable HTTP MCP JSON-RPC 2.0",
+          tags: ["free"],
+          security: [],
+          description:
+            "MCP JSON-RPC 2.0 over Streamable HTTP. Methods: initialize, notifications/initialized, tools/list, tools/call. Free tools: list_routes, check_health, pre_trade_trial.",
+          responses: { 200: { description: "JSON-RPC result" }, 202: { description: "Notification accepted" } },
+        },
+      },
       "/bazaar-status": freeGet({
         summary: "Coinbase CDP Bazaar listing count",
         description:

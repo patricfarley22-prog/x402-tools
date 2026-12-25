@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Add a top-level `verdict` object on `GET /pre-trade`: `rating` (`LOW_RISK` | `ELEVATED_RISK` | `HIGH_RISK` | `INSUFFICIENT_DATA`), `confidence`, verifiable on-chain technical `reasons`, and disclaimer `Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety.`
+- Add `GET /pre-trade?trial=true` (or header `X-Trial: true`) with 3 free calls per client IP per UTC day. Default unpaid `GET /pre-trade` still returns HTTP 402. Exhausted trial quota returns HTTP 402 with `trialExhausted: true`. Trial responses include `trial: { remaining, limit: 3, resetUtc }`. Client IPs are stored only as SHA-256 hashes with a per-process salt.
+- Expose remote Streamable HTTP MCP at `POST /mcp` and `GET /mcp` with JSON-RPC 2.0 `initialize`, `notifications/initialized`, `tools/list`, and `tools/call`. Free tools: `list_routes`, `check_health`, `pre_trade_trial`.
+- Publish a Google A2A Agent Card at `GET /.well-known/agent.json`.
+- Add the `x402-tools-agentkit` package in `packages/x402-tools-agentkit/` with `x402ToolsActionProvider()`.
+- Document the free trial, remote MCP URL, and Agent Card in `/`, `/llms.txt`, `/openapi.json`, and `README.md`. State that `x402-tools` and `x402-tools-agentkit` are independent unofficial third-party tools, not affiliated with Coinbase, Anthropic, or Google. Bump the service version to 1.3.0.
+
 ## 1.2.0
 
 - Add `GET /pre-trade` at `$0.01` (10000 atomic USDC on Base). One call returns on-chain USD price, DEX liquidity, safety screen, gas, and `screenSummary` for `chain` plus token `address` on Base, Ethereum, BSC, Arbitrum, Polygon, and Solana.
