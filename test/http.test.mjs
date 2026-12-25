@@ -279,7 +279,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(body.ok, true);
     assert.equal(typeof body.uptimeSeconds, "number");
     assert.ok(body.uptimeSeconds >= 0);
-    assert.equal(body.version, "1.1.1");
+    assert.equal(body.version, "1.1.2");
     assert.equal(body.paidRoutes, 13);
     assert.equal(typeof body.cache.entries, "number");
     assert.equal(body.cache.maxEntries, 750);

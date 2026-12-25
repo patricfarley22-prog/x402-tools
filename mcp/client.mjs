@@ -1,5 +1,6 @@
 import {
   NETWORK,
+  TOOLS,
   TOOLS_BY_NAME,
   buildToolUrl,
   buyerPrivateKey,
@@ -31,6 +32,15 @@ function jsonResult(payload, isError = false) {
     content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
     isError,
   };
+}
+
+function availableToolsPricing() {
+  return TOOLS.map(({ name, path, price, paid }) => ({
+    name,
+    path,
+    price: paid ? `${price} USDC` : "$0.00 FREE",
+    paid,
+  }));
 }
 
 async function readBody(res) {
@@ -121,7 +131,15 @@ export async function callTool(name, args = {}, env = process.env) {
           true
         );
       }
-      return jsonResult({ ok: true, tool: tool.name, endpoint: url, result: body });
+      return jsonResult({
+        ok: true,
+        tool: tool.name,
+        endpoint: url,
+        price: "$0.00 FREE",
+        walletRequired: false,
+        result: body,
+        availableTools: availableToolsPricing(),
+      });
     }
 
     const key = buyerPrivateKey(env);

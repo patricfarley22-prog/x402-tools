@@ -6,7 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
-import { listMcpTools } from "../mcp/catalog.mjs";
+import { TOOLS, listMcpTools } from "../mcp/catalog.mjs";
 import { isExecutedDirectly } from "../mcp/server.mjs";
 
 const TOOL_NAMES = [
@@ -149,6 +149,45 @@ describe("MCP catalog", () => {
     );
     assert.equal(tools.length, 14);
   });
+
+  it("starts every tool description with the exact USDC price", () => {
+    const expected = {
+      x402_preview: "$0.00 FREE",
+      x402_report: "$0.01 USDC",
+      x402_safety: "$0.02 USDC",
+      x402_price: "$0.01 USDC",
+      x402_wallet: "$0.02 USDC",
+      x402_gas: "$0.01 USDC",
+      x402_dex: "$0.01 USDC",
+      x402_dex_trending: "$0.01 USDC",
+      x402_dex_liquidity: "$0.02 USDC",
+      x402_dex_new_pairs: "$0.02 USDC",
+      x402_bundle: "$0.03 USDC",
+      x402_audit: "$0.03 USDC",
+      x402_launches: "$0.02 USDC",
+      x402_deep_audit: "$0.05 USDC",
+    };
+    for (const tool of listMcpTools()) {
+      assert.ok(tool.description.startsWith(expected[tool.name]), `${tool.name} description starts with price`);
+    }
+    const preview = listMcpTools().find((tool) => tool.name === "x402_preview");
+    assert.match(preview.description, /no wallet/i);
+    assert.match(preview.description, /available MCP tools/i);
+    assert.match(preview.description, /USDC prices/i);
+  });
+
+  it("disambiguates the overlapping safety and audit tools", () => {
+    const byName = Object.fromEntries(listMcpTools().map((tool) => [tool.name, tool.description]));
+    assert.match(byName.x402_safety, /single-source token rug\/honeypot check ONLY/);
+    assert.match(byName.x402_safety, /x402_audit or x402_deep_audit/);
+    assert.match(byName.x402_audit, /Mid-tier token due diligence/);
+    assert.match(byName.x402_audit, /safety \+ liquidity/);
+    assert.match(byName.x402_bundle, /pre-trade market snapshot/);
+    assert.match(byName.x402_bundle, /NOT a deep security audit/);
+    assert.match(byName.x402_deep_audit, /composite security verdict/);
+    assert.match(byName.x402_deep_audit, /supersedes x402_safety and x402_audit/);
+    assert.equal(TOOLS.find((tool) => tool.name === "x402_preview").inputSchema.additionalProperties, false);
+  });
 });
 
 describe("MCP stdio server", () => {
@@ -164,6 +203,7 @@ describe("MCP stdio server", () => {
       clientInfo: { name: "x402-tools-test", version: "0" },
     });
     assert.equal(init.result.serverInfo.name, "x402-tools");
+    assert.equal(init.result.serverInfo.version, "1.1.2");
     assert.ok(init.result.capabilities.tools);
     mcp.notify("notifications/initialized");
   });
@@ -190,7 +230,13 @@ describe("MCP stdio server", () => {
     const payload = JSON.parse(called.result.content[0].text);
     assert.equal(payload.ok, true);
     assert.equal(payload.tool, "x402_preview");
+    assert.equal(payload.price, "$0.00 FREE");
+    assert.equal(payload.walletRequired, false);
     assert.equal(payload.result.preview[0].name, "pump.fun");
+    assert.equal(payload.availableTools.length, 14);
+    assert.equal(payload.availableTools[0].name, "x402_preview");
+    assert.equal(payload.availableTools[0].price, "$0.00 FREE");
+    assert.equal(payload.availableTools.find((tool) => tool.name === "x402_deep_audit").price, "$0.05 USDC");
   });
 
   it("handles unconfigured-key paid calls without crashing", async () => {
