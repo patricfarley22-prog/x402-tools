@@ -1,6 +1,10 @@
 # Patric's x402 Tools
 
+[![x402-tools MCP server](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools/badges/card.svg)](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools)
+
 Paid crypto data APIs for AI agents. Each paid request costs a few cents of native USDC on Base mainnet. Unpaid calls return HTTP 402 with x402 v2 payment instructions.
+
+Glama listing: [https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools)
 
 Live storefront: [https://x402-tools.onrender.com](https://x402-tools.onrender.com)
 

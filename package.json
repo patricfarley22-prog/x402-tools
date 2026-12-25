@@ -1,5 +1,5 @@
 {
-  "name": "x402-launchpad-report",
+  "name": "x402-tools",
   "version": "1.1.0",
   "description": "Patric's x402 Tools: AI agents pay cents of Base USDC for crypto data APIs.",
   "license": "MIT",
@@ -10,6 +10,39 @@
     "x402-tools-mcp": "./bin/x402-tools-mcp.mjs",
     "x402-launchpad-report": "./mcp/server.mjs"
   },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "server.mjs",
+    "audit.mjs",
+    "cache.mjs",
+    "dashboard.mjs",
+    "deep-audit.mjs",
+    "dex-expand.mjs",
+    "discovery.mjs",
+    "launches.mjs",
+    "stats.mjs",
+    "bin/",
+    "mcp/",
+    "public/"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/patricfarley22-prog/x402-tools.git"
+  },
+  "homepage": "https://github.com/patricfarley22-prog/x402-tools#readme",
+  "bugs": {
+    "url": "https://github.com/patricfarley22-prog/x402-tools/issues"
+  },
+  "keywords": [
+    "x402",
+    "mcp",
+    "model-context-protocol",
+    "base",
+    "usdc",
+    "crypto",
+    "ai-agents"
+  ],
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test test/*.test.mjs",
