@@ -63,10 +63,23 @@ The quickstart hits free `GET /preview`, lists all 13 paid routes from `GET /.we
 | Scheme | `exact` |
 | Network | Base mainnet (`eip155:8453`) |
 | Asset | Native USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` |
-| Facilitator | [https://facilitator.payai.network](https://facilitator.payai.network) |
+| Facilitator | Coinbase CDP Facilitator (primary when `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET` are set). PayAI [https://facilitator.payai.network](https://facilitator.payai.network) is the fallback, and the only facilitator when those variables are unset. |
 | Atomic units | `$0.01` = `10000`, `$0.02` = `20000`, `$0.03` = `30000`, `$0.05` = `50000` |
 
-Call a paid route, read the `payment-required` header on the 402 response, pay, then retry the same GET with the x402 payment header. Paid routes advertise an `https://x402-tools.onrender.com/...` resource URL and `@x402/extensions/bazaar` discovery metadata.
+Unpaid paid-route calls return HTTP 402. The `payment-required` header contains x402 v2 payment requirements. A retry of the same GET with the x402 payment header returns JSON. Paid routes advertise an `https://x402-tools.onrender.com/...` resource URL and `@x402/extensions/bazaar` discovery metadata.
+
+CDP credentials are read only from the environment:
+
+| Variable | Purpose |
+| --- | --- |
+| `CDP_API_KEY_ID` | Coinbase CDP API key ID for the CDP Facilitator |
+| `CDP_API_KEY_SECRET` | Coinbase CDP API key secret for the CDP Facilitator |
+
+Copy [`.env.example`](./.env.example) and fill in values locally or on Render. Never commit `.env`, never hardcode keys, and never log key values. When both variables are non-empty, Base mainnet `exact` payments settle through the CDP Facilitator first, with PayAI as fallback. When either variable is missing or empty, settlement uses PayAI only.
+
+## Coinbase CDP Bazaar and Agentic.Market
+
+Each paid route declares `extensions.bazaar` metadata: HTTP method, path, query schema, output schema and example, price, and a factual description of 500 characters or fewer. After the CDP Facilitator settles a payment for a route, Coinbase can index that route in the CDP Bazaar and Agentic.Market catalogs. PayAI Bazaar indexing continues to use the same discovery metadata.
 
 All market and safety data comes from free public APIs: DefiLlama, GoPlus, DexScreener, GeckoTerminal, RugCheck, and public JSON-RPC. No paid API keys are required.
 
@@ -148,11 +161,11 @@ Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair he
 | --- | --- |
 | `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
 | `GET /preview` | Top 3 launchpads from the fee report |
-| `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 13`, and in-memory cache status. Does not call upstream APIs |
+| `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 13`, facilitator names, and in-memory cache status. Does not call upstream APIs and does not include secrets |
 | `GET /check` | Self-test that all 13 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
-| `GET /.well-known/x402` | x402 discovery document listing all 13 paid endpoints, facilitator, network, and `payTo` |
+| `GET /.well-known/x402` | x402 discovery document listing all 13 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, cache hit/miss stats, `uptimeSeconds`, and rolling request latency `p50Ms` / `p95Ms`. No PII, IP addresses, or secrets |
 | `GET /logo.png` | 512×512 service logo |
@@ -217,7 +230,7 @@ npm run quickstart
 npm run mcp
 ```
 
-The server listens on `PORT` (default `4021`) and binds `0.0.0.0`. `payto.txt` holds the public Base wallet that receives USDC. Never put a private key or seed phrase in this repo.
+The server listens on `PORT` (default `4021`) and binds `0.0.0.0`. `payto.txt` holds the public Base wallet that receives USDC. Optional CDP Facilitator credentials come from `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET`. Never put a private key, seed phrase, or CDP API secret in this repo.
 
 Open `http://localhost:4021/` in a browser for the HTML dashboard, or `http://localhost:4021/?format=json` for the machine catalog.
 

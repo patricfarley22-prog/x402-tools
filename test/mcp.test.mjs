@@ -178,14 +178,14 @@ describe("MCP catalog", () => {
 
   it("disambiguates the overlapping safety and audit tools", () => {
     const byName = Object.fromEntries(listMcpTools().map((tool) => [tool.name, tool.description]));
-    assert.match(byName.x402_safety, /single-source token rug\/honeypot check ONLY/);
-    assert.match(byName.x402_safety, /x402_audit or x402_deep_audit/);
-    assert.match(byName.x402_audit, /Mid-tier token due diligence/);
-    assert.match(byName.x402_audit, /safety \+ liquidity/);
-    assert.match(byName.x402_bundle, /pre-trade market snapshot/);
-    assert.match(byName.x402_bundle, /NOT a deep security audit/);
+    assert.match(byName.x402_safety, /Single-source EVM token contract screen/);
+    assert.match(byName.x402_safety, /x402_audit and x402_deep_audit/);
+    assert.match(byName.x402_audit, /contract safety with DEX pool and liquidity context/);
+    assert.match(byName.x402_audit, /narrower than the composite x402_deep_audit payload/);
+    assert.match(byName.x402_bundle, /combined market snapshot/);
+    assert.match(byName.x402_bundle, /not a deep security audit/);
     assert.match(byName.x402_deep_audit, /composite security verdict/);
-    assert.match(byName.x402_deep_audit, /supersedes x402_safety and x402_audit/);
+    assert.match(byName.x402_deep_audit, /weighted risk score/);
     assert.equal(TOOLS.find((tool) => tool.name === "x402_preview").inputSchema.additionalProperties, false);
   });
 });
@@ -203,7 +203,7 @@ describe("MCP stdio server", () => {
       clientInfo: { name: "x402-tools-test", version: "0" },
     });
     assert.equal(init.result.serverInfo.name, "x402-tools");
-    assert.equal(init.result.serverInfo.version, "1.1.2");
+    assert.equal(init.result.serverInfo.version, "1.1.3");
     assert.ok(init.result.capabilities.tools);
     mcp.notify("notifications/initialized");
   });

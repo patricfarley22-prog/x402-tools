@@ -1124,7 +1124,7 @@ export function bazaarDiscoveryConfig(path) {
 
 function paymentRequiredResponse() {
   return {
-    description: "Payment required. Read the payment-required header, pay native USDC on Base with x402 v2 exact scheme, then retry the same GET with the payment header.",
+    description: "HTTP 402. The payment-required header contains x402 v2 exact-scheme payment requirements for native USDC on Base mainnet. A retry of the same GET with the x402 payment header returns the JSON payload.",
     headers: {
       "payment-required": {
         description: "Base64-encoded x402 v2 PaymentRequired payload with accepts[], resource URL, and extensions.bazaar metadata.",
@@ -1166,7 +1166,7 @@ function paidGet(route) {
   return {
     get: {
       summary: route.summary,
-      description: `${route.description} Unpaid calls return HTTP 402.`,
+      description: route.description,
       tags: ["paid"],
       parameters: parametersFromRoute(route),
       "x-payment-info": {
@@ -1219,9 +1219,9 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.1.2",
+      version: "1.1.3",
       description:
-        "Pay-per-call crypto APIs for AI agents. Paid GET routes return HTTP 402 until the caller pays native USDC on Base mainnet via x402 v2 and the PayAI facilitator. Free public upstream APIs only.",
+        "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
         name: "Patric's x402 Tools",
         email: "patric-farley22-enf7tt@mail.grokbot.com",
@@ -1252,7 +1252,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/health": freeGet({
         summary: "Liveness and process health",
         description:
-          "Free local health check. Returns ok, uptimeSeconds, version, paidRoutes, and in-memory cache status. Does not call upstream APIs.",
+          "Free local health check. Returns ok, uptimeSeconds, version, paidRoutes, facilitator names, and in-memory cache status. Does not call upstream APIs. Does not include secrets.",
         responses: {
           200: {
             description: "Service is up",
@@ -1276,7 +1276,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.1.2", paidRoutes: 13 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.1.3", paidRoutes: 13 },
               },
             },
           },
@@ -1349,8 +1349,12 @@ export function wellKnownX402({ publicBaseUrl, payTo, network, facilitatorUrl })
     x402Version: 2,
     kind: "resource-server",
     name: "Patric's x402 Tools",
-    description: "Pay-per-call crypto APIs for AI agents. Native USDC on Base mainnet.",
+    description: "Pay-per-call crypto data APIs. Native USDC on Base mainnet. Paid routes advertise extensions.bazaar discovery metadata for PayAI Bazaar, Coinbase CDP Bazaar, and Agentic.Market.",
     facilitator: facilitatorUrl,
+    facilitators: {
+      primary: "Coinbase CDP Facilitator when CDP_API_KEY_ID and CDP_API_KEY_SECRET are set",
+      fallback: facilitatorUrl,
+    },
     network,
     payTo,
     scheme: "exact",

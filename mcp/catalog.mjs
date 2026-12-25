@@ -10,7 +10,7 @@ export const TOOLS = [
     price: "free",
     atomic: "0",
     description:
-      "$0.00 FREE. No wallet or private key required. Live launchpad fee preview of the top 3 launchpads by 7-day fees, plus the full list of available MCP tools, HTTP routes, and exact USDC prices so callers can discover costs upfront. Call this first before any paid tool.",
+      "$0.00 FREE. No wallet or private key required. Returns a live launchpad fee preview of the top 3 launchpads by 7-day fees, plus the full list of available MCP tools, HTTP routes, and exact USDC prices.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -20,7 +20,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Full launchpad fee leaderboard: top 15 launchpads by 7-day fees, market share, biggest 7-day gainers, and Robinhood Chain launchpads. Use after x402_preview when you need the complete ranked report. This is launchpad fee data, distinct from token price, safety, or DEX tools.",
+      "$0.01 USDC. Returns the full launchpad fee leaderboard: top 15 launchpads by 7-day fees, market share, biggest 7-day gainers, and Robinhood Chain launchpads. No input parameters. Launchpad fee data from DefiLlama.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -30,7 +30,7 @@ export const TOOLS = [
     price: "$0.02",
     atomic: "20000",
     description:
-      "$0.02 USDC. Fast, cheapest single-source token rug/honeypot check ONLY (contract flags, mint/freeze, honeypot). Returns PASS, CAUTION, or SKIP with tax, top-10 holder, dev wallet, and locked-liquidity reasons. Use when you only need a quick EVM token safety flag; use x402_audit or x402_deep_audit for deeper analysis. Requires chain + token contract address. For wallet addresses use x402_wallet.",
+      "$0.02 USDC. Returns a PASS, CAUTION, or SKIP token safety screen from GoPlus: honeypot, tax, top-10 holder, dev wallet, and locked-liquidity findings. Inputs: chain and token contract address. Single-source EVM token contract screen. Wallet address screens are returned by x402_wallet. Safety combined with DEX context is returned by x402_audit and x402_deep_audit.",
     inputSchema: {
       type: "object",
       properties: {
@@ -52,7 +52,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Token price lookup by ticker or by chain + token address. Returns USD price, 24h change, liquidity, and volume when available. Use for a price quote only. For price plus safety, DEX pools, and gas in one call, use x402_bundle.",
+      "$0.01 USDC. Returns USD price, 24h change, liquidity, and volume when available. Inputs: ticker symbol, or chain plus token address. Price combined with safety, DEX pools, and gas is returned by x402_bundle.",
     inputSchema: {
       type: "object",
       properties: {
@@ -74,7 +74,7 @@ export const TOOLS = [
     price: "$0.02",
     atomic: "20000",
     description:
-      "$0.02 USDC. Wallet address security screen. Returns CLEAN, CAUTION, or FLAGGED from GoPlus Address Security. Pass a wallet/EOA address. For token contract rug or honeypot checks use x402_safety, x402_audit, or x402_deep_audit.",
+      "$0.02 USDC. Returns CLEAN, CAUTION, or FLAGGED from GoPlus Address Security. Inputs: chain and wallet/EOA address. Token contract safety screens are returned by x402_safety, x402_audit, and x402_deep_audit.",
     inputSchema: {
       type: "object",
       properties: {
@@ -96,7 +96,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. EVM gas snapshot with gwei and estimated USD cost of a transfer and a swap. Optional chain, default base. Use for gas cost only. For gas plus live price, basic safety, and DEX pools, use x402_bundle.",
+      "$0.01 USDC. Returns an EVM gas snapshot with gwei and estimated USD cost of a transfer and a swap. Optional input: chain, default base. Gas combined with live price, safety, and DEX pools is returned by x402_bundle.",
     inputSchema: {
       type: "object",
       properties: {
@@ -116,7 +116,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Live DexScreener pool snapshot for one token address or search query. Returns top pools sorted by liquidity, with volume, txns, and price. Use for raw pool listings. For aggregated depth and slippage use x402_dex_liquidity; for market-wide movers use x402_dex_trending; for freshly created pools use x402_dex_new_pairs.",
+      "$0.01 USDC. Returns a live DexScreener pool snapshot for one token address or search query: top pools sorted by liquidity, with volume, txns, and price. Inputs: address or q, optional chain. Aggregated depth and slippage are returned by x402_dex_liquidity. Market-wide movers are returned by x402_dex_trending. Freshly created pools are returned by x402_dex_new_pairs.",
     inputSchema: {
       type: "object",
       properties: {
@@ -138,7 +138,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Top surging DEX pairs ranked by volume and activity across the market. Optional chain and limit. Use to discover movers. For one token's pools use x402_dex; for pre-screened new tokens use x402_launches.",
+      "$0.01 USDC. Returns top surging DEX pairs ranked by volume and activity across the market. Optional inputs: chain and limit. Single-token pool listings are returned by x402_dex. Pre-screened new tokens are returned by x402_launches.",
     inputSchema: {
       type: "object",
       properties: {
@@ -155,7 +155,7 @@ export const TOOLS = [
     price: "$0.02",
     atomic: "20000",
     description:
-      "$0.02 USDC. Aggregated DEX liquidity depth for one token, including top pools, concentration, buy/sell ratios, and a slippage heuristic for tradeSizeUsd. Use when you need trade-size impact. For a simpler pool snapshot use x402_dex.",
+      "$0.02 USDC. Returns aggregated DEX liquidity depth for one token, including top pools, concentration, buy/sell ratios, and a slippage heuristic for tradeSizeUsd. Inputs: token or address, optional chain and tradeSizeUsd. A pool snapshot without aggregation is returned by x402_dex.",
     inputSchema: {
       type: "object",
       properties: {
@@ -174,7 +174,7 @@ export const TOOLS = [
     price: "$0.02",
     atomic: "20000",
     description:
-      "$0.02 USDC. Freshly created DEX pools with age, liquidity, volume, buy/sell counts, and basic risk flags. Use to scan new pools. For pre-screened Base and Solana token launches use x402_launches; for currently surging pairs use x402_dex_trending.",
+      "$0.02 USDC. Returns freshly created DEX pools with age, liquidity, volume, buy/sell counts, and basic risk flags. Optional inputs: chain, minLiquidityUsd, and limit. Pre-screened Base and Solana token launches are returned by x402_launches. Currently surging pairs are returned by x402_dex_trending.",
     inputSchema: {
       type: "object",
       properties: {
@@ -192,7 +192,7 @@ export const TOOLS = [
     price: "$0.03",
     atomic: "30000",
     description:
-      "$0.03 USDC. All-in-one pre-trade market snapshot (live price + basic safety + DEX pool stats + chain gas in one call). Use right before a trade for market + gas + safety together — NOT a deep security audit. For token due diligence use x402_audit or x402_deep_audit. Query address, optional chain default base.",
+      "$0.03 USDC. Returns a combined market snapshot: live price, token safety, DEX pool stats, and chain gas in one JSON object. Inputs: address, optional chain default base. This payload is not a deep security audit. Token safety and liquidity audits are returned by x402_audit and x402_deep_audit.",
     inputSchema: {
       type: "object",
       properties: {
@@ -214,7 +214,7 @@ export const TOOLS = [
     price: "$0.03",
     atomic: "30000",
     description:
-      "$0.03 USDC. Mid-tier token due diligence combining contract safety with DEX pool/liquidity context. Use when you want safety + liquidity together without paying for the full composite verdict. Deeper than x402_safety; narrower than x402_deep_audit. Base and Solana only. Query token, optional chain. Auto-detects 0x vs Solana mint.",
+      "$0.03 USDC. Returns a token safety audit combining contract safety with DEX pool and liquidity context. Inputs: token, optional chain. Base and Solana. Auto-detects 0x vs Solana mint. Broader than the GoPlus-only x402_safety payload; narrower than the composite x402_deep_audit payload.",
     inputSchema: {
       type: "object",
       properties: {
@@ -232,7 +232,7 @@ export const TOOLS = [
     price: "$0.02",
     atomic: "20000",
     description:
-      "$0.02 USDC. Pre-screened fresh Base and Solana token launches and boosted pairs, with pair age, liquidity, volume, buy/sell ratio, and quick safety flags. Optional chain and minLiquidity. Use for screened new tokens. For raw newly created pools use x402_dex_new_pairs.",
+      "$0.02 USDC. Returns pre-screened fresh Base and Solana token launches and boosted pairs, with pair age, liquidity, volume, buy/sell ratio, and safety flags. Optional inputs: chain and minLiquidity. Newly created pools without that screening are returned by x402_dex_new_pairs.",
     inputSchema: {
       type: "object",
       properties: {
@@ -249,7 +249,7 @@ export const TOOLS = [
     price: "$0.05",
     atomic: "50000",
     description:
-      "$0.05 USDC. Most thorough composite security verdict aggregating multiple sources with a weighted risk score and full red-flag breakdown. Use for high-conviction due diligence; supersedes x402_safety and x402_audit. Returns verdict, riskScore, riskFlags, and structured safety, DEX, price, holder, and launch sections. For a pre-trade price + gas snapshot use x402_bundle.",
+      "$0.05 USDC. Returns a composite security verdict aggregating multiple sources: verdict, riskScore, riskFlags, and structured safety, DEX, price, holder, and launch sections. Inputs: token or address, optional chain. Includes a weighted risk score and red-flag breakdown. A combined price, safety, DEX, and gas snapshot is returned by x402_bundle.",
     inputSchema: {
       type: "object",
       properties: {

@@ -88,7 +88,7 @@ describe("MIT license metadata", () => {
     const pkg = JSON.parse(fs.readFileSync(new URL("./package.json", ROOT), "utf8"));
     assert.equal(pkg.license, "MIT");
     assert.equal(pkg.name, "x402-tools");
-    assert.equal(pkg.version, "1.1.2");
+    assert.equal(pkg.version, "1.1.3");
   });
 });
 
@@ -148,7 +148,7 @@ describe("live discovery documents and bazaar metadata", () => {
   before(async () => {
     child = spawn(process.execPath, ["server.mjs"], {
       cwd: ROOT.pathname,
-      env: { ...process.env, PORT: String(PORT) },
+      env: { ...process.env, PORT: String(PORT), CDP_API_KEY_ID: "", CDP_API_KEY_SECRET: "" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     await waitForReady();

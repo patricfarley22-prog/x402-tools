@@ -39,7 +39,6 @@ import { stdin as input, stdout as output } from "node:process";
 import { pathToFileURL } from "node:url";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
-import { HTTPFacilitatorClient } from "@x402/core/server";
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
 import { catalogJson, renderDashboard, wantsJsonCatalog } from "./dashboard.mjs";
 import {
@@ -59,11 +58,16 @@ import { listLaunches } from "./launches.mjs";
 import { listNewPairs, listTrending, tokenLiquidity } from "./dex-expand.mjs";
 import { bazaarDiscoveryConfig, openApiSpec, paidRouteByPath, wellKnownX402 } from "./discovery.mjs";
 import { createFunnelStats, funnelStatsMiddleware, snapshotFunnelStats } from "./stats.mjs";
+import {
+  PAYAI_FACILITATOR_URL,
+  buildFacilitatorClients,
+  facilitatorStatus,
+} from "./facilitator.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
 const PORT = Number(process.env.PORT) || 4021;
 const NETWORK = "eip155:8453"; // Base mainnet
-const FACILITATOR_URL = "https://facilitator.payai.network"; // free public mainnet facilitator (no API key required)
+const FACILITATOR_URL = PAYAI_FACILITATOR_URL; // PayAI fallback; CDP is primary when CDP_API_KEY_ID and CDP_API_KEY_SECRET are set
 const PUBLIC_BASE_URL = "https://x402-tools.onrender.com";
 const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const REPORT_PRICE = "$0.01";
@@ -1020,8 +1024,10 @@ Base URL: ${PUBLIC_BASE_URL}
 - Asset: native USDC ${USDC_BASE} (6 decimals)
 - Prices: $0.01 = 10000 atomic USDC, $0.02 = 20000 atomic USDC, $0.03 = 30000 atomic USDC, $0.05 = 50000 atomic USDC
 - Scheme: exact
-- Facilitator: ${FACILITATOR_URL}
+- Facilitator: Coinbase CDP Facilitator on Base mainnet when CDP_API_KEY_ID and CDP_API_KEY_SECRET are set; otherwise ${FACILITATOR_URL}
+- Fallback facilitator: ${FACILITATOR_URL}
 - Protocol: x402 v2
+- Discovery catalogs: PayAI Bazaar, Coinbase CDP Bazaar, and Agentic.Market after a settled payment that carries extensions.bazaar metadata
 - Discovery: unpaid paid-route responses include a payment-required header with an https:// resource URL and extensions.bazaar metadata
 - OpenAPI: ${PUBLIC_BASE_URL}/openapi.json
 - Well-known: ${PUBLIC_BASE_URL}/.well-known/x402
@@ -1031,7 +1037,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, GeckoTerminal, RugCheck, public JSON-RPC). No paid API keys.
 - Caching: bounded in-memory TTL (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
 
-Pay by reading the 402 payment-required header, signing an exact USDC payment on Base, and retrying the same GET with the x402 payment header.
+Unpaid GET requests to paid routes return HTTP 402. The payment-required header lists the x402 v2 exact USDC payment on Base. A retry of the same GET with the x402 payment header returns the JSON payload.
 
 ## Paid routes
 
@@ -1066,7 +1072,7 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 
 ## Example calls
 
-Agents should GET the paid URL, handle HTTP 402, then retry with payment.
+Unpaid GET requests to the paid URLs below return HTTP 402 with x402 payment requirements.
 
     curl -i "${PUBLIC_BASE_URL}/report"
     curl -i "${PUBLIC_BASE_URL}/safety?chain=base&address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
@@ -1101,6 +1107,7 @@ if (major < 18) {
 }
 
 const payTo = await getPayToAddress();
+const facilitatorClients = await buildFacilitatorClients();
 const app = express();
 const funnelStats = createFunnelStats();
 app.use(requestBudgetMiddleware(REQUEST_BUDGET_MS));
@@ -1208,6 +1215,7 @@ app.get("/health", (_req, res) => {
     uptimeSeconds: snap.uptimeSeconds,
     version: PACKAGE_JSON.version,
     paidRoutes: 13,
+    facilitators: facilitatorStatus(),
     cache: {
       entries: cache.entries,
       maxEntries: cache.maxEntries,
@@ -1318,7 +1326,7 @@ app.use(
       "GET /launches": paidRoutePayment("/launches", LAUNCHES_PRICE, ["crypto", "launches", "memecoin", "dexscreener", "base", "solana"]),
       "GET /deep-audit": paidRoutePayment("/deep-audit", DEEP_AUDIT_PRICE, ["crypto", "audit", "composite", "safety", "dex", "price"]),
     },
-    new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(
+    new x402ResourceServer(facilitatorClients).register(
       NETWORK,
       new ExactEvmScheme()
     )
@@ -1456,7 +1464,9 @@ if (isMain) {
     console.log(`  1) Self-test (open this first): http://localhost:${PORT}/check`);
     console.log(`  2) What it is:                  http://localhost:${PORT}/`);
     console.log(`  3) Free data preview:           http://localhost:${PORT}/preview`);
+    const facilitators = facilitatorStatus();
     console.log(`  Payments go to: ${payTo} (Base mainnet USDC)`);
+    console.log(`  Facilitators: ${facilitators.facilitators.join(" + ")}`);
     console.log("Leave this window open. Press Ctrl+C to stop.\n");
   });
 }
