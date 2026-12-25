@@ -18,6 +18,9 @@ import {
 } from "./onchain.mjs";
 
 export const SCREEN_NOTE = "Market data and automated on-chain screen only, not financial advice";
+export const VERDICT_DISCLAIMER =
+  "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety.";
+const LOW_LIQUIDITY_USD = 10_000;
 
 async function settleSection(label, fn) {
   try {
@@ -182,6 +185,120 @@ export function buildScreenSummary({ chain, price, liquidity, safety, gas }) {
   };
 }
 
+function pushReason(reasons, text) {
+  const value = String(text || "").trim();
+  if (value && !reasons.includes(value)) reasons.push(value);
+}
+
+export function buildVerdict({ chain, price, liquidity, safety, gas }) {
+  const reasons = [];
+  const sectionsOk = [price?.ok, liquidity?.ok, safety?.ok, gas?.ok].filter(Boolean).length;
+
+  if (price?.ok && price.priceUsd != null) {
+    pushReason(reasons, `On-chain USD spot price is ${price.priceUsd} from ${price.source || "public RPC"}.`);
+  } else {
+    pushReason(reasons, `On-chain USD spot price read failed: ${price?.error || "no price returned"}.`);
+  }
+
+  if (chain === "solana") {
+    if (liquidity?.ok) {
+      pushReason(reasons, "Solana liquidity payload is the SPL mint account snapshot from public JSON-RPC.");
+      if (liquidity.mint?.supply != null) pushReason(reasons, `SPL mint supply is ${liquidity.mint.supply}.`);
+      if (liquidity.mint?.decimals != null) pushReason(reasons, `SPL mint decimals is ${liquidity.mint.decimals}.`);
+      pushReason(
+        reasons,
+        liquidity.mint?.mintAuthority
+          ? `SPL mintAuthority is ${liquidity.mint.mintAuthority}.`
+          : "SPL mintAuthority is null."
+      );
+      pushReason(
+        reasons,
+        liquidity.mint?.freezeAuthority
+          ? `SPL freezeAuthority is ${liquidity.mint.freezeAuthority}.`
+          : "SPL freezeAuthority is null."
+      );
+    } else {
+      pushReason(reasons, `Solana mint snapshot read failed: ${liquidity?.error || "unknown"}.`);
+    }
+  } else if (liquidity?.ok) {
+    pushReason(reasons, `On-chain DEX factory/pool reads returned ${liquidity.poolCount || 0} pool(s).`);
+    if (liquidity.poolCount) {
+      pushReason(reasons, `Sum of observed pool liquidityUsd is ${liquidity.totalLiquidityUsd ?? "unknown"}.`);
+    }
+  } else {
+    pushReason(reasons, `DEX pool read failed: ${liquidity?.error || "unknown"}.`);
+  }
+
+  if (safety?.ok) {
+    if (chain === "solana") {
+      pushReason(reasons, safety.mintAuthority ? `SPL mintAuthority is ${safety.mintAuthority}.` : "SPL mintAuthority is null.");
+      pushReason(
+        reasons,
+        safety.freezeAuthority ? `SPL freezeAuthority is ${safety.freezeAuthority}.` : "SPL freezeAuthority is null."
+      );
+      if (safety.top10HoldersPct != null) pushReason(reasons, `Top 10 token accounts hold ${safety.top10HoldersPct}% of supply.`);
+    } else {
+      if (safety.bytecodeSize != null) pushReason(reasons, `eth_getCode bytecode size is ${safety.bytecodeSize} bytes.`);
+      pushReason(reasons, safety.proxy ? "Proxy bytecode or EIP-1967 implementation slot is non-empty." : "EIP-1967 implementation slot is empty and EIP-1167 prefix is absent.");
+      pushReason(reasons, safety.mintSelector ? "Bytecode contains a mint selector." : "Bytecode does not contain a common mint selector.");
+      if (safety.pauseSelector) pushReason(reasons, "Bytecode contains a pause selector.");
+      if (safety.blacklistSelector) pushReason(reasons, "Bytecode contains a blacklist selector.");
+      if (safety.owner) pushReason(reasons, `owner() returned ${safety.owner}.`);
+      else pushReason(reasons, "owner() returned empty or the call reverted.");
+      if (safety.ownerRenounced === true) pushReason(reasons, "owner() is the zero address or a documented dead address.");
+    }
+  } else {
+    pushReason(reasons, `Contract or mint inspection failed: ${safety?.error || "unknown"}.`);
+  }
+
+  let rating = "INSUFFICIENT_DATA";
+  const redFlags = safety?.redFlags || [];
+  const highRisk =
+    safety?.ok &&
+    (safety.verdict === "SKIP" || safety.riskLevel === "HIGH" || safety.riskLevel === "CRITICAL" || redFlags.length > 0);
+  const noPools = chain !== "solana" && liquidity?.ok && !liquidity.poolCount;
+  const lowLiquidity =
+    chain !== "solana" &&
+    liquidity?.ok &&
+    liquidity.poolCount > 0 &&
+    Number(liquidity.totalLiquidityUsd) > 0 &&
+    Number(liquidity.totalLiquidityUsd) < LOW_LIQUIDITY_USD;
+  const elevatedSignals =
+    safety?.ok &&
+    (safety.verdict === "CAUTION" ||
+      safety.riskLevel === "MEDIUM" ||
+      safety.proxy === true ||
+      Boolean(safety.mintAuthority) ||
+      Boolean(safety.freezeAuthority) ||
+      Boolean(safety.mintSelector) ||
+      (safety.owner && safety.ownerRenounced === false));
+
+  if (!safety?.ok && !liquidity?.ok && !price?.ok) {
+    rating = "INSUFFICIENT_DATA";
+  } else if (highRisk || noPools) {
+    rating = "HIGH_RISK";
+  } else if (!safety?.ok) {
+    rating = "INSUFFICIENT_DATA";
+  } else if (elevatedSignals || lowLiquidity) {
+    rating = "ELEVATED_RISK";
+  } else if (safety.verdict === "PASS" || safety.riskLevel === "LOW") {
+    rating = chain === "solana" || (liquidity?.ok && liquidity.poolCount > 0) ? "LOW_RISK" : "ELEVATED_RISK";
+  } else {
+    rating = "ELEVATED_RISK";
+  }
+
+  let confidence = "low";
+  if (sectionsOk === 4 && rating !== "INSUFFICIENT_DATA") confidence = "high";
+  else if (sectionsOk >= 2) confidence = "medium";
+
+  return {
+    rating,
+    confidence,
+    reasons: reasons.slice(0, 12),
+    disclaimer: VERDICT_DISCLAIMER,
+  };
+}
+
 export async function preTradeCheck(query) {
   const chainRaw = String(query.chain || "").trim();
   const addressRaw = String(query.address || "").trim();
@@ -222,6 +339,7 @@ export async function preTradeCheck(query) {
         safety,
         gas,
         screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas }),
+        verdict: buildVerdict({ chain, price, liquidity, safety, gas }),
         sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
         note: SCREEN_NOTE,
       };

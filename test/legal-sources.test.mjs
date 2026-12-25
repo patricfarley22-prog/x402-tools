@@ -29,10 +29,14 @@ const RUNTIME_FILES = [
   "onchain.mjs",
   "pretrade.mjs",
   "stats.mjs",
+  "trial.mjs",
+  "affiliation.mjs",
+  "agent-card.mjs",
   "tx.mjs",
   "mcp/catalog.mjs",
   "mcp/client.mjs",
   "mcp/server.mjs",
+  "mcp/http.mjs",
   "bin/x402-tools-mcp.mjs",
 ];
 

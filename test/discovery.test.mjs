@@ -92,7 +92,7 @@ describe("MIT license metadata", () => {
     const pkg = JSON.parse(fs.readFileSync(new URL("./package.json", ROOT), "utf8"));
     assert.equal(pkg.license, "MIT");
     assert.equal(pkg.name, "x402-tools");
-    assert.equal(pkg.version, "1.2.0");
+    assert.equal(pkg.version, "1.3.0");
   });
 });
 

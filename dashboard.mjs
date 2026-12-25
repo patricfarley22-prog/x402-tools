@@ -24,10 +24,10 @@ export function catalogJson({ payTo, network, prices }) {
       "/audit?token=0x...&chain=base": `${prices.audit} - Solana + Base token safety/rug audit: liquidity, authorities or honeypot/tax flags, holders, risk level`,
       "/launches?chain=all&minLiquidity=10000": `${prices.launches} - Pre-screened fresh Base & Solana launches: pair age, liquidity, volume, buy/sell ratio, safety flags`,
       "/deep-audit?token=0x...&chain=base": `${prices.deepAudit} - Composite audit: safety, DEX pair health, live price, holders, and launch signals`,
-      "/pre-trade?chain=base&address=0x...": `${prices.preTrade} - One-call pre-trade combo: price, liquidity, safety, gas, and screenSummary`,
+      "/pre-trade?chain=base&address=0x...": `${prices.preTrade} - One-call pre-trade combo: price, liquidity, safety, gas, screenSummary, and LOW_RISK/ELEVATED_RISK/HIGH_RISK rating`,
       "/tx?chain=base&hash=0x...": `${prices.tx} - On-chain transaction status, fee, native value, and ERC-20 Transfer logs`,
     },
-    free: ["/", "/preview", "/health", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/stats", "/logo.png", "/favicon.ico", "/bazaar-status"],
+    free: ["/", "/preview", "/health", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/.well-known/agent.json", "/mcp", "/stats", "/logo.png", "/favicon.ico", "/bazaar-status"],
     network: network + " (Base mainnet)",
     payTo,
   };
@@ -183,8 +183,8 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       price: prices.preTrade,
       category: "bundle",
       title: "Pre-trade combo",
-      description: "One call that returns on-chain price, DEX liquidity, safety, gas, and a plain-language screenSummary.",
-      params: "chain=base | ethereum | bsc | arbitrum | polygon | solana, address=0x... or Solana mint",
+      description: "One call that returns on-chain price, DEX liquidity, safety, gas, screenSummary, and a LOW_RISK/ELEVATED_RISK/HIGH_RISK/INSUFFICIENT_DATA rating. GET /pre-trade?trial=true allows 3 free calls per IP per UTC day.",
+      params: "chain=base | ethereum | bsc | arbitrum | polygon | solana, address=0x... or Solana mint. Optional trial=true",
       curl: `curl -i "${publicBaseUrl}/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006"`,
     },
     {
@@ -326,6 +326,8 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
         <a href="/llms.txt">/llms.txt</a>
         <a href="/openapi.json">/openapi.json</a>
         <a href="/.well-known/x402">/.well-known/x402</a>
+        <a href="/.well-known/agent.json">/.well-known/agent.json</a>
+        <a href="/mcp">/mcp</a>
         <a href="/check">/check</a>
         <a href="#mcp">MCP setup</a>
         <a href="https://github.com/patricfarley22-prog/x402-tools">GitHub</a>
@@ -381,7 +383,10 @@ const fetchWithPayment = wrapFetchWithPaymentFromConfig(fetch, {
 });
 const res = await fetchWithPayment("${base}/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006");
 console.log(await res.json());</pre>
-        <p class="muted">Free preview works immediately. Paid tools auto-pay Base USDC when <code>X402_BUYER_PRIVATE_KEY</code> is set. <a href="https://github.com/patricfarley22-prog/x402-tools#use-in-cursor--claude-desktop--any-ai-agent-1-command">README setup</a></p>
+        <p class="muted">Remote MCP, zero install. Cursor: <code>{"mcpServers":{"x402-tools":{"url":"${base}/mcp"}}}</code></p>
+        <p class="muted">Remote MCP, zero install. Claude Desktop: <code>{"mcpServers":{"x402-tools":{"type":"http","url":"${base}/mcp"}}}</code></p>
+        <p class="muted">Free trial: <code>GET /pre-trade?trial=true</code> allows 3 calls per IP per UTC day. Default unpaid <code>GET /pre-trade</code> stays HTTP 402.</p>
+        <p class="muted">Free preview works immediately. Paid tools auto-pay Base USDC when <code>X402_BUYER_PRIVATE_KEY</code> is set. <a href="https://github.com/patricfarley22-prog/x402-tools#readme">README setup</a></p>
       </div>
     </section>
 

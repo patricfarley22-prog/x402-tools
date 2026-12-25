@@ -15,6 +15,8 @@ Agent discovery:
 - [https://x402-tools.onrender.com/openapi.json](https://x402-tools.onrender.com/openapi.json)
 - [https://x402-tools.onrender.com/.well-known/x402](https://x402-tools.onrender.com/.well-known/x402)
 - [https://x402-tools.onrender.com/.well-known/x402.json](https://x402-tools.onrender.com/.well-known/x402.json)
+- [https://x402-tools.onrender.com/.well-known/agent.json](https://x402-tools.onrender.com/.well-known/agent.json)
+- [https://x402-tools.onrender.com/mcp](https://x402-tools.onrender.com/mcp)
 - [https://x402-tools.onrender.com/health](https://x402-tools.onrender.com/health)
 - [https://x402-tools.onrender.com/stats](https://x402-tools.onrender.com/stats)
 
@@ -65,6 +67,45 @@ Copy into `.cursor/mcp.json`:
 ```
 
 Omit `env` to try the free preview first. Never commit the private key.
+
+### Remote MCP (zero install)
+
+Connect Claude, Cursor, Glama, or any Streamable HTTP MCP client to one URL:
+
+`https://x402-tools.onrender.com/mcp`
+
+Cursor `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "x402-tools": {
+      "url": "https://x402-tools.onrender.com/mcp"
+    }
+  }
+}
+```
+
+Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "x402-tools": {
+      "type": "http",
+      "url": "https://x402-tools.onrender.com/mcp"
+    }
+  }
+}
+```
+
+Free remote tools: `list_routes`, `check_health`, `pre_trade_trial`. Paid catalog tools return x402 payment terms and the route URL unless `X-PAYMENT` or `PAYMENT-SIGNATURE` is forwarded.
+
+`x402-tools` and `x402-tools-agentkit` are independent, unofficial third-party tools compatible with AgentKit, MCP, and A2A. They are not affiliated with, sponsored by, or endorsed by Coinbase, Anthropic, or Google.
+
+### Free `/pre-trade` trial
+
+`GET /pre-trade?trial=true` (or header `X-Trial: true`) returns the same JSON payload as paid `/pre-trade`, including `verdict.rating` of `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. Limit: 3 calls per client IP per UTC day. Client IPs are stored only as salted SHA-256 hashes in an ephemeral in-memory map. Trial responses include `trial: { remaining, limit: 3, resetUtc }`. After the quota is exhausted the route returns standard HTTP 402 with `trialExhausted: true`. Default unpaid `GET /pre-trade` without `trial=true` stays HTTP 402 so x402 clients and CDP Bazaar validation keep working.
 
 ### Node.js paid call with `@x402/fetch`
 
@@ -199,7 +240,7 @@ Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair he
 
 ### `/pre-trade`
 
-One-call combo for trading bots. Required query: `chain` and `address`. Runs on-chain USD price, DEX pool/reserve liquidity, safety screen, and chain gas or Solana priority fee in parallel. Returns `price`, `liquidity`, `safety`, `gas`, and `screenSummary`. `screenSummary` is labeled "Market data and automated on-chain screen only, not financial advice".
+One-call combo for trading bots. Required query: `chain` and `address`. Runs on-chain USD price, DEX pool/reserve liquidity, safety screen, and chain gas or Solana priority fee in parallel. Returns `price`, `liquidity`, `safety`, `gas`, `screenSummary`, and `verdict` (`rating`, `confidence`, `reasons`, `disclaimer`). `verdict.rating` is `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. `verdict.disclaimer` is "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety." Optional `trial=true` uses the 3/day/IP free quota.
 
 ### `/tx`
 
@@ -217,6 +258,9 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
+| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.3.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
+| `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
+| `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |
@@ -258,6 +302,9 @@ curl -s "https://x402-tools.onrender.com/llms.txt"
 curl -s "https://x402-tools.onrender.com/openapi.json"
 curl -s "https://x402-tools.onrender.com/.well-known/x402"
 curl -s "https://x402-tools.onrender.com/.well-known/x402.json"
+curl -s "https://x402-tools.onrender.com/.well-known/agent.json"
+curl -s "https://x402-tools.onrender.com/mcp"
+curl -s "https://x402-tools.onrender.com/pre-trade?trial=true&chain=base&address=0x4200000000000000000000000000000000000006"
 curl -s "https://x402-tools.onrender.com/stats"
 curl -s "https://x402-tools.onrender.com/bazaar-status"
 ```
@@ -287,6 +334,10 @@ npm run mcp
 The server listens on `PORT` (default `4021`) and binds `0.0.0.0`. `payto.txt` holds the public Base wallet that receives USDC. Optional CDP Facilitator credentials come from `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET`. Never put a private key, seed phrase, or CDP API secret in this repo.
 
 Open `http://localhost:4021/` in a browser for the HTML dashboard, or `http://localhost:4021/?format=json` for the machine catalog.
+
+## AgentKit-compatible package
+
+The publish-ready package [`x402-tools-agentkit`](./packages/x402-tools-agentkit) exposes `x402ToolsActionProvider()`. `pre_trade_verdict` calls `/pre-trade?trial=true` when no payment fetch is configured. The package never reads or logs private keys.
 
 ## License
 

@@ -10,6 +10,8 @@ export const DISCOVERY_PATHS = [
   "/openapi.json",
   "/.well-known/x402",
   "/.well-known/x402.json",
+  "/.well-known/agent.json",
+  "/mcp",
   "/check",
   "/bazaar-status",
 ];
