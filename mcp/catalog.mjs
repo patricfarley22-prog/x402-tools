@@ -132,6 +132,60 @@ export const TOOLS = [
     },
   },
   {
+    name: "x402_dex_trending",
+    paid: true,
+    path: "/dex/trending",
+    price: "$0.01",
+    atomic: "10000",
+    description:
+      "Paid $0.01 USDC on Base. Top surging DEX pairs ranked by volume and activity. Optional chain and limit.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chain: { type: "string", description: "base, solana, ethereum, or all", enum: ["base", "solana", "ethereum", "all"] },
+        limit: { type: "number", description: "Number of pairs, default 10, max 25" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "x402_dex_liquidity",
+    paid: true,
+    path: "/dex/liquidity",
+    price: "$0.02",
+    atomic: "20000",
+    description:
+      "Paid $0.02 USDC on Base. Aggregated DEX liquidity depth for a token, including top pools, concentration, buy/sell ratios, and a slippage heuristic.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        token: { type: "string", description: "Token contract or Solana mint. address is accepted as an alias." },
+        address: { type: "string", description: "Alias for token" },
+        chain: { type: "string", description: "base, solana, or ethereum; omit to auto-detect", enum: ["base", "solana", "ethereum"] },
+        tradeSizeUsd: { type: "number", description: "USD trade size for slippage estimate, default 1000" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "x402_dex_new_pairs",
+    paid: true,
+    path: "/dex/new-pairs",
+    price: "$0.02",
+    atomic: "20000",
+    description:
+      "Paid $0.02 USDC on Base. Freshly created DEX pools with age, liquidity, volume, buy/sell counts, and basic risk flags.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chain: { type: "string", description: "base, solana, ethereum, or all", enum: ["base", "solana", "ethereum", "all"] },
+        minLiquidityUsd: { type: "number", description: "Minimum USD liquidity, default 5000" },
+        limit: { type: "number", description: "Number of pairs, default 10, max 25" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "x402_bundle",
     paid: true,
     path: "/bundle",
@@ -265,6 +319,11 @@ export function validateToolArgs(tool, args = {}) {
   if (tool.name === "x402_deep_audit") {
     if (!queryValue(args.token) && !queryValue(args.address)) {
       return 'x402_deep_audit requires "token" or "address"';
+    }
+  }
+  if (tool.name === "x402_dex_liquidity") {
+    if (!queryValue(args.token) && !queryValue(args.address)) {
+      return 'x402_dex_liquidity requires "token" or "address"';
     }
   }
   return null;

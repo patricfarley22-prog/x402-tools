@@ -40,7 +40,7 @@ export function ttlForUrl(url) {
   if (/token-boosts|token-profiles|community-takeovers/.test(u)) return CACHE_TTLS.launches;
   if (/gopluslabs\.io\/api\/v1\/address_security/.test(u)) return CACHE_TTLS.wallet;
   if (/gopluslabs\.io|rugcheck\.xyz/.test(u)) return CACHE_TTLS.safety;
-  if (/dexscreener\.com/.test(u)) return CACHE_TTLS.dex;
+  if (/dexscreener\.com|geckoterminal\.com/.test(u)) return CACHE_TTLS.dex;
   if (/coins\.llama\.fi/.test(u)) return CACHE_TTLS.price;
   if (/llama\.fi\/overview/.test(u)) return CACHE_TTLS.report;
   if (/discovery\/resources/.test(u)) return CACHE_TTLS.bazaar;

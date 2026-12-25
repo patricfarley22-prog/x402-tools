@@ -17,6 +17,9 @@ export function catalogJson({ payTo, network, prices }) {
       "/wallet?chain=base&address=0x...": `${prices.wallet} - Wallet security screen: phishing, mixer, sanctions, stealing, honeypot links`,
       "/gas?chain=base": `${prices.gas} - EVM gas snapshot: gwei plus USD cost of a transfer and a swap`,
       "/dex?address=0x...": `${prices.dex} - DexScreener pool snapshot: liquidity, volume, txns, price, FDV, market cap`,
+      "/dex/trending?chain=all&limit=10": `${prices.dexTrending} - Top surging DEX pairs ranked by volume and activity`,
+      "/dex/liquidity?token=0x...&tradeSizeUsd=1000": `${prices.dexLiquidity} - Aggregated token liquidity depth, concentration, buy/sell ratios, and slippage heuristic`,
+      "/dex/new-pairs?chain=all&minLiquidityUsd=5000": `${prices.dexNewPairs} - Freshly created DEX pools with age, liquidity, volume, and risk flags`,
       "/bundle?address=0x...&chain=base": `${prices.bundle} - Pre-trade pack: price, safety, DEX pools, and gas in one call`,
       "/audit?token=0x...&chain=base": `${prices.audit} - Solana + Base token safety/rug audit: liquidity, authorities or honeypot/tax flags, holders, risk level`,
       "/launches?chain=all&minLiquidity=10000": `${prices.launches} - Pre-screened fresh Base & Solana launches: pair age, liquidity, volume, buy/sell ratio, safety flags`,
@@ -101,6 +104,36 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       description: "DexScreener pools sorted by liquidity, with volume, txns, price, FDV, and market cap.",
       params: "address=0x... or q=WETH, optional chain=base | solana | ethereum | bsc | arbitrum | polygon",
       curl: `curl -i "${publicBaseUrl}/dex?address=0x4200000000000000000000000000000000000006&chain=base"`,
+    },
+    {
+      id: "dex-trending",
+      path: "/dex/trending",
+      price: prices.dexTrending,
+      category: "markets",
+      title: "DEX trending pairs",
+      description: "Top surging DEX pairs ranked by 24h/1h volume and transaction activity.",
+      params: "optional chain=base | solana | ethereum | all (default all), limit=10 (max 25)",
+      curl: `curl -i "${publicBaseUrl}/dex/trending?chain=all&limit=10"`,
+    },
+    {
+      id: "dex-liquidity",
+      path: "/dex/liquidity",
+      price: prices.dexLiquidity,
+      category: "markets",
+      title: "DEX liquidity depth",
+      description: "Aggregated pool liquidity for a token, with concentration, buy/sell ratios, and a constant-product slippage heuristic.",
+      params: "token=0x... or Solana mint (address= alias), optional chain, optional tradeSizeUsd=1000",
+      curl: `curl -i "${publicBaseUrl}/dex/liquidity?token=0x4200000000000000000000000000000000000006&chain=base&tradeSizeUsd=1000"`,
+    },
+    {
+      id: "dex-new-pairs",
+      path: "/dex/new-pairs",
+      price: prices.dexNewPairs,
+      category: "markets",
+      title: "DEX new pairs",
+      description: "Freshly created DEX pools with age, liquidity, initial volume, buy/sell counts, and basic risk flags.",
+      params: "optional chain=base | solana | ethereum | all, minLiquidityUsd=5000, limit=10 (max 25)",
+      curl: `curl -i "${publicBaseUrl}/dex/new-pairs?chain=all&minLiquidityUsd=5000&limit=10"`,
     },
     {
       id: "bundle",
@@ -295,7 +328,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
     <section id="mcp">
       <div class="panel">
         <h2>MCP / One-Command Setup</h2>
-        <p class="muted">Plug all 10 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
+        <p class="muted">Plug all 13 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
         <pre>npx -y github:patricfarley22-prog/x402-tools</pre>
         <p class="muted">Free preview works immediately. Paid tools auto-pay Base USDC when <code>X402_BUYER_PRIVATE_KEY</code> is set. <a href="https://github.com/patricfarley22-prog/x402-tools#use-in-cursor--claude-desktop--any-ai-agent-1-command">README setup</a></p>
       </div>
