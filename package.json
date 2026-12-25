@@ -6,9 +6,9 @@
   "type": "module",
   "main": "server.mjs",
   "bin": {
-    "x402-tools": "./mcp/server.mjs",
-    "x402-tools-mcp": "./bin/x402-tools-mcp.mjs",
-    "x402-launchpad-report": "./mcp/server.mjs"
+    "x402-tools": "mcp/server.mjs",
+    "x402-tools-mcp": "bin/x402-tools-mcp.mjs",
+    "x402-launchpad-report": "mcp/server.mjs"
   },
   "files": [
     "LICENSE",
