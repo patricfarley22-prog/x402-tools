@@ -59,6 +59,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
       ["/", "text/html"],
       ["/?format=json", "application/json"],
       ["/preview", "application/json"],
+      ["/health", "application/json"],
       ["/llms.txt", "text/plain"],
       ["/openapi.json", "application/json"],
       ["/.well-known/x402", "application/json"],
@@ -101,6 +102,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.ok(catalog.free.includes("/.well-known/x402"));
     assert.ok(catalog.free.includes("/.well-known/x402.json"));
     assert.ok(catalog.free.includes("/stats"));
+    assert.ok(catalog.free.includes("/health"));
   });
 
   it("OpenAPI and well-known documents cover all 13 paid routes", async () => {
@@ -174,6 +176,9 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.ok(before.paidRoutes);
     assert.ok(before.totals);
     assert.ok(before.cache);
+    assert.equal(typeof before.latency.p50Ms, "number");
+    assert.equal(typeof before.latency.p95Ms, "number");
+    assert.equal(typeof before.latency.samples, "number");
     assert.equal(typeof before.cache.hits, "number");
     assert.equal(typeof before.cache.misses, "number");
     assert.equal(typeof before.cache.entries, "number");
@@ -208,7 +213,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
   it("lists /stats as a free OpenAPI route with contact email and empty security", async () => {
     const spec = await (await fetch(BASE + "/openapi.json")).json();
     assert.equal(spec.info.contact.email, "patric-farley22-enf7tt@mail.grokbot.com");
-    for (const path of ["/", "/preview", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/bazaar-status", "/stats", "/logo.png", "/favicon.ico"]) {
+    for (const path of ["/", "/preview", "/health", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/bazaar-status", "/stats", "/logo.png", "/favicon.ico"]) {
       assert.ok(spec.paths[path], path);
       assert.deepEqual(spec.paths[path].get.security, [], `${path} security`);
     }
@@ -261,6 +266,23 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.match(llms, /GET \/dex\/trending/);
     assert.match(llms, /GET \/dex\/liquidity/);
     assert.match(llms, /GET \/dex\/new-pairs/);
+  });
+
+  it("serves free GET /health without calling upstream APIs", async () => {
+    const started = Date.now();
+    const res = await fetch(BASE + "/health");
+    assert.equal(res.status, 200);
+    assert.ok(Date.now() - started < 2000, "health should stay local and fast");
+    assert.match(res.headers.get("content-type") || "", /application\/json/);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(typeof body.uptimeSeconds, "number");
+    assert.ok(body.uptimeSeconds >= 0);
+    assert.equal(body.version, "1.1.0");
+    assert.equal(body.paidRoutes, 13);
+    assert.equal(typeof body.cache.entries, "number");
+    assert.equal(body.cache.maxEntries, 750);
   });
 
   it("returns 402 for unpaid GET /deep-audit with $0.05 payment requirements", async () => {

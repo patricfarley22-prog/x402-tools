@@ -2,6 +2,7 @@
   "name": "x402-launchpad-report",
   "version": "1.1.0",
   "description": "Patric's x402 Tools: AI agents pay cents of Base USDC for crypto data APIs.",
+  "license": "MIT",
   "type": "module",
   "main": "server.mjs",
   "bin": {

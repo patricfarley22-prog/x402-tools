@@ -3,6 +3,7 @@
 // FREE pages:
 //   GET /          -> HTML storefront for browsers, JSON catalog for machines
 //   GET /preview   -> top 3 launchpads (checks the data works)
+//   GET /health    -> local liveness: uptime, version, paid route count, cache status
 //   GET /check     -> self-test: confirms all paywalls are working
 //   GET /llms.txt  -> machine-readable agent discovery file
 //   GET /openapi.json -> OpenAPI 3.1 spec
@@ -56,7 +57,7 @@ import { auditToken } from "./audit.mjs";
 import { deepAudit } from "./deep-audit.mjs";
 import { listLaunches } from "./launches.mjs";
 import { listNewPairs, listTrending, tokenLiquidity } from "./dex-expand.mjs";
-import { openApiSpec, wellKnownX402 } from "./discovery.mjs";
+import { bazaarDiscoveryConfig, openApiSpec, paidRouteByPath, wellKnownX402 } from "./discovery.mjs";
 import { createFunnelStats, funnelStatsMiddleware, snapshotFunnelStats } from "./stats.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
@@ -80,6 +81,7 @@ const LAUNCHES_PRICE = "$0.02";
 const DEEP_AUDIT_PRICE = "$0.05";
 const PUBLIC_DIR = new URL("./public/", import.meta.url);
 const ADDRESS_FILE = new URL("./payto.txt", import.meta.url);
+const PACKAGE_JSON = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const LLAMA_URL =
   "https://api.llama.fi/overview/fees?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true&dataType=dailyFees";
 const GOPLUS_URL = "https://api.gopluslabs.io/api/v1/token_security/";
@@ -1024,6 +1026,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - OpenAPI: ${PUBLIC_BASE_URL}/openapi.json
 - Well-known: ${PUBLIC_BASE_URL}/.well-known/x402
 - Well-known JSON alias: ${PUBLIC_BASE_URL}/.well-known/x402.json
+- Health: ${PUBLIC_BASE_URL}/health
 - Funnel stats: ${PUBLIC_BASE_URL}/stats
 - Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, GeckoTerminal, RugCheck, public JSON-RPC). No paid API keys.
 - Caching: bounded in-memory TTL (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
@@ -1050,12 +1053,13 @@ Pay by reading the 402 payment-required header, signing an exact USDC payment on
 
 - [GET /](${PUBLIC_BASE_URL}/): HTML storefront for browsers; JSON catalog when Accept: application/json or ?format=json
 - [GET /preview](${PUBLIC_BASE_URL}/preview): free top-3 launchpad preview
+- [GET /health](${PUBLIC_BASE_URL}/health): local liveness JSON with uptimeSeconds, version, paidRoutes, and cache status
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 13 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters and cache hit/miss stats (no PII)
+- [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII)
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
 - [GET /favicon.ico](${PUBLIC_BASE_URL}/favicon.ico): favicon
 - [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): PayAI Bazaar listing count for this payTo
@@ -1081,6 +1085,7 @@ Agents should GET the paid URL, handle HTTP 402, then retry with payment.
     curl -s "${PUBLIC_BASE_URL}/openapi.json"
     curl -s "${PUBLIC_BASE_URL}/.well-known/x402"
     curl -s "${PUBLIC_BASE_URL}/.well-known/x402.json"
+    curl -s "${PUBLIC_BASE_URL}/health"
     curl -s "${PUBLIC_BASE_URL}/stats"
     curl -s "${PUBLIC_BASE_URL}/preview"
 
@@ -1193,6 +1198,25 @@ function sendWellKnownX402(_req, res) {
 app.get("/.well-known/x402", sendWellKnownX402);
 app.get("/.well-known/x402.json", sendWellKnownX402);
 
+app.get("/health", (_req, res) => {
+  const snap = snapshotFunnelStats(funnelStats);
+  const cache = cacheStats();
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json({
+    ok: true,
+    uptimeSeconds: snap.uptimeSeconds,
+    version: PACKAGE_JSON.version,
+    paidRoutes: 13,
+    cache: {
+      entries: cache.entries,
+      maxEntries: cache.maxEntries,
+      hits: cache.hits,
+      misses: cache.misses,
+    },
+  });
+});
+
 app.get("/stats", (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.set("Access-Control-Allow-Origin", "*");
@@ -1262,477 +1286,37 @@ app.get("/check", async (_req, res) => {
   });
 });
 
+function paidRoutePayment(path, price, tags) {
+  const route = paidRouteByPath(path);
+  return {
+    accepts: [{ scheme: "exact", price, network: NETWORK, payTo }],
+    description: route.description,
+    mimeType: "application/json",
+    resource: `https://x402-tools.onrender.com${path}`,
+    serviceName: "Patric's x402 Tools",
+    tags,
+    extensions: {
+      ...declareDiscoveryExtension(bazaarDiscoveryConfig(path)),
+    },
+  };
+}
+
 app.use(
   paymentMiddleware(
     {
-      "GET /report": {
-        accepts: [{ scheme: "exact", price: REPORT_PRICE, network: NETWORK, payTo }],
-        description:
-          "Crypto launchpad fee leaderboard from DefiLlama: top 15 launchpads by 7-day fees, market share, biggest 7-day gainers, and Robinhood Chain launchpads.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/report",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "launchpad", "defillama", "fees", "memecoin"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            output: {
-              example: {
-                report: "Crypto launchpad fee leaderboard",
-                source: "DefiLlama (fees, USD)",
-                generatedAt: "2026-12-21T22:30:00.000Z",
-                launchpadsTracked: 15,
-                totalLaunchpadFees7d: 12345678,
-                top15By7dFees: [{ name: "pump.fun", chains: ["Solana"], fees24h: 904020, fees7d: 7069289, fees30d: 32372041, change7dPct: -6.9, share7dPct: 50.7 }],
-                biggestGainers7d: [{ name: "Pons V3", chains: ["Robinhood Chain"], fees24h: 39135, fees7d: 451851, fees30d: 622397, change7dPct: 174, share7dPct: 3.2 }],
-                robinhoodChainLaunchpads: [],
-                note: "Data only, not financial advice.",
-              },
-            },
-          }),
-        },
-      },
-      "GET /safety": {
-        accepts: [{ scheme: "exact", price: SAFETY_PRICE, network: NETWORK, payTo }],
-        description:
-          "Coin safety check before you buy. Query: ?chain=base|ethereum|bsc|arbitrum|polygon|robinhood&address=0x... Returns PASS/CAUTION/SKIP with reasons: honeypot, buy/sell tax, top-10 holder %, dev wallet %, locked liquidity, owner powers.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/safety",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "token safety", "honeypot", "rug check", "goplus"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { chain: "base", address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
-            inputSchema: {
-              properties: {
-                chain: { type: "string", description: "Chain name", enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "robinhood", "robinhood-chain"] },
-                address: { type: "string", description: "Token contract address (0x...)", pattern: "^0x[a-fA-F0-9]{40}$" },
-              },
-              required: ["chain", "address"],
-            },
-            output: {
-              example: {
-                tool: "Coin safety check",
-                chain: "base",
-                address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-                checkedAt: "2026-12-21T22:30:00.000Z",
-                verdict: "PASS",
-                plainEnglish: "Passed the safety filter. Still do your own research.",
-                redFlags: [],
-                warnings: [],
-                goodSigns: ["Low tax: buy 0%, sell 0%."],
-                stats: { name: "USD Coin", symbol: "USDC", holderCount: 1000000, top10HoldersPct: 15.2, devPct: 0, buyTaxPct: 0, sellTaxPct: 0 },
-                source: "GoPlus Security + Patric's filter",
-                note: "Safety screen only, not financial advice.",
-              },
-            },
-          }),
-        },
-      },
-      "GET /price": {
-        accepts: [{ scheme: "exact", price: PRICE_PRICE, network: NETWORK, payTo }],
-        description:
-          "Token price lookup. Query: ?symbol=ETH|BTC|SOL|USDC|... or ?chain=base|ethereum|bsc|arbitrum|polygon|solana&address=0x... (Solana mint). Returns USD price, 24h change, liquidity, and volume from DefiLlama with DexScreener fallback.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/price",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "price", "token", "defillama", "dexscreener"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { symbol: "ETH" },
-            inputSchema: {
-              properties: {
-                symbol: { type: "string", description: "Ticker such as ETH, BTC, SOL, USDC" },
-                chain: { type: "string", description: "Chain name", enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana"] },
-                address: { type: "string", description: "Token contract or Solana mint address" },
-              },
-            },
-            output: {
-              example: {
-                tool: "Token price lookup",
-                query: { symbol: "ETH" },
-                priceUsd: 1488.23,
-                symbol: "ETH",
-                decimals: null,
-                confidence: 0.999,
-                change24hPct: -2.36,
-                liquidityUsd: null,
-                volume24hUsd: null,
-                source: "DefiLlama Coins",
-                checkedAt: "2026-12-21T22:30:00.000Z",
-                note: "Market data only, not financial advice.",
-              },
-            },
-          }),
-        },
-      },
-      "GET /wallet": {
-        accepts: [{ scheme: "exact", price: WALLET_PRICE, network: NETWORK, payTo }],
-        description:
-          "Wallet security screen. Query: ?chain=base|ethereum|bsc|arbitrum|polygon&address=0x... Returns CLEAN/CAUTION/FLAGGED from GoPlus Address Security: phishing, stealing, blacklist, honeypot links, darkweb, cybercrime, money laundering, sanctions, mixer, fake KYC.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/wallet",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "wallet", "security", "screening", "goplus"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { chain: "base", address: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb" },
-            inputSchema: {
-              properties: {
-                chain: { type: "string", description: "Chain name", enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon"] },
-                address: { type: "string", description: "Wallet address (0x...)", pattern: "^0x[a-fA-F0-9]{40}$" },
-              },
-              required: ["chain", "address"],
-            },
-            output: {
-              example: {
-                tool: "Wallet security screen",
-                chain: "base",
-                address: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
-                verdict: "CLEAN",
-                plainEnglish: "No known security flags from GoPlus. Still do your own research.",
-                flags: [],
-                checkedAt: "2026-12-21T22:30:00.000Z",
-                source: "GoPlus Address Security",
-                note: "Security screen only, not financial advice.",
-              },
-            },
-          }),
-        },
-      },
-      "GET /gas": {
-        accepts: [{ scheme: "exact", price: GAS_PRICE, network: NETWORK, payTo }],
-        description:
-          "EVM gas fee snapshot. Optional query: ?chain=base|ethereum|bsc|arbitrum|polygon|all (default base). Returns gas price in gwei and estimated USD cost of a 21,000-gas transfer and a 150,000-gas swap.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/gas",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "gas", "fees", "rpc", "evm"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { chain: "base" },
-            inputSchema: {
-              properties: {
-                chain: { type: "string", description: "Chain name, or all", enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "all"] },
-              },
-            },
-            output: {
-              example: {
-                tool: "Gas fee snapshot",
-                chain: "base",
-                nativeSymbol: "ETH",
-                nativePriceUsd: 1488.23,
-                gasPriceGwei: 0.006,
-                maxPriorityFeeGwei: 0.001,
-                transfer: { gas: 21000, native: 0.000000126, usd: 0.000188 },
-                swap: { gas: 150000, native: 0.0000009, usd: 0.001339 },
-                source: "public JSON-RPC + DefiLlama",
-                checkedAt: "2026-12-21T22:30:00.000Z",
-                note: "Estimates only, not financial advice.",
-              },
-            },
-          }),
-        },
-      },
-      "GET /dex": {
-        accepts: [{ scheme: "exact", price: DEX_PRICE, network: NETWORK, payTo }],
-        description:
-          "Live DexScreener pool snapshot. Query: ?address=<tokenAddress> or ?q=<query>, optional ?chain=base|solana|ethereum|bsc|arbitrum|polygon. Returns top pools sorted by liquidity with liquidityUsd, volume24hUsd, txns24h (buys, sells, buySellRatio), priceUsd, priceChange24hPct, fdv, marketCap, dexId, pairAddress, and url.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/dex",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "dex", "liquidity", "volume", "dexscreener"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { address: "0x4200000000000000000000000000000000000006", chain: "base" },
-            inputSchema: {
-              properties: {
-                address: { type: "string", description: "Token contract or Solana mint address" },
-                q: { type: "string", description: "Search query such as a token symbol or name" },
-                chain: { type: "string", description: "Optional chain filter", enum: ["base", "solana", "ethereum", "bsc", "arbitrum", "polygon"] },
-              },
-            },
-            output: {
-              example: {
-                tool: "DexScreener pool snapshot",
-                query: { address: "0x4200000000000000000000000000000000000006", q: null, chain: "base" },
-                token: { address: "0x4200000000000000000000000000000000000006", name: "Wrapped Ether", symbol: "WETH" },
-                poolCount: 10,
-                topPools: [{
-                  chainId: "base",
-                  dexId: "uniswap",
-                  pairAddress: "0x0000000000000000000000000000000000000001",
-                  url: "https://dexscreener.com/base/0x0000000000000000000000000000000000000001",
-                  priceUsd: 1488.23,
-                  priceChange24hPct: -2.36,
-                  liquidityUsd: 250631.78,
-                  volume24hUsd: 1200345.12,
-                  txns24h: { buys: 27358, sells: 29591, buySellRatio: 0.9245 },
-                  fdv: 4595278,
-                  marketCap: 7412177,
-                }],
-                source: "DexScreener",
-                checkedAt: "2026-12-21T22:30:00.000Z",
-                note: "Market data only, not financial advice.",
-              },
-            },
-          }),
-        },
-      },
-      "GET /dex/trending": {
-        accepts: [{ scheme: "exact", price: DEX_TRENDING_PRICE, network: NETWORK, payTo }],
-        description:
-          "Top surging DEX pairs ranked by volume and activity. Optional query: ?chain=base|solana|ethereum|all&limit=10. Returns pair address, token symbol/address, chain, DEX, price USD, 24h/1h volume, liquidity, price change, and buy/sell tx counts.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/dex/trending",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "dex", "trending", "volume", "geckoterminal", "dexscreener"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { chain: "all", limit: 10 },
-            inputSchema: {
-              properties: {
-                chain: { type: "string", description: "base, solana, ethereum, or all", enum: ["base", "solana", "ethereum", "all"] },
-                limit: { type: "number", description: "Number of pairs, default 10, max 25" },
-              },
-            },
-            output: {
-              example: {
-                tool: "DEX trending pairs",
-                chain: "all",
-                limit: 10,
-                count: 1,
-                pairs: [{
-                  rank: 1,
-                  pairAddress: "0x0000000000000000000000000000000000000001",
-                  chain: "base",
-                  dex: "uniswap",
-                  tokenSymbol: "WETH",
-                  tokenAddress: "0x4200000000000000000000000000000000000006",
-                  priceUsd: 1488.23,
-                  volume24hUsd: 1200345.12,
-                  volume1hUsd: 84000.5,
-                  liquidityUsd: 250631.78,
-                  priceChange24hPct: -2.36,
-                  txns24h: { buys: 27358, sells: 29591, buySellRatio: 0.9245 },
-                }],
-              },
-            },
-          }),
-        },
-      },
-      "GET /dex/liquidity": {
-        accepts: [{ scheme: "exact", price: DEX_LIQUIDITY_PRICE, network: NETWORK, payTo }],
-        description:
-          "Aggregated DEX liquidity depth for a token. Query: ?token=<address> or ?address=<tokenAddress>, optional chain=base|solana|ethereum, optional tradeSizeUsd=1000. Returns total liquidity, top pools, concentration, buy/sell ratios, and a constant-product slippage heuristic.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/dex/liquidity",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "dex", "liquidity", "slippage", "dexscreener"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { token: "0x4200000000000000000000000000000000000006", chain: "base", tradeSizeUsd: 1000 },
-            inputSchema: {
-              properties: {
-                token: { type: "string", description: "Token contract or Solana mint. address= is accepted as an alias." },
-                address: { type: "string", description: "Alias for token" },
-                chain: { type: "string", description: "base, solana, or ethereum; omit to auto-detect", enum: ["base", "solana", "ethereum"] },
-                tradeSizeUsd: { type: "number", description: "USD trade size for the slippage heuristic, default 1000" },
-              },
-            },
-            output: {
-              example: {
-                tool: "DEX liquidity depth",
-                chain: "base",
-                token: "0x4200000000000000000000000000000000000006",
-                totalLiquidityUsd: 250631.78,
-                liquidityConcentrationPct: 62.5,
-                buySellRatio1h: 1.12,
-                buySellRatio24h: 0.98,
-                slippage: { tradeSizeUsd: 1000, deepestPoolImpactPct: 0.79 },
-              },
-            },
-          }),
-        },
-      },
-      "GET /dex/new-pairs": {
-        accepts: [{ scheme: "exact", price: DEX_NEW_PAIRS_PRICE, network: NETWORK, payTo }],
-        description:
-          "Freshly created DEX pools. Optional query: ?chain=base|solana|ethereum|all&minLiquidityUsd=5000&limit=10. Returns age, liquidity, initial volume, buy/sell counts, and basic risk flags.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/dex/new-pairs",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "dex", "new pairs", "launches", "geckoterminal"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { chain: "all", minLiquidityUsd: 5000, limit: 10 },
-            inputSchema: {
-              properties: {
-                chain: { type: "string", description: "base, solana, ethereum, or all", enum: ["base", "solana", "ethereum", "all"] },
-                minLiquidityUsd: { type: "number", description: "Minimum USD liquidity, default 5000" },
-                limit: { type: "number", description: "Number of pairs, default 10, max 25" },
-              },
-            },
-            output: {
-              example: {
-                tool: "DEX new pairs",
-                chain: "all",
-                minLiquidityUsd: 5000,
-                count: 1,
-                pairs: [{
-                  pairAddress: "0x0000000000000000000000000000000000000001",
-                  chain: "base",
-                  tokenSymbol: "DEMO",
-                  pairAgeHours: 0.4,
-                  liquidityUsd: 12000,
-                  volume24hUsd: 8000,
-                  txns24h: { buys: 40, sells: 12, buySellRatio: 3.3333 },
-                  riskFlags: ["pair_under_1h"],
-                }],
-              },
-            },
-          }),
-        },
-      },
-      "GET /bundle": {
-        accepts: [{ scheme: "exact", price: BUNDLE_PRICE, network: NETWORK, payTo }],
-        description:
-          "One-call pre-trade pack for trading agents. Query: ?address=<tokenAddress>&chain=base (default chain base). Runs price lookup, GoPlus token safety, DexScreener pool liquidity/volume, and EVM gas estimate in parallel. Each section reports its own error if an upstream call fails.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/bundle",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "bundle", "pretrade", "safety", "liquidity", "gas"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { address: "0x4200000000000000000000000000000000000006", chain: "base" },
-            inputSchema: {
-              properties: {
-                address: { type: "string", description: "Token contract address (0x...) or Solana mint" },
-                chain: { type: "string", description: "Chain name, default base", enum: ["base", "solana", "ethereum", "bsc", "arbitrum", "polygon"] },
-              },
-              required: ["address"],
-            },
-            output: {
-              example: {
-                tool: "Pre-trade bundle",
-                chain: "base",
-                address: "0x4200000000000000000000000000000000000006",
-                checkedAt: "2026-12-21T22:30:00.000Z",
-                price: { ok: true, tool: "Token price lookup", priceUsd: 1488.23, symbol: "WETH" },
-                safety: { ok: true, tool: "Coin safety check", verdict: "PASS" },
-                dex: { ok: true, tool: "DexScreener pool snapshot", poolCount: 10 },
-                gas: { ok: true, tool: "Gas fee snapshot", chain: "base", gasPriceGwei: 0.006 },
-                note: "Combined market and safety data only, not financial advice.",
-              },
-            },
-          }),
-        },
-      },
-      "GET /audit": {
-        accepts: [{ scheme: "exact", price: AUDIT_PRICE, network: NETWORK, payTo }],
-        description:
-          "One-shot Solana + Base token safety/rug audit. Query: ?token=<address>&chain=base|solana. If chain is omitted, 0x addresses are treated as Base and base58 mints as Solana. Combines DexScreener liquidity/volume/price/age with GoPlus Token Security on Base or RugCheck on Solana. Returns a plain-language risk summary, mint/freeze or honeypot/tax flags, liquidity, top-holder concentration, and overall risk level.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/audit",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "audit", "rug check", "solana", "base", "safety"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { token: "0x4200000000000000000000000000000000000006", chain: "base" },
-            inputSchema: {
-              properties: {
-                token: { type: "string", description: "Base 0x token address or Solana mint" },
-                chain: { type: "string", description: "base or solana; omit to auto-detect", enum: ["base", "solana"] },
-              },
-              required: ["token"],
-            },
-            output: {
-              example: {
-                tool: "Token safety audit",
-                chain: "base",
-                token: "0x4200000000000000000000000000000000000006",
-                riskLevel: "LOW",
-                summary: "Lower observed risk on Base. This is a screen, not a guarantee. Still do your own research.",
-                flags: { honeypot: false, buyTaxPct: 0, sellTaxPct: 0 },
-                market: { liquidityUsd: 250631.78, volume24hUsd: 1200345.12, pairAgeHours: 8000 },
-              },
-            },
-          }),
-        },
-      },
-      "GET /launches": {
-        accepts: [{ scheme: "exact", price: LAUNCHES_PRICE, network: NETWORK, payTo }],
-        description:
-          "Pre-screened fresh Base and Solana token launches and active boosted pairs from DexScreener. Optional query: ?chain=base|solana|all&minLiquidity=10000. Returns pair age, liquidity, 24h volume, buy/sell ratio, and quick safety flags.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/launches",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "launches", "memecoin", "dexscreener", "base", "solana"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { chain: "all", minLiquidity: 10000 },
-            inputSchema: {
-              properties: {
-                chain: { type: "string", description: "base, solana, or all", enum: ["base", "solana", "all"] },
-                minLiquidity: { type: "number", description: "Minimum USD liquidity, default 10000" },
-              },
-            },
-            output: {
-              example: {
-                tool: "Fresh token launches",
-                chain: "all",
-                minLiquidity: 10000,
-                count: 1,
-                launches: [{
-                  chain: "solana",
-                  symbol: "DEMO",
-                  liquidityUsd: 42000,
-                  volume24hUsd: 180000,
-                  pairAgeHours: 3.2,
-                  txns24h: { buys: 120, sells: 80, buySellRatio: 1.5 },
-                  safetyFlags: ["pair_under_24h", "boosted"],
-                }],
-              },
-            },
-          }),
-        },
-      },
-      "GET /deep-audit": {
-        accepts: [{ scheme: "exact", price: DEEP_AUDIT_PRICE, network: NETWORK, payTo }],
-        description:
-          "Composite token audit for agents. Query: ?token=<address> (or address=) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint. Combines token safety, DEX liquidity/volume/pair health, live price, and holder/launch signals in parallel. Returns verdict, riskScore, riskFlags, summary, and structured sub-sections. Optional upstream failures degrade that section only.",
-        mimeType: "application/json",
-        resource: "https://x402-tools.onrender.com/deep-audit",
-        serviceName: "Patric's x402 Tools",
-        tags: ["crypto", "audit", "composite", "safety", "dex", "price"],
-        extensions: {
-          ...declareDiscoveryExtension({
-            input: { token: "0x4200000000000000000000000000000000000006", chain: "base" },
-            inputSchema: {
-              properties: {
-                token: { type: "string", description: "Token contract or Solana mint. address= is accepted as an alias." },
-                address: { type: "string", description: "Alias for token" },
-                chain: {
-                  type: "string",
-                  description: "Optional chain; omitted to auto-detect 0x as Base or a mint as Solana",
-                  enum: ["base", "solana", "ethereum", "bsc", "arbitrum", "polygon"],
-                },
-              },
-            },
-            output: {
-              example: {
-                tool: "Deep token audit",
-                chain: "base",
-                token: "0x4200000000000000000000000000000000000006",
-                verdict: "PASS",
-                riskScore: 12,
-                riskFlags: [],
-                summary: "Composite screen found lower observed risk on base. Still do your own research.",
-                degraded: false,
-              },
-            },
-          }),
-        },
-      },
+      "GET /report": paidRoutePayment("/report", REPORT_PRICE, ["crypto", "launchpad", "defillama", "fees", "memecoin"]),
+      "GET /safety": paidRoutePayment("/safety", SAFETY_PRICE, ["crypto", "token safety", "honeypot", "rug check", "goplus"]),
+      "GET /price": paidRoutePayment("/price", PRICE_PRICE, ["crypto", "price", "token", "defillama", "dexscreener"]),
+      "GET /wallet": paidRoutePayment("/wallet", WALLET_PRICE, ["crypto", "wallet", "security", "screening", "goplus"]),
+      "GET /gas": paidRoutePayment("/gas", GAS_PRICE, ["crypto", "gas", "fees", "rpc", "evm"]),
+      "GET /dex": paidRoutePayment("/dex", DEX_PRICE, ["crypto", "dex", "liquidity", "volume", "dexscreener"]),
+      "GET /dex/trending": paidRoutePayment("/dex/trending", DEX_TRENDING_PRICE, ["crypto", "dex", "trending", "volume", "geckoterminal", "dexscreener"]),
+      "GET /dex/liquidity": paidRoutePayment("/dex/liquidity", DEX_LIQUIDITY_PRICE, ["crypto", "dex", "liquidity", "slippage", "dexscreener"]),
+      "GET /dex/new-pairs": paidRoutePayment("/dex/new-pairs", DEX_NEW_PAIRS_PRICE, ["crypto", "dex", "new pairs", "launches", "geckoterminal"]),
+      "GET /bundle": paidRoutePayment("/bundle", BUNDLE_PRICE, ["crypto", "bundle", "pretrade", "safety", "liquidity", "gas"]),
+      "GET /audit": paidRoutePayment("/audit", AUDIT_PRICE, ["crypto", "audit", "rug check", "solana", "base", "safety"]),
+      "GET /launches": paidRoutePayment("/launches", LAUNCHES_PRICE, ["crypto", "launches", "memecoin", "dexscreener", "base", "solana"]),
+      "GET /deep-audit": paidRoutePayment("/deep-audit", DEEP_AUDIT_PRICE, ["crypto", "audit", "composite", "safety", "dex", "price"]),
     },
     new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(
       NETWORK,
