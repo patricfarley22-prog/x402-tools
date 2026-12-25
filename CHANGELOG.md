@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0] - 2026-12-25
+
+- Freeze paid routes at 15 and document that `GET /pre-trade` is the flagship endpoint, with `GET /tx` as the companion lookup. New work goes into proving and hardening `/pre-trade`.
+- Add read-only EVM buy/sell simulation inside `GET /pre-trade` via `trade-sim.mjs`. The simulator uses public JSON-RPC `eth_simulateV1` first, then `eth_call` with state overrides, and returns `not_checked` when the public RPC cannot run the check. Solana stays `not_checked`.
+- Attach a backward-compatible `simulation` object to `/pre-trade` with `status`, `method`, `pool`, `can_buy`, `can_sell`, `buy_tax`, `sell_tax`, `buy_gas`, `sell_gas`, and `note`. Existing v1.3.0 fields are unchanged.
+- Fold verified simulation findings into `verdict`: failed buy or sell is `HIGH_RISK`; buy or sell tax `>= 25` or combined tax `>= 30` is `HIGH_RISK`; tax `>= 10` is at least `ELEVATED_RISK`. Unchecked simulation does not fabricate a failure.
+- Keep `LOW_RISK | ELEVATED_RISK | HIGH_RISK | INSUFFICIENT_DATA` ratings and the existing non-advice disclaimer. Paid route count stays 15. Bump the service version to 1.4.0.
+
 ## 1.3.0
 
 - Add a top-level `verdict` object on `GET /pre-trade`: `rating` (`LOW_RISK` | `ELEVATED_RISK` | `HIGH_RISK` | `INSUFFICIENT_DATA`), `confidence`, verifiable on-chain technical `reasons`, and disclaimer `Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety.`

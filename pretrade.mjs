@@ -16,6 +16,7 @@ import {
   snapshotGasOnChain,
   snapshotSolanaFees,
 } from "./onchain.mjs";
+import { notCheckedSimulation, simulateTokenTrade } from "./trade-sim.mjs";
 
 export const SCREEN_NOTE = "Market data and automated on-chain screen only, not financial advice";
 export const VERDICT_DISCLAIMER =
@@ -146,7 +147,7 @@ async function loadGas(chain) {
   return snapshotGasOnChain(chain);
 }
 
-export function buildScreenSummary({ chain, price, liquidity, safety, gas }) {
+export function buildScreenSummary({ chain, price, liquidity, safety, gas, simulation }) {
   const flags = [];
   if (!price?.ok) flags.push(`Price read failed: ${price?.error || "unavailable"}.`);
   else if (price.priceUsd == null) flags.push("No on-chain USD spot price was returned.");
@@ -178,6 +179,14 @@ export function buildScreenSummary({ chain, price, liquidity, safety, gas }) {
     flags.push(`Current gas price is ${gas.gasPriceGwei} gwei.`);
   }
 
+  if (simulation?.status === "checked") {
+    flags.push(
+      `Read-only buy/sell simulation via ${simulation.method}: can_buy=${simulation.can_buy}, can_sell=${simulation.can_sell}, buy_tax=${simulation.buy_tax}, sell_tax=${simulation.sell_tax}.`
+    );
+  } else if (simulation) {
+    flags.push(`Buy/sell simulation was not checked${simulation.note ? `: ${simulation.note}` : "."}`);
+  }
+
   return {
     flags,
     text: flags.join(" "),
@@ -190,7 +199,54 @@ function pushReason(reasons, text) {
   if (value && !reasons.includes(value)) reasons.push(value);
 }
 
-export function buildVerdict({ chain, price, liquidity, safety, gas }) {
+function numericTax(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function applySimulationToVerdict(verdict, simulation) {
+  const reasons = [...(verdict?.reasons || [])];
+  let rating = verdict?.rating || "INSUFFICIENT_DATA";
+
+  if (!simulation || simulation.status === "not_checked") {
+    pushReason(reasons, "Buy/sell simulation was not checked.");
+    return { ...verdict, reasons: reasons.slice(0, 16) };
+  }
+
+  if (simulation.can_buy === false) {
+    rating = "HIGH_RISK";
+    pushReason(reasons, "Simulated buy reverted on-chain.");
+  }
+  if (simulation.can_sell === false) {
+    rating = "HIGH_RISK";
+    pushReason(reasons, "Simulated sell reverted on-chain.");
+  }
+
+  const buyTax = numericTax(simulation.buy_tax);
+  const sellTax = numericTax(simulation.sell_tax);
+  if (buyTax != null) pushReason(reasons, `Simulated buy tax is ${buyTax.toFixed(2)}%.`);
+  if (sellTax != null) pushReason(reasons, `Simulated sell tax is ${sellTax.toFixed(2)}%.`);
+
+  const combined = (buyTax || 0) + (sellTax || 0);
+  if ((sellTax != null && sellTax >= 25) || (buyTax != null && buyTax >= 25) || (buyTax != null && sellTax != null && combined >= 30)) {
+    rating = "HIGH_RISK";
+    pushReason(
+      reasons,
+      `Measured simulated tax is high (buy_tax=${buyTax ?? "n/a"}%, sell_tax=${sellTax ?? "n/a"}%).`
+    );
+  } else if ((sellTax != null && sellTax >= 10) || (buyTax != null && buyTax >= 10)) {
+    if (rating !== "HIGH_RISK") rating = "ELEVATED_RISK";
+    pushReason(
+      reasons,
+      `Measured simulated tax is moderate (buy_tax=${buyTax ?? "n/a"}%, sell_tax=${sellTax ?? "n/a"}%).`
+    );
+  } else if (simulation.can_buy === true && simulation.can_sell === true) {
+    pushReason(reasons, "Simulated buy and sell both succeeded on-chain.");
+  }
+
+  return { ...verdict, rating, reasons: reasons.slice(0, 16) };
+}
+
+export function buildVerdict({ chain, price, liquidity, safety, gas, simulation }) {
   const reasons = [];
   const sectionsOk = [price?.ok, liquidity?.ok, safety?.ok, gas?.ok].filter(Boolean).length;
 
@@ -291,12 +347,15 @@ export function buildVerdict({ chain, price, liquidity, safety, gas }) {
   if (sectionsOk === 4 && rating !== "INSUFFICIENT_DATA") confidence = "high";
   else if (sectionsOk >= 2) confidence = "medium";
 
-  return {
-    rating,
-    confidence,
-    reasons: reasons.slice(0, 12),
-    disclaimer: VERDICT_DISCLAIMER,
-  };
+  return applySimulationToVerdict(
+    {
+      rating,
+      confidence,
+      reasons: reasons.slice(0, 12),
+      disclaimer: VERDICT_DISCLAIMER,
+    },
+    simulation
+  );
 }
 
 export async function preTradeCheck(query) {
@@ -329,6 +388,17 @@ export async function preTradeCheck(query) {
         settleSection("safety", () => loadSafety(chain, token)),
         settleSection("gas", () => loadGas(chain)),
       ]);
+      let simulation;
+      try {
+        simulation = await simulateTokenTrade({
+          chain,
+          address: token,
+          pool: liquidity?.ok ? liquidity.topPools?.[0] || null : null,
+          timeoutMs: 5500,
+        });
+      } catch (err) {
+        simulation = notCheckedSimulation(`Buy/sell simulation was not checked: ${String(err?.message || err)}.`);
+      }
       return {
         tool: "Pre-trade combo",
         chain,
@@ -338,8 +408,9 @@ export async function preTradeCheck(query) {
         liquidity,
         safety,
         gas,
-        screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas }),
-        verdict: buildVerdict({ chain, price, liquidity, safety, gas }),
+        simulation,
+        screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation }),
+        verdict: buildVerdict({ chain, price, liquidity, safety, gas, simulation }),
         sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
         note: SCREEN_NOTE,
       };

@@ -545,6 +545,18 @@ const PRE_TRADE_EXAMPLE = {
     disclaimer:
       "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety.",
   },
+  simulation: {
+    status: "checked",
+    method: "eth_simulateV1",
+    pool: "0xd0b53d9277642d899df5c87a3966a349a798f224",
+    can_buy: true,
+    can_sell: true,
+    buy_tax: 0,
+    sell_tax: 0,
+    buy_gas: 131934,
+    sell_gas: 114238,
+    note: "Read-only V2 buy and sell simulation completed against the discovered pool.",
+  },
   sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
   note: "Market data and automated on-chain screen only, not financial advice",
 };
@@ -1187,7 +1199,7 @@ export const PAID_ROUTES = [
     atomic: "10000",
     summary: "One-shot pre-trade combo",
     description:
-      "Returns price, liquidity, safety, gas, screenSummary, and verdict.rating LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA from public JSON-RPC, Chainlink, and DEX pools. Query: chain, address. Chains: base, ethereum, bsc, arbitrum, polygon, solana. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns price, liquidity, safety, gas, screenSummary, verdict, and read-only buy/sell simulation from public JSON-RPC, Chainlink, and DEX pools. Query: chain, address. Chains: base, ethereum, bsc, arbitrum, polygon, solana. Cost: $0.01 (10000 atomic USDC on Base).",
     supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
     inputExample: { chain: "base", address: "0x4200000000000000000000000000000000000006" },
     inputSchema: obj(
@@ -1211,6 +1223,21 @@ export const PAID_ROUTES = [
         liquidity: obj({ ok: bool("Whether the liquidity section succeeded"), error: str("Section error") }, { additionalProperties: true }),
         safety: obj({ ok: bool("Whether the safety section succeeded"), error: str("Section error") }, { additionalProperties: true }),
         gas: obj({ ok: bool("Whether the gas section succeeded"), error: str("Section error") }, { additionalProperties: true }),
+        simulation: obj(
+          {
+            status: str("checked or not_checked"),
+            method: str("eth_simulateV1, eth_call, or none"),
+            pool: nullable(str("Pool or wrapped-native address used for the simulation")),
+            can_buy: str("true, false, or not_checked"),
+            can_sell: str("true, false, or not_checked"),
+            buy_tax: str("Measured buy tax percent, or not_checked"),
+            sell_tax: str("Measured sell tax percent, or not_checked"),
+            buy_gas: str("Simulated buy gas, or not_checked"),
+            sell_gas: str("Simulated sell gas, or not_checked"),
+            note: str("Factual simulation note"),
+          },
+          { additionalProperties: true }
+        ),
         screenSummary: obj(
           {
             flags: arr(str("Automated on-chain data flag"), "Plain-language flags"),
@@ -1421,7 +1448,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.3.0",
+      version: "1.4.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1478,7 +1505,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.3.0", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.4.0", paidRoutes: 15 },
               },
             },
           },
@@ -1508,7 +1535,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.3.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.4.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {
