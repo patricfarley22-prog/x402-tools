@@ -24,6 +24,8 @@ export function catalogJson({ payTo, network, prices }) {
       "/audit?token=0x...&chain=base": `${prices.audit} - Solana + Base token safety/rug audit: liquidity, authorities or honeypot/tax flags, holders, risk level`,
       "/launches?chain=all&minLiquidity=10000": `${prices.launches} - Pre-screened fresh Base & Solana launches: pair age, liquidity, volume, buy/sell ratio, safety flags`,
       "/deep-audit?token=0x...&chain=base": `${prices.deepAudit} - Composite audit: safety, DEX pair health, live price, holders, and launch signals`,
+      "/pre-trade?chain=base&address=0x...": `${prices.preTrade} - One-call pre-trade combo: price, liquidity, safety, gas, and screenSummary`,
+      "/tx?chain=base&hash=0x...": `${prices.tx} - On-chain transaction status, fee, native value, and ERC-20 Transfer logs`,
     },
     free: ["/", "/preview", "/health", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/stats", "/logo.png", "/favicon.ico", "/bazaar-status"],
     network: network + " (Base mainnet)",
@@ -175,6 +177,26 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       params: "token=0x... or Solana mint (address= alias), optional chain=base | solana | ethereum | bsc | arbitrum | polygon",
       curl: `curl -i "${publicBaseUrl}/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"`,
     },
+    {
+      id: "pre-trade",
+      path: "/pre-trade",
+      price: prices.preTrade,
+      category: "bundle",
+      title: "Pre-trade combo",
+      description: "One call that returns on-chain price, DEX liquidity, safety, gas, and a plain-language screenSummary.",
+      params: "chain=base | ethereum | bsc | arbitrum | polygon | solana, address=0x... or Solana mint",
+      curl: `curl -i "${publicBaseUrl}/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006"`,
+    },
+    {
+      id: "tx",
+      path: "/tx",
+      price: prices.tx,
+      category: "network",
+      title: "Transaction lookup",
+      description: "On-chain status, block or slot, from/to, native value, fee in native units and USD, and ERC-20 Transfer logs.",
+      params: "chain=base | ethereum | bsc | arbitrum | polygon | solana, hash=0x... or Solana signature",
+      curl: `curl -i "${publicBaseUrl}/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"`,
+    },
   ];
 
   const cards = endpoints
@@ -291,12 +313,12 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
           <div>
           <h1>x402-tools — Pay-Per-Call Crypto APIs for AI Agents</h1>
           <p class="tagline">Running a vending machine that only works for robots.</p>
-          <p class="lede">Ten paid GET endpoints. Agents pay a few cents of native USDC on Base, then get JSON back. This page is the live storefront; machines can still request <code>?format=json</code>.</p>
+          <p class="lede">Fifteen paid GET endpoints. Agents pay a few cents of native USDC on Base, then get JSON back. This page is the live storefront; machines can still request <code>?format=json</code>.</p>
           </div>
         </div>
         <div class="pills">
           <span class="pill ok">Base mainnet USDC · ${net}</span>
-          <span class="pill" id="bazaar-pill">PayAI Bazaar · checking…</span>
+          <span class="pill" id="bazaar-pill">CDP Bazaar · checking…</span>
         </div>
       </div>
       <nav class="links">
@@ -328,8 +350,37 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
     <section id="mcp">
       <div class="panel">
         <h2>MCP / One-Command Setup</h2>
-        <p class="muted">Plug all 13 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
+        <p class="muted">Plug all 15 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
         <pre>npx -y x402-tools</pre>
+        <p class="muted">Claude Desktop <code>claude_desktop_config.json</code></p>
+        <pre>{
+  "mcpServers": {
+    "x402-tools": {
+      "command": "npx",
+      "args": ["-y", "x402-tools"]
+    }
+  }
+}</pre>
+        <p class="muted">Cursor <code>.cursor/mcp.json</code></p>
+        <pre>{
+  "mcpServers": {
+    "x402-tools": {
+      "command": "npx",
+      "args": ["-y", "x402-tools"]
+    }
+  }
+}</pre>
+        <p class="muted">Paid Node.js call with <code>@x402/fetch</code>. Set <code>BUYER_PRIVATE_KEY</code> to a Base wallet that holds native USDC. This snippet uses public x402 client libraries.</p>
+        <pre>import { wrapFetchWithPaymentFromConfig } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
+import { privateKeyToAccount } from "viem/accounts";
+
+const account = privateKeyToAccount(process.env.BUYER_PRIVATE_KEY);
+const fetchWithPayment = wrapFetchWithPaymentFromConfig(fetch, {
+  schemes: [{ network: "eip155:8453", client: new ExactEvmScheme(account) }],
+});
+const res = await fetchWithPayment("${base}/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006");
+console.log(await res.json());</pre>
         <p class="muted">Free preview works immediately. Paid tools auto-pay Base USDC when <code>X402_BUYER_PRIVATE_KEY</code> is set. <a href="https://github.com/patricfarley22-prog/x402-tools#use-in-cursor--claude-desktop--any-ai-agent-1-command">README setup</a></p>
       </div>
     </section>
@@ -372,10 +423,10 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
         const res = await fetch("/bazaar-status", { headers: { accept: "application/json" } });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-        if (data.listed > 0) setBazaarPill("PayAI Bazaar · " + data.listed + " listed", "ok");
-        else setBazaarPill("PayAI Bazaar · awaiting first paid call", "wait");
+        if (data.listed > 0) setBazaarPill("CDP Bazaar · " + data.listed + " listed", "ok");
+        else setBazaarPill("CDP Bazaar · awaiting first paid call", "wait");
       } catch (err) {
-        setBazaarPill("PayAI Bazaar · status unavailable", "bad");
+        setBazaarPill("CDP Bazaar · status unavailable", "bad");
       }
     }
 

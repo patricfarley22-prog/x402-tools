@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Add `GET /pre-trade` at `$0.01` (10000 atomic USDC on Base). One call returns on-chain USD price, DEX liquidity, safety screen, gas, and `screenSummary` for `chain` plus token `address` on Base, Ethereum, BSC, Arbitrum, Polygon, and Solana.
+- Add `GET /tx` at `$0.005` (5000 atomic USDC on Base). Returns confirmed/failed/pending status, block or slot, from/to, native value, fee in native units and USD via Chainlink, and decoded ERC-20 Transfer logs from public JSON-RPC.
+- Wire both routes into the x402 paywall, Bazaar discovery metadata, `discovery.mjs`, `llms.txt`, `openapi.json`, the homepage, MCP catalog/server, and `scripts/index-bazaar.mjs`.
+- Add copy-paste 30-second install snippets for Claude Desktop, Cursor, and a Node.js `@x402/fetch` paid call.
+- Document `/stats` latency and payer fields, Render free-tier cold starts, and revenue triggers for an always-on upgrade in `docs/baseline-and-upgrade-triggers.md`.
+- Fix `GET /bazaar-status`, which returned HTTP 502 with `fetchJson is not defined` after the on-chain rewrite. The route now uses native `fetch` against the public Coinbase CDP Bazaar merchant discovery endpoint.
+
 ## 1.1.4
 
 - Lower `GET /price` and `GET /gas` from `$0.01` (10000 atomic USDC) to `$0.002` (2000 atomic USDC on Base `eip155:8453`). The other 11 paid routes keep their previous prices.

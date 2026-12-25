@@ -18,17 +18,37 @@ Agent discovery:
 - [https://x402-tools.onrender.com/health](https://x402-tools.onrender.com/health)
 - [https://x402-tools.onrender.com/stats](https://x402-tools.onrender.com/stats)
 
-## Use in Cursor / Claude Desktop / Any AI Agent (1 Command)
+## 30-second install
 
-Plug all 13 paid endpoints plus free `/preview` into Cursor, Claude Desktop, Windsurf, or any MCP client. The package is published on npm as `x402-tools`.
+Plug all 15 paid endpoints plus free `/preview` into Cursor, Claude Desktop, Windsurf, or any MCP client. The package is published on npm as `x402-tools`.
 
 ```bash
 npx -y x402-tools
 ```
 
-Free `x402_preview` works immediately with zero wallet or key. Paid tools (`x402_report`, `x402_safety`, `x402_price`, `x402_wallet`, `x402_gas`, `x402_dex`, `x402_dex_trending`, `x402_dex_liquidity`, `x402_dex_new_pairs`, `x402_bundle`, `x402_audit`, `x402_launches`, `x402_deep_audit`) return the live `402` payment requirements until you set `X402_BUYER_PRIVATE_KEY` (or `BUYER_PRIVATE_KEY`). With a Base wallet key that holds native USDC, the MCP server pays the x402 v2 challenge and returns JSON.
+Free `x402_preview` works immediately with zero wallet or key. Paid tools (`x402_report`, `x402_safety`, `x402_price`, `x402_wallet`, `x402_gas`, `x402_dex`, `x402_dex_trending`, `x402_dex_liquidity`, `x402_dex_new_pairs`, `x402_bundle`, `x402_audit`, `x402_launches`, `x402_deep_audit`, `x402_pre_trade`, `x402_tx`) return the live `402` payment requirements until you set `X402_BUYER_PRIVATE_KEY` (or `BUYER_PRIVATE_KEY`). With a Base wallet key that holds native USDC, the MCP server pays the x402 v2 challenge and returns JSON.
 
-Cursor / Claude Desktop / Windsurf MCP config:
+### Claude Desktop
+
+Copy into `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "x402-tools": {
+      "command": "npx",
+      "args": ["-y", "x402-tools"],
+      "env": {
+        "X402_BUYER_PRIVATE_KEY": "0xYOUR_BASE_WALLET_PRIVATE_KEY"
+      }
+    }
+  }
+}
+```
+
+### Cursor
+
+Copy into `.cursor/mcp.json`:
 
 ```json
 {
@@ -46,6 +66,26 @@ Cursor / Claude Desktop / Windsurf MCP config:
 
 Omit `env` to try the free preview first. Never commit the private key.
 
+### Node.js paid call with `@x402/fetch`
+
+Minimal paid GET against `/pre-trade`. The same client also works for `/price`. This snippet uses the public `@x402/fetch` and `@x402/evm` packages. It is not a Coinbase product listing.
+
+```js
+import { wrapFetchWithPaymentFromConfig } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
+import { privateKeyToAccount } from "viem/accounts";
+
+const account = privateKeyToAccount(process.env.BUYER_PRIVATE_KEY);
+const fetchWithPayment = wrapFetchWithPaymentFromConfig(fetch, {
+  schemes: [{ network: "eip155:8453", client: new ExactEvmScheme(account) }],
+});
+
+const res = await fetchWithPayment(
+  "https://x402-tools.onrender.com/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006"
+);
+console.log(await res.json());
+```
+
 Local checkout:
 
 ```bash
@@ -53,7 +93,7 @@ node mcp/server.mjs
 node examples/quickstart.mjs
 ```
 
-The quickstart hits free `GET /preview`, lists all 13 paid routes from `GET /.well-known/x402`, and optionally pays `GET /price?symbol=ETH` when `BUYER_PRIVATE_KEY` is set.
+The quickstart hits free `GET /preview`, lists all 15 paid routes from `GET /.well-known/x402`, and optionally pays `GET /price?symbol=ETH` when `BUYER_PRIVATE_KEY` is set.
 
 ## Payment setup
 
@@ -64,7 +104,7 @@ The quickstart hits free `GET /preview`, lists all 13 paid routes from `GET /.we
 | Network | Base mainnet (`eip155:8453`) |
 | Asset | Native USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` |
 | Facilitator | Coinbase CDP Facilitator (primary when `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET` are set). PayAI [https://facilitator.payai.network](https://facilitator.payai.network) is the fallback, and the only facilitator when those variables are unset. |
-| Atomic units | `$0.002` = `2000`, `$0.01` = `10000`, `$0.02` = `20000`, `$0.03` = `30000`, `$0.05` = `50000` |
+| Atomic units | `$0.002` = `2000`, `$0.005` = `5000`, `$0.01` = `10000`, `$0.02` = `20000`, `$0.03` = `30000`, `$0.05` = `50000` |
 
 Unpaid paid-route calls return HTTP 402. The `payment-required` header contains x402 v2 payment requirements. A retry of the same GET with the x402 payment header returns JSON. Paid routes advertise an `https://x402-tools.onrender.com/...` resource URL and `@x402/extensions/bazaar` discovery metadata.
 
@@ -102,6 +142,8 @@ Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries w
 | `GET /audit` | `$0.03` | `token=<address>`, optional `chain=base\|solana` (auto-detects `0x` vs Solana mint) |
 | `GET /launches` | `$0.02` | optional `chain=base\|solana\|all`, `minLiquidity=10000` |
 | `GET /deep-audit` | `$0.05` | `token=<address>` (or `address=`), optional `chain=base\|solana\|ethereum\|bsc\|arbitrum\|polygon` |
+| `GET /pre-trade` | `$0.01` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana`, `address=<token or mint>` |
+| `GET /tx` | `$0.005` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana`, `hash=<tx hash or Solana signature>` |
 
 ### `/report`
 
@@ -155,22 +197,30 @@ Fresh Base DEX pools from on-chain creation logs. Returns token metadata, liquid
 
 Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair health, live price/market metrics, and holder/launch signals in parallel. Returns a top-level `verdict`, `riskScore`, `riskFlags`, and `summary`, plus structured sub-sections. If one optional upstream times out, that section reports the error and the rest of the paid JSON still returns. If core safety and market data are both unavailable, the route returns 5xx and x402 does not settle.
 
+### `/pre-trade`
+
+One-call combo for trading bots. Required query: `chain` and `address`. Runs on-chain USD price, DEX pool/reserve liquidity, safety screen, and chain gas or Solana priority fee in parallel. Returns `price`, `liquidity`, `safety`, `gas`, and `screenSummary`. `screenSummary` is labeled "Market data and automated on-chain screen only, not financial advice".
+
+### `/tx`
+
+On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction hash or Solana signature). Uses public JSON-RPC `eth_getTransactionByHash` plus `eth_getTransactionReceipt` on EVM, or `getTransaction` on Solana. Returns `confirmed`, `failed`, or `pending`, block or slot, from/to, native value, fee in native units and USD via Chainlink, and decoded ERC-20 `Transfer` logs when present.
+
 ## Free endpoints
 
 | Route | Purpose |
 | --- | --- |
 | `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
 | `GET /preview` | Top 3 Chainlink USD asset prices from the on-chain report |
-| `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 13`, facilitator names, and in-memory cache status. Does not call upstream APIs and does not include secrets |
-| `GET /check` | Self-test that all 13 paid routes return 402 and `/llms.txt` is served |
+| `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 15`, facilitator names, and in-memory cache status. Does not call upstream APIs and does not include secrets |
+| `GET /check` | Self-test that all 15 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
-| `GET /.well-known/x402` | x402 discovery document listing all 13 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
+| `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |
-| `GET /bazaar-status` | PayAI Bazaar listing count for this service's `payTo` address |
+| `GET /bazaar-status` | Coinbase CDP Bazaar listing count for this service's `payTo` address, from the public merchant discovery endpoint |
 
 ## curl examples
 
@@ -192,6 +242,8 @@ curl -i "https://x402-tools.onrender.com/bundle?address=0x4200000000000000000000
 curl -i "https://x402-tools.onrender.com/audit?token=0x4200000000000000000000000000000000000006&chain=base"
 curl -i "https://x402-tools.onrender.com/launches?chain=all&minLiquidity=10000"
 curl -i "https://x402-tools.onrender.com/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"
+curl -i "https://x402-tools.onrender.com/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006"
+curl -i "https://x402-tools.onrender.com/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"
 ```
 
 Free routes:
@@ -212,13 +264,15 @@ curl -s "https://x402-tools.onrender.com/bazaar-status"
 
 ## PayAI Bazaar indexing
 
-PayAI lists a resource after a buyer payment carries the bazaar discovery metadata. From a local checkout, index all 13 paid routes with one command:
+PayAI lists a resource after a buyer payment carries the bazaar discovery metadata. From a local checkout, index all 15 paid routes with one command:
 
 ```bash
 BUYER_PRIVATE_KEY=0x... node scripts/index-bazaar.mjs
 ```
 
-Use a Base wallet that holds at least ~$0.30 USDC. The 13 routes cost $0.244 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
+Use a Base wallet that holds at least ~$0.30 USDC. The 15 routes cost $0.259 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
+
+Uptime, `/stats` field meanings, Render free-tier cold starts, and upgrade revenue triggers are documented in [`docs/baseline-and-upgrade-triggers.md`](./docs/baseline-and-upgrade-triggers.md).
 
 ## Local run
 

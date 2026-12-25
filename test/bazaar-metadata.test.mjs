@@ -37,6 +37,8 @@ const PAID_QUERIES = {
   "/audit": "/audit?token=0x4200000000000000000000000000000000000006&chain=base",
   "/launches": "/launches?chain=all&minLiquidity=10000",
   "/deep-audit": "/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base",
+  "/pre-trade": "/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006",
+  "/tx": "/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
 };
 
 let child;
@@ -68,8 +70,8 @@ function assertFactual(text, label) {
 }
 
 describe("Bazaar discovery metadata and factual descriptions", () => {
-  it("declares bazaar metadata and factual descriptions for all 13 paid routes", () => {
-    assert.equal(PAID_ROUTES.length, 13);
+  it("declares bazaar metadata and factual descriptions for all 15 paid routes", () => {
+    assert.equal(PAID_ROUTES.length, 15);
     const spec = openApiSpec({
       publicBaseUrl: "https://x402-tools.onrender.com",
       payTo: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
@@ -105,8 +107,8 @@ describe("Bazaar discovery metadata and factual descriptions", () => {
     }
   });
 
-  it("keeps all 14 MCP tool descriptions factual and priced", () => {
-    assert.equal(TOOLS.length, 14);
+  it("keeps all 16 MCP tool descriptions factual and priced", () => {
+    assert.equal(TOOLS.length, 16);
     for (const tool of TOOLS) {
       assertFactual(tool.description, `${tool.name} description`);
       if (tool.paid) assert.match(tool.description, /^\$0\.\d+ USDC\./);
@@ -143,7 +145,7 @@ describe("live Bazaar metadata on unpaid 402 responses", () => {
     if (child && !child.killed) child.kill("SIGTERM");
   });
 
-  it("advertises method, path inputs, output schema, price, and factual descriptions on all 13 paid routes", async () => {
+  it("advertises method, path inputs, output schema, price, and factual descriptions on all 15 paid routes", async () => {
     const llms = await (await fetch(BASE + "/llms.txt")).text();
     assertFactual(
       llms

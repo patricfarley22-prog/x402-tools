@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { listMcpTools } from "./catalog.mjs";
 import { callTool } from "./client.mjs";
 
-const SERVER_INFO = { name: "x402-tools", version: "1.1.4" };
+const SERVER_INFO = { name: "x402-tools", version: "1.2.0" };
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 function negotiateProtocol(requested) {
@@ -38,7 +38,7 @@ async function handleRequest(message) {
       capabilities: { tools: { listChanged: false } },
       serverInfo: SERVER_INFO,
       instructions:
-        "x402_preview ($0.00 FREE, no wallet required) returns a live preview plus available endpoints and USDC prices. Paid tools return HTTP 402 payment requirements unless X402_BUYER_PRIVATE_KEY or BUYER_PRIVATE_KEY is set. x402_safety ($0.02) returns a token safety screen. x402_audit ($0.03) returns safety plus liquidity. x402_bundle ($0.03) returns price, safety, DEX pools, and gas. x402_deep_audit ($0.05) returns a composite verdict.",
+        "x402_preview ($0.00 FREE, no wallet required) returns a live preview plus available endpoints and USDC prices. Paid tools return HTTP 402 payment requirements unless X402_BUYER_PRIVATE_KEY or BUYER_PRIVATE_KEY is set. x402_pre_trade ($0.01) returns price, liquidity, safety, gas, and screenSummary. x402_tx ($0.005) returns transaction status and Transfer logs. x402_safety ($0.02) returns a token safety screen. x402_deep_audit ($0.05) returns a composite verdict.",
     });
     return;
   }

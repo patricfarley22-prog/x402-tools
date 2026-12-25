@@ -18,6 +18,7 @@ const FORBIDDEN = [
 const RUNTIME_FILES = [
   "server.mjs",
   "audit.mjs",
+  "bazaar.mjs",
   "cache.mjs",
   "dashboard.mjs",
   "deep-audit.mjs",
@@ -26,7 +27,9 @@ const RUNTIME_FILES = [
   "facilitator.mjs",
   "launches.mjs",
   "onchain.mjs",
+  "pretrade.mjs",
   "stats.mjs",
+  "tx.mjs",
   "mcp/catalog.mjs",
   "mcp/client.mjs",
   "mcp/server.mjs",

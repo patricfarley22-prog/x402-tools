@@ -11,7 +11,7 @@
 //   GET /.well-known/x402.json -> same discovery document (.json alias)
 //   GET /stats     -> in-memory unpaid-vs-paid funnel counters
 //   GET /logo.png /favicon.ico -> branding
-//   GET /bazaar-status -> PayAI Bazaar listing count for this payTo
+//   GET /bazaar-status -> Coinbase CDP Bazaar listing count for this payTo
 //
 // PAID pages (USDC on Base mainnet):
 //   GET /report                              $0.01  on-chain Chainlink market snapshot
@@ -27,6 +27,8 @@
 //   GET /audit?token=...&chain=base|solana   $0.03  Solana + Base token safety audit
 //   GET /launches?chain=all&minLiquidity=    $0.02  fresh Base & Solana launches
 //   GET /deep-audit?token=...                $0.05  composite safety, DEX, price, holder, and launch audit
+//   GET /pre-trade?chain=base&address=0x...  $0.01  one-shot price, liquidity, safety, and gas combo
+//   GET /tx?chain=base&hash=0x...            $0.005 on-chain transaction status and Transfer logs
 //
 // Nothing to edit. Double-click the START file for your computer.
 // The first time, it asks for the PUBLIC wallet address that should get paid.
@@ -53,6 +55,8 @@ import {
   withBudget,
 } from "./cache.mjs";
 import { auditToken, judgeBaseAudit } from "./audit.mjs";
+import { preTradeCheck } from "./pretrade.mjs";
+import { txCheck } from "./tx.mjs";
 import { deepAudit } from "./deep-audit.mjs";
 import { listLaunches } from "./launches.mjs";
 import { listNewPairs, listTrending, tokenLiquidity } from "./dex-expand.mjs";
@@ -78,6 +82,7 @@ import {
   buildFacilitatorClients,
   facilitatorStatus,
 } from "./facilitator.mjs";
+import { loadBazaarStatus } from "./bazaar.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
 const PORT = Number(process.env.PORT) || 4021;
@@ -98,6 +103,8 @@ const BUNDLE_PRICE = "$0.03";
 const AUDIT_PRICE = "$0.03";
 const LAUNCHES_PRICE = "$0.02";
 const DEEP_AUDIT_PRICE = "$0.05";
+const PRE_TRADE_PRICE = "$0.01";
+const TX_PRICE = "$0.005";
 const PUBLIC_DIR = new URL("./public/", import.meta.url);
 const ADDRESS_FILE = new URL("./payto.txt", import.meta.url);
 const PACKAGE_JSON = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url), "utf8"));
@@ -625,7 +632,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - Live storefront: ${PUBLIC_BASE_URL}
 - Network: ${NETWORK} (Base mainnet)
 - Asset: native USDC ${USDC_BASE} (6 decimals)
-- Prices: $0.002 = 2000 atomic USDC, $0.01 = 10000 atomic USDC, $0.02 = 20000 atomic USDC, $0.03 = 30000 atomic USDC, $0.05 = 50000 atomic USDC
+- Prices: $0.002 = 2000 atomic USDC, $0.005 = 5000 atomic USDC, $0.01 = 10000 atomic USDC, $0.02 = 20000 atomic USDC, $0.03 = 30000 atomic USDC, $0.05 = 50000 atomic USDC
 - Scheme: exact
 - Facilitator: Coinbase CDP Facilitator on Base mainnet when CDP_API_KEY_ID and CDP_API_KEY_SECRET are set; otherwise ${FACILITATOR_URL}
 - Fallback facilitator: ${FACILITATOR_URL}
@@ -657,6 +664,8 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /audit](${PUBLIC_BASE_URL}/audit): $0.03 (30000 atomic USDC). One-shot Solana + Base token safety audit from RPC and contract reads. Query: token=<address> and optional chain=base|solana (auto-detects 0x vs Solana mint).
 - [GET /launches](${PUBLIC_BASE_URL}/launches): $0.02 (20000 atomic USDC). Fresh Base DEX pools from on-chain creation logs. Optional query: chain=base|solana|all and minLiquidity=10000.
 - [GET /deep-audit](${PUBLIC_BASE_URL}/deep-audit): $0.05 (50000 atomic USDC). Composite on-chain audit: token safety, DEX pool health, live price, and holder/launch signals. Query: token=<address> (or address=) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint.
+- [GET /pre-trade](${PUBLIC_BASE_URL}/pre-trade): $0.01 (10000 atomic USDC). One-call pre-trade combo: on-chain USD price, DEX liquidity, safety screen, gas, and screenSummary. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana and address=<token or mint>.
+- [GET /tx](${PUBLIC_BASE_URL}/tx): $0.005 (5000 atomic USDC). On-chain transaction lookup: status, block or slot, from/to, native value, fee in native units and USD, and ERC-20 Transfer logs. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana and hash=<tx hash or Solana signature>.
 
 ## Free routes
 
@@ -666,12 +675,12 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
-- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 13 paid endpoints
+- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
 - [GET /favicon.ico](${PUBLIC_BASE_URL}/favicon.ico): favicon
-- [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): PayAI Bazaar listing count for this payTo
+- [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): Coinbase CDP Bazaar listing count for this payTo from the public merchant discovery endpoint
 
 ## Example calls
 
@@ -690,6 +699,8 @@ Unpaid GET requests to the paid URLs below return HTTP 402 with x402 payment req
     curl -i "${PUBLIC_BASE_URL}/audit?token=0x4200000000000000000000000000000000000006&chain=base"
     curl -i "${PUBLIC_BASE_URL}/launches?chain=all&minLiquidity=10000"
     curl -i "${PUBLIC_BASE_URL}/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"
+    curl -i "${PUBLIC_BASE_URL}/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006"
+    curl -i "${PUBLIC_BASE_URL}/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"
     curl -s "${PUBLIC_BASE_URL}/llms.txt"
     curl -s "${PUBLIC_BASE_URL}/openapi.json"
     curl -s "${PUBLIC_BASE_URL}/.well-known/x402"
@@ -697,6 +708,42 @@ Unpaid GET requests to the paid URLs below return HTTP 402 with x402 payment req
     curl -s "${PUBLIC_BASE_URL}/health"
     curl -s "${PUBLIC_BASE_URL}/stats"
     curl -s "${PUBLIC_BASE_URL}/preview"
+
+## 30-second install
+
+Claude Desktop claude_desktop_config.json:
+
+    {
+      "mcpServers": {
+        "x402-tools": {
+          "command": "npx",
+          "args": ["-y", "x402-tools"]
+        }
+      }
+    }
+
+Cursor .cursor/mcp.json:
+
+    {
+      "mcpServers": {
+        "x402-tools": {
+          "command": "npx",
+          "args": ["-y", "x402-tools"]
+        }
+      }
+    }
+
+Paid Node.js call with @x402/fetch after setting BUYER_PRIVATE_KEY to a Base wallet that holds native USDC. This example uses the public x402 client libraries. It is not a Coinbase product listing.
+
+    import { wrapFetchWithPaymentFromConfig } from "@x402/fetch";
+    import { ExactEvmScheme } from "@x402/evm/exact/client";
+    import { privateKeyToAccount } from "viem/accounts";
+    const account = privateKeyToAccount(process.env.BUYER_PRIVATE_KEY);
+    const fetchWithPayment = wrapFetchWithPaymentFromConfig(fetch, {
+      schemes: [{ network: "eip155:8453", client: new ExactEvmScheme(account) }],
+    });
+    const res = await fetchWithPayment("${PUBLIC_BASE_URL}/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006");
+    console.log(await res.json());
 
 Market and safety data only. Not financial advice.
 `;
@@ -731,6 +778,8 @@ const catalogPrices = {
   audit: AUDIT_PRICE,
   launches: LAUNCHES_PRICE,
   deepAudit: DEEP_AUDIT_PRICE,
+  preTrade: PRE_TRADE_PRICE,
+  tx: TX_PRICE,
 };
 
 function discoveryContext() {
@@ -744,21 +793,7 @@ function sendPublicFile(res, filename, type) {
 }
 
 async function getBazaarStatus() {
-  return cachedCompute(
-    `bazaar:${payTo}`,
-    async () => {
-      const url = `${FACILITATOR_URL}/discovery/resources?payTo=${encodeURIComponent(payTo)}&limit=20`;
-      const data = await fetchJson(url, 8000);
-      const items = Array.isArray(data.items) ? data.items : [];
-      return {
-        facilitator: FACILITATOR_URL,
-        payTo,
-        listed: Number(data.pagination?.total ?? items.length) || 0,
-        resources: items.map((item) => item.resource).filter(Boolean),
-      };
-    },
-    { ttlMs: CACHE_TTLS.bazaar }
-  );
+  return cachedCompute(`bazaar:${payTo}`, () => loadBazaarStatus(payTo), { ttlMs: CACHE_TTLS.bazaar });
 }
 
 app.get("/", (req, res) => {
@@ -783,7 +818,7 @@ app.get("/bazaar-status", async (_req, res) => {
   try {
     res.json(await getBazaarStatus());
   } catch (e) {
-    res.status(502).json({ error: "Could not reach PayAI Bazaar right now", detail: String(e.message || e) });
+    res.status(502).json({ error: "Could not reach Coinbase CDP Bazaar right now", detail: String(e.message || e) });
   }
 });
 
@@ -817,7 +852,7 @@ app.get("/health", (_req, res) => {
     ok: true,
     uptimeSeconds: snap.uptimeSeconds,
     version: PACKAGE_JSON.version,
-    paidRoutes: 13,
+    paidRoutes: 15,
     facilitators: facilitatorStatus(),
     cache: {
       entries: cache.entries,
@@ -880,12 +915,14 @@ app.get("/check", async (_req, res) => {
     auditPaywall: await test("/audit?token=0x4200000000000000000000000000000000000006&chain=base"),
     launchesPaywall: await test("/launches?chain=all&minLiquidity=10000"),
     deepAuditPaywall: await test("/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"),
+    preTradePaywall: await test("/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006"),
+    txPaywall: await test("/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"),
     llmsTxt: await (async () => {
       try {
         const r = await fetch(base + "/llms.txt");
         const text = await r.text();
         const type = r.headers.get("content-type") || "";
-        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/dex/trending") && text.includes("/dex/liquidity") && text.includes("/dex/new-pairs") && text.includes("/bundle") && text.includes("/audit") && text.includes("/launches") && text.includes("/deep-audit")) {
+        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/dex/trending") && text.includes("/dex/liquidity") && text.includes("/dex/new-pairs") && text.includes("/bundle") && text.includes("/audit") && text.includes("/launches") && text.includes("/deep-audit") && text.includes("/pre-trade") && text.includes("/tx")) {
           return "WORKING (free discovery file)";
         }
         return `NOT WORKING (got ${r.status} ${type})`;
@@ -893,7 +930,7 @@ app.get("/check", async (_req, res) => {
         return `ERROR: ${e.message}`;
       }
     })(),
-    meaning: "If all thirteen paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
+    meaning: "If all fifteen paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
   });
 });
 
@@ -928,6 +965,8 @@ app.use(
       "GET /audit": paidRoutePayment("/audit", AUDIT_PRICE, ["crypto", "audit", "solana", "base", "safety", "onchain"]),
       "GET /launches": paidRoutePayment("/launches", LAUNCHES_PRICE, ["crypto", "launches", "onchain", "base"]),
       "GET /deep-audit": paidRoutePayment("/deep-audit", DEEP_AUDIT_PRICE, ["crypto", "audit", "composite", "safety", "dex", "price"]),
+      "GET /pre-trade": paidRoutePayment("/pre-trade", PRE_TRADE_PRICE, ["crypto", "pretrade", "price", "liquidity", "safety", "gas"]),
+      "GET /tx": paidRoutePayment("/tx", TX_PRICE, ["crypto", "transaction", "receipt", "rpc", "onchain"]),
     },
     new x402ResourceServer(facilitatorClients).register(
       NETWORK,
@@ -1057,6 +1096,24 @@ app.get("/deep-audit", async (req, res) => {
     res.status(status).json(body);
   } catch (e) {
     sendHandlerError(res, e, "Could not complete the deep audit right now");
+  }
+});
+
+app.get("/pre-trade", async (req, res) => {
+  try {
+    const { status, body } = await withBudget(() => preTradeCheck(req.query));
+    res.status(status).json(body);
+  } catch (e) {
+    sendHandlerError(res, e, "Could not build the pre-trade combo right now");
+  }
+});
+
+app.get("/tx", async (req, res) => {
+  try {
+    const { status, body } = await withBudget(() => txCheck(req.query));
+    res.status(status).json(body);
+  } catch (e) {
+    sendHandlerError(res, e, "Could not read the transaction right now");
   }
 });
 
