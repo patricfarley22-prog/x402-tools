@@ -1219,7 +1219,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.1.0",
+      version: "1.1.1",
       description:
         "Pay-per-call crypto APIs for AI agents. Paid GET routes return HTTP 402 until the caller pays native USDC on Base mainnet via x402 v2 and the PayAI facilitator. Free public upstream APIs only.",
       contact: {
@@ -1276,7 +1276,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.1.0", paidRoutes: 13 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.1.1", paidRoutes: 13 },
               },
             },
           },

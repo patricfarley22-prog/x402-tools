@@ -20,10 +20,10 @@ Agent discovery:
 
 ## Use in Cursor / Claude Desktop / Any AI Agent (1 Command)
 
-Plug all 13 paid endpoints plus free `/preview` into Cursor, Claude Desktop, Windsurf, or any MCP client. No npm publish account is required.
+Plug all 13 paid endpoints plus free `/preview` into Cursor, Claude Desktop, Windsurf, or any MCP client. The package is published on npm as `x402-tools`.
 
 ```bash
-npx -y github:patricfarley22-prog/x402-tools
+npx -y x402-tools
 ```
 
 Free `x402_preview` works immediately with zero wallet or key. Paid tools (`x402_report`, `x402_safety`, `x402_price`, `x402_wallet`, `x402_gas`, `x402_dex`, `x402_dex_trending`, `x402_dex_liquidity`, `x402_dex_new_pairs`, `x402_bundle`, `x402_audit`, `x402_launches`, `x402_deep_audit`) return the live `402` payment requirements until you set `X402_BUYER_PRIVATE_KEY` (or `BUYER_PRIVATE_KEY`). With a Base wallet key that holds native USDC, the MCP server pays the x402 v2 challenge and returns JSON.
@@ -35,7 +35,7 @@ Cursor / Claude Desktop / Windsurf MCP config:
   "mcpServers": {
     "x402-tools": {
       "command": "npx",
-      "args": ["-y", "github:patricfarley22-prog/x402-tools"],
+      "args": ["-y", "x402-tools"],
       "env": {
         "X402_BUYER_PRIVATE_KEY": "0xYOUR_BASE_WALLET_PRIVATE_KEY"
       }

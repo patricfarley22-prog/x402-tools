@@ -329,7 +329,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
       <div class="panel">
         <h2>MCP / One-Command Setup</h2>
         <p class="muted">Plug all 13 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
-        <pre>npx -y github:patricfarley22-prog/x402-tools</pre>
+        <pre>npx -y x402-tools</pre>
         <p class="muted">Free preview works immediately. Paid tools auto-pay Base USDC when <code>X402_BUYER_PRIVATE_KEY</code> is set. <a href="https://github.com/patricfarley22-prog/x402-tools#use-in-cursor--claude-desktop--any-ai-agent-1-command">README setup</a></p>
       </div>
     </section>

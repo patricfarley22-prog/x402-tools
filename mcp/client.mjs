@@ -61,7 +61,7 @@ function paymentSetupMessage({ tool, url, paymentRequired, reason }) {
       env: ["X402_BUYER_PRIVATE_KEY", "BUYER_PRIVATE_KEY"],
       note: "Set X402_BUYER_PRIVATE_KEY (or BUYER_PRIVATE_KEY) to a Base wallet private key that holds native USDC. The MCP server then pays the x402 v2 402 challenge automatically and returns the JSON result. Never commit or paste the key into chat.",
       example:
-        "X402_BUYER_PRIVATE_KEY=0x... npx -y github:patricfarley22-prog/x402-tools",
+        "X402_BUYER_PRIVATE_KEY=0x... npx -y x402-tools",
     },
   };
 }
