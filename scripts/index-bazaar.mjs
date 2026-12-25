@@ -19,7 +19,7 @@ What you need:
   - Node 18+
   - A Base mainnet wallet private key in BUYER_PRIVATE_KEY (never commit this)
   - At least ~$0.30 USDC on that wallet
-    (the 13 routes cost $0.26 USDC total: 0.01+0.02+0.01+0.02+0.01+0.01+0.01+0.02+0.02+0.03+0.03+0.02+0.05)
+    (the 13 routes cost $0.244 USDC total: 0.01+0.02+0.002+0.02+0.002+0.01+0.01+0.02+0.02+0.03+0.03+0.02+0.05)
   - Payments settle back to payTo ${PAY_TO}
 
 The script pays:

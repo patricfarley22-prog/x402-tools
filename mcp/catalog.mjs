@@ -49,10 +49,10 @@ export const TOOLS = [
     name: "x402_price",
     paid: true,
     path: "/price",
-    price: "$0.01",
-    atomic: "10000",
+    price: "$0.002",
+    atomic: "2000",
     description:
-      "$0.01 USDC. Returns USD price, 24h change, liquidity, and volume when available. Inputs: ticker symbol, or chain plus token address. Price combined with safety, DEX pools, and gas is returned by x402_bundle.",
+      "$0.002 USDC. Returns USD price, 24h change, liquidity, and volume when available. Inputs: ticker symbol, or chain plus token address. Price combined with safety, DEX pools, and gas is returned by x402_bundle.",
     inputSchema: {
       type: "object",
       properties: {
@@ -93,10 +93,10 @@ export const TOOLS = [
     name: "x402_gas",
     paid: true,
     path: "/gas",
-    price: "$0.01",
-    atomic: "10000",
+    price: "$0.002",
+    atomic: "2000",
     description:
-      "$0.01 USDC. Returns an EVM gas snapshot with gwei and estimated USD cost of a transfer and a swap. Optional input: chain, default base. Gas combined with live price, safety, and DEX pools is returned by x402_bundle.",
+      "$0.002 USDC. Returns an EVM gas snapshot with gwei and estimated USD cost of a transfer and a swap. Optional input: chain, default base. Gas combined with live price, safety, and DEX pools is returned by x402_bundle.",
     inputSchema: {
       type: "object",
       properties: {

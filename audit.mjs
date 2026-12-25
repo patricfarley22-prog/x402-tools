@@ -1,6 +1,6 @@
 // One-shot Solana + Base token safety/rug audit using free public APIs.
 
-import { cachedJson } from "./cache.mjs";
+import { CACHE_TTLS, cachedJson } from "./cache.mjs";
 
 export const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 export const SOLANA_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -287,14 +287,16 @@ export function judgeSolanaAudit(report, pair) {
 
 async function loadDexPairs(chain, token) {
   try {
-    const data = await cachedJson(`${DEX_TOKEN_PAIRS}${encodeURIComponent(chain)}/${encodeURIComponent(token)}`);
+    const data = await cachedJson(`${DEX_TOKEN_PAIRS}${encodeURIComponent(chain)}/${encodeURIComponent(token)}`, {
+      ttlMs: CACHE_TTLS.dex,
+    });
     if (Array.isArray(data)) return data;
     if (Array.isArray(data?.pairs)) return data.pairs;
   } catch {
     // fall through to the multi-chain tokens endpoint
   }
   try {
-    const data = await cachedJson(DEX_TOKENS + encodeURIComponent(token));
+    const data = await cachedJson(DEX_TOKENS + encodeURIComponent(token), { ttlMs: CACHE_TTLS.dex });
     return Array.isArray(data?.pairs) ? data.pairs : [];
   } catch {
     return [];
@@ -311,7 +313,9 @@ export async function auditToken(query) {
   if (chain === "base") {
     const [pairs, goplus] = await Promise.all([
       pairsPromise,
-      cachedJson(GOPLUS_URL + encodeURIComponent(token)).catch((err) => ({ __error: String(err.message || err) })),
+      cachedJson(GOPLUS_URL + encodeURIComponent(token), { ttlMs: CACHE_TTLS.audit }).catch((err) => ({
+        __error: String(err.message || err),
+      })),
     ]);
     const pair = pickBestPair(pairs, "base", token);
     if (goplus && goplus.__error && !pair) {
@@ -341,7 +345,9 @@ export async function auditToken(query) {
 
   const [pairs, report] = await Promise.all([
     pairsPromise,
-    cachedJson(`${RUGCHECK_URL}${encodeURIComponent(token)}/report`).catch((err) => ({ __error: String(err.message || err) })),
+    cachedJson(`${RUGCHECK_URL}${encodeURIComponent(token)}/report`, { ttlMs: CACHE_TTLS.audit }).catch((err) => ({
+      __error: String(err.message || err),
+    })),
   ]);
   const pair = pickBestPair(pairs, "solana", token);
   if (report && report.__error && !pair) {

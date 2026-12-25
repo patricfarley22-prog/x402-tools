@@ -16,9 +16,9 @@
 // PAID pages (USDC on Base mainnet):
 //   GET /report                              $0.01  launchpad fee leaderboard
 //   GET /safety?chain=base&address=0x...     $0.02  coin safety check (your filter)
-//   GET /price?symbol=ETH                    $0.01  token price lookup
+//   GET /price?symbol=ETH                    $0.002 token price lookup
 //   GET /wallet?chain=base&address=0x...     $0.02  wallet security screen
-//   GET /gas?chain=base                      $0.01  EVM gas fee snapshot
+//   GET /gas?chain=base                      $0.002 EVM gas fee snapshot
 //   GET /dex?address=0x...                   $0.01  DexScreener pool snapshot
 //   GET /dex/trending                        $0.01  top surging DEX pairs
 //   GET /dex/liquidity?token=...             $0.02  aggregated token liquidity depth
@@ -72,9 +72,9 @@ const PUBLIC_BASE_URL = "https://x402-tools.onrender.com";
 const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const REPORT_PRICE = "$0.01";
 const SAFETY_PRICE = "$0.02";
-const PRICE_PRICE = "$0.01";
+const PRICE_PRICE = "$0.002";
 const WALLET_PRICE = "$0.02";
-const GAS_PRICE = "$0.01";
+const GAS_PRICE = "$0.002";
 const DEX_PRICE = "$0.01";
 const DEX_TRENDING_PRICE = "$0.01";
 const DEX_LIQUIDITY_PRICE = "$0.02";
@@ -1022,7 +1022,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - Live storefront: ${PUBLIC_BASE_URL}
 - Network: ${NETWORK} (Base mainnet)
 - Asset: native USDC ${USDC_BASE} (6 decimals)
-- Prices: $0.01 = 10000 atomic USDC, $0.02 = 20000 atomic USDC, $0.03 = 30000 atomic USDC, $0.05 = 50000 atomic USDC
+- Prices: $0.002 = 2000 atomic USDC, $0.01 = 10000 atomic USDC, $0.02 = 20000 atomic USDC, $0.03 = 30000 atomic USDC, $0.05 = 50000 atomic USDC
 - Scheme: exact
 - Facilitator: Coinbase CDP Facilitator on Base mainnet when CDP_API_KEY_ID and CDP_API_KEY_SECRET are set; otherwise ${FACILITATOR_URL}
 - Fallback facilitator: ${FACILITATOR_URL}
@@ -1035,7 +1035,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - Health: ${PUBLIC_BASE_URL}/health
 - Funnel stats: ${PUBLIC_BASE_URL}/stats
 - Upstreams: free public APIs only (DefiLlama, GoPlus, DexScreener, GeckoTerminal, RugCheck, public JSON-RPC). No paid API keys.
-- Caching: bounded in-memory TTL (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
+- Caching: bounded in-memory TTL of 60-300 seconds (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
 
 Unpaid GET requests to paid routes return HTTP 402. The payment-required header lists the x402 v2 exact USDC payment on Base. A retry of the same GET with the x402 payment header returns the JSON payload.
 
@@ -1043,9 +1043,9 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 
 - [GET /report](${PUBLIC_BASE_URL}/report): $0.01 (10000 atomic USDC). Launchpad fee leaderboard. No query params.
 - [GET /safety](${PUBLIC_BASE_URL}/safety): $0.02 (20000 atomic USDC). Coin safety check. Query: chain=base|ethereum|bsc|arbitrum|polygon|robinhood and address=0x...
-- [GET /price](${PUBLIC_BASE_URL}/price): $0.01 (10000 atomic USDC). Token price lookup. Query: symbol=ETH or chain=base|ethereum|bsc|arbitrum|polygon|solana plus address.
+- [GET /price](${PUBLIC_BASE_URL}/price): $0.002 (2000 atomic USDC). Token price lookup. Query: symbol=ETH or chain=base|ethereum|bsc|arbitrum|polygon|solana plus address.
 - [GET /wallet](${PUBLIC_BASE_URL}/wallet): $0.02 (20000 atomic USDC). Wallet security screen. Query: chain=base|ethereum|bsc|arbitrum|polygon and address=0x...
-- [GET /gas](${PUBLIC_BASE_URL}/gas): $0.01 (10000 atomic USDC). EVM gas snapshot. Optional query: chain=base|ethereum|bsc|arbitrum|polygon|all (default base).
+- [GET /gas](${PUBLIC_BASE_URL}/gas): $0.002 (2000 atomic USDC). EVM gas snapshot. Optional query: chain=base|ethereum|bsc|arbitrum|polygon|all (default base).
 - [GET /dex](${PUBLIC_BASE_URL}/dex): $0.01 (10000 atomic USDC). DexScreener pool snapshot. Query: address=<tokenAddress> or q=<query>, optional chain=base|solana|ethereum|bsc|arbitrum|polygon.
 - [GET /dex/trending](${PUBLIC_BASE_URL}/dex/trending): $0.01 (10000 atomic USDC). Top surging DEX pairs ranked by volume and activity. Optional query: chain=base|solana|ethereum|all (default all) and limit=10 (max 25).
 - [GET /dex/liquidity](${PUBLIC_BASE_URL}/dex/liquidity): $0.02 (20000 atomic USDC). Aggregated token liquidity depth. Query: token=<address> or address=<tokenAddress>, optional chain=base|solana|ethereum, optional tradeSizeUsd=1000.
@@ -1065,7 +1065,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 13 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII)
+- [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
 - [GET /favicon.ico](${PUBLIC_BASE_URL}/favicon.ico): favicon
 - [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): PayAI Bazaar listing count for this payTo

@@ -64,7 +64,7 @@ The quickstart hits free `GET /preview`, lists all 13 paid routes from `GET /.we
 | Network | Base mainnet (`eip155:8453`) |
 | Asset | Native USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` |
 | Facilitator | Coinbase CDP Facilitator (primary when `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET` are set). PayAI [https://facilitator.payai.network](https://facilitator.payai.network) is the fallback, and the only facilitator when those variables are unset. |
-| Atomic units | `$0.01` = `10000`, `$0.02` = `20000`, `$0.03` = `30000`, `$0.05` = `50000` |
+| Atomic units | `$0.002` = `2000`, `$0.01` = `10000`, `$0.02` = `20000`, `$0.03` = `30000`, `$0.05` = `50000` |
 
 Unpaid paid-route calls return HTTP 402. The `payment-required` header contains x402 v2 payment requirements. A retry of the same GET with the x402 payment header returns JSON. Paid routes advertise an `https://x402-tools.onrender.com/...` resource URL and `@x402/extensions/bazaar` discovery metadata.
 
@@ -83,7 +83,7 @@ Each paid route declares `extensions.bazaar` metadata: HTTP method, path, query 
 
 All market and safety data comes from free public APIs: DefiLlama, GoPlus, DexScreener, GeckoTerminal, RugCheck, and public JSON-RPC. No paid API keys are required.
 
-Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries with LRU eviction, in-flight request deduplication, and stale fallback on later upstream errors. Live price, DEX, and gas data stay cached for 30–60 seconds. Token safety, audit, wallet, and launch data stay cached for 120–300 seconds. Error responses, timeouts, and 4xx/5xx upstreams are never stored. Cached JSON responses include `X-Cache: HIT` or `X-Cache: MISS`. `GET /stats` reports cache hit/miss counters. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller.
+Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries with LRU eviction, in-flight request deduplication, and stale fallback on later upstream errors. Every upstream TTL is in the 60–300 second range. Live price, gas, DEX, trending, and new-pair data stay cached for 60 seconds. Token safety, liquidity, audit, wallet, and launch data stay cached for 180–300 seconds. Error responses, timeouts, and 4xx/5xx upstreams are never stored. Cached JSON responses include `X-Cache: HIT` or `X-Cache: MISS`. `GET /stats` reports cache hit/miss counters. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller.
 
 ## Paid endpoints
 
@@ -91,9 +91,9 @@ Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries w
 | --- | --- | --- |
 | `GET /report` | `$0.01` | none |
 | `GET /safety` | `$0.02` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|robinhood`, `address=0x...` |
-| `GET /price` | `$0.01` | `symbol=ETH` **or** `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana` and `address` |
+| `GET /price` | `$0.002` | `symbol=ETH` **or** `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana` and `address` |
 | `GET /wallet` | `$0.02` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon`, `address=0x...` |
-| `GET /gas` | `$0.01` | optional `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|all` (default `base`) |
+| `GET /gas` | `$0.002` | optional `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|all` (default `base`) |
 | `GET /dex` | `$0.01` | `address=<tokenAddress>` **or** `q=<query>`, optional `chain=base\|solana\|ethereum\|bsc\|arbitrum\|polygon` |
 | `GET /dex/trending` | `$0.01` | optional `chain=base\|solana\|ethereum\|all` (default `all`), `limit=10` (max `25`) |
 | `GET /dex/liquidity` | `$0.02` | `token=<address>` **or** `address=<tokenAddress>`, optional `chain=base\|solana\|ethereum`, optional `tradeSizeUsd=1000` |
@@ -167,7 +167,7 @@ Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair he
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 13 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, cache hit/miss stats, `uptimeSeconds`, and rolling request latency `p50Ms` / `p95Ms`. No PII, IP addresses, or secrets |
+| `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |
 | `GET /bazaar-status` | PayAI Bazaar listing count for this service's `payTo` address |
@@ -218,7 +218,7 @@ PayAI lists a resource after a buyer payment carries the bazaar discovery metada
 BUYER_PRIVATE_KEY=0x... node scripts/index-bazaar.mjs
 ```
 
-Use a Base wallet that holds at least ~$0.30 USDC. The 13 routes cost $0.26 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
+Use a Base wallet that holds at least ~$0.30 USDC. The 13 routes cost $0.244 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
 
 ## Local run
 

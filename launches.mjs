@@ -1,6 +1,6 @@
 // Pre-screened fresh Base & Solana launches / boosted pairs from free DexScreener APIs.
 
-import { cachedJson } from "./cache.mjs";
+import { CACHE_TTLS, cachedJson } from "./cache.mjs";
 
 const BOOSTS_LATEST = "https://api.dexscreener.com/token-boosts/latest/v1";
 const BOOSTS_TOP = "https://api.dexscreener.com/token-boosts/top/v1";
@@ -133,7 +133,7 @@ function bestPairForToken(pairs, chain, address) {
 
 async function loadList(url, source) {
   try {
-    const data = await cachedJson(url, { timeoutMs: 6000 });
+    const data = await cachedJson(url, { timeoutMs: 6000, ttlMs: CACHE_TTLS.launches });
     const items = Array.isArray(data) ? data : Array.isArray(data?.pairs) ? data.pairs : [];
     return items.map((item) => ({ ...item, __source: source }));
   } catch {
@@ -143,7 +143,7 @@ async function loadList(url, source) {
 
 async function loadSearchPairs(query, source) {
   try {
-    const data = await cachedJson(SEARCH_URL + encodeURIComponent(query), { timeoutMs: 6000 });
+    const data = await cachedJson(SEARCH_URL + encodeURIComponent(query), { timeoutMs: 6000, ttlMs: CACHE_TTLS.dex });
     return (Array.isArray(data?.pairs) ? data.pairs : []).map((item) => ({ ...item, __source: source }));
   } catch {
     return [];
@@ -157,7 +157,10 @@ async function loadTokenPairs(addresses) {
   const pages = await Promise.all(
     chunks.map(async (chunk) => {
       try {
-        const data = await cachedJson(TOKENS_URL + chunk.map(encodeURIComponent).join(","), { timeoutMs: 6000 });
+        const data = await cachedJson(TOKENS_URL + chunk.map(encodeURIComponent).join(","), {
+          timeoutMs: 6000,
+          ttlMs: CACHE_TTLS.dex,
+        });
         return Array.isArray(data?.pairs) ? data.pairs : [];
       } catch {
         return [];

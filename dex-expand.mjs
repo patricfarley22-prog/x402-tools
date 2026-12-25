@@ -250,10 +250,16 @@ function geckoIncludeQuery() {
 }
 
 async function loadGecko(path) {
-  return cachedJson(`${GT_BASE}${path}`, {
+  const url = `${GT_BASE}${path}`;
+  const ttlMs = /trending_pools/.test(path)
+    ? CACHE_TTLS.trending
+    : /new_pools/.test(path)
+      ? CACHE_TTLS.newPairs
+      : CACHE_TTLS.dex;
+  return cachedJson(url, {
     headers: GT_HEADERS,
     timeoutMs: 8000,
-    ttlMs: CACHE_TTLS.dex,
+    ttlMs,
   });
 }
 
@@ -509,7 +515,7 @@ export async function listTrending(query = {}) {
           note: "Market data only, not financial advice. Ranked by 24h/1h volume and transaction activity.",
         };
       },
-      { ttlMs: CACHE_TTLS.dex }
+      { ttlMs: CACHE_TTLS.trending }
     );
     return { status: 200, body };
   } catch (err) {
@@ -635,7 +641,7 @@ export async function tokenLiquidity(query = {}) {
           note: "Market data only, not financial advice.",
         };
       },
-      { ttlMs: CACHE_TTLS.dex }
+      { ttlMs: CACHE_TTLS.liquidity }
     );
     return { status: 200, body };
   } catch (err) {
@@ -708,7 +714,7 @@ export async function listNewPairs(query = {}) {
           note: "Fresh pool market data only, not financial advice. Risk flags are liquidity and flow heuristics, not a full audit.",
         };
       },
-      { ttlMs: CACHE_TTLS.dex }
+      { ttlMs: CACHE_TTLS.newPairs }
     );
     return { status: 200, body };
   } catch (err) {

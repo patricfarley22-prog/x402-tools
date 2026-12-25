@@ -4,6 +4,8 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
+export const CACHE_TTL_MIN_MS = 60_000;
+export const CACHE_TTL_MAX_MS = 300_000;
 export const CACHE_TTL_MS = 90_000; // default when a URL has no data-type match
 export const STALE_TTL_MS = 10 * 60_000;
 export const UPSTREAM_TIMEOUT_MS = 10_000;
@@ -11,16 +13,25 @@ export const REQUEST_BUDGET_MS = 12_000;
 export const MAX_CACHE_ENTRIES = 750;
 
 export const CACHE_TTLS = {
-  price: 45_000,
-  dex: 45_000,
-  gas: 30_000,
+  price: 60_000,
+  dex: 60_000,
+  gas: 60_000,
+  trending: 60_000,
+  newPairs: 60_000,
   report: 90_000,
+  liquidity: 180_000,
   safety: 180_000,
   audit: 180_000,
   wallet: 180_000,
   launches: 180_000,
   bazaar: 60_000,
 };
+
+export function clampCacheTtl(ttlMs) {
+  const n = Number(ttlMs);
+  if (!Number.isFinite(n)) return CACHE_TTL_MS;
+  return Math.min(CACHE_TTL_MAX_MS, Math.max(CACHE_TTL_MIN_MS, n));
+}
 
 const store = new Map();
 const inflight = new Map();
@@ -40,6 +51,8 @@ export function ttlForUrl(url) {
   if (/token-boosts|token-profiles|community-takeovers/.test(u)) return CACHE_TTLS.launches;
   if (/gopluslabs\.io\/api\/v1\/address_security/.test(u)) return CACHE_TTLS.wallet;
   if (/gopluslabs\.io|rugcheck\.xyz/.test(u)) return CACHE_TTLS.safety;
+  if (/geckoterminal\.com/.test(u) && /trending_pools/.test(u)) return CACHE_TTLS.trending;
+  if (/geckoterminal\.com/.test(u) && /new_pools/.test(u)) return CACHE_TTLS.newPairs;
   if (/dexscreener\.com|geckoterminal\.com/.test(u)) return CACHE_TTLS.dex;
   if (/coins\.llama\.fi/.test(u)) return CACHE_TTLS.price;
   if (/llama\.fi\/overview/.test(u)) return CACHE_TTLS.report;
@@ -47,7 +60,7 @@ export function ttlForUrl(url) {
   if (/eth_gasprice|maxpriorityfee|mainnet\.base\.org|publicnode\.com|binance\.org|arbitrum\.io/.test(u)) {
     return CACHE_TTLS.gas;
   }
-  return CACHE_TTL_MS;
+  return clampCacheTtl(CACHE_TTL_MS);
 }
 
 function noteHit() {
@@ -142,7 +155,7 @@ async function runFetch(url, { timeoutMs, fetchImpl, headers, method, body }) {
       method: method || "GET",
       headers: {
         accept: "application/json",
-        "user-agent": "x402-tools/1.1",
+        "user-agent": "x402-tools/1.1.4",
         ...(headers || {}),
       },
       body,

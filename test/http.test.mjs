@@ -179,6 +179,13 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(typeof before.latency.p50Ms, "number");
     assert.equal(typeof before.latency.p95Ms, "number");
     assert.equal(typeof before.latency.samples, "number");
+    assert.equal(typeof before.paidLatency.p50Ms, "number");
+    assert.equal(typeof before.paidLatency.p95Ms, "number");
+    assert.equal(typeof before.uniquePayers.allTime, "number");
+    assert.equal(typeof before.uniquePayers.last7d, "number");
+    assert.equal(typeof before.repeatPayers, "number");
+    assert.equal(typeof before.paidCallsByRoute["/price"], "number");
+    assert.match(before.persistenceNote, /Render free tier/);
     assert.equal(typeof before.cache.hits, "number");
     assert.equal(typeof before.cache.misses, "number");
     assert.equal(typeof before.cache.entries, "number");
@@ -258,7 +265,21 @@ describe("HTTP discovery, paywalls, and free routes", () => {
       const amount = String(payload.accepts[0].amount || payload.accepts[0].maxAmountRequired || "");
       assert.ok(amount === atomic || payload.accepts[0].price === price || JSON.stringify(payload).includes(atomic), path);
     }
+    const pricePaywall = await fetch(BASE + "/price?symbol=ETH");
+    assert.equal(pricePaywall.status, 402);
+    const pricePayload = decodePaymentRequired(pricePaywall.headers.get("payment-required"));
+    const priceAmount = String(pricePayload.accepts[0].amount || pricePayload.accepts[0].maxAmountRequired || "");
+    assert.ok(priceAmount === "2000" || pricePayload.accepts[0].price === "$0.002" || JSON.stringify(pricePayload).includes("2000"));
+
+    const gasPaywall = await fetch(BASE + "/gas?chain=base");
+    assert.equal(gasPaywall.status, 402);
+    const gasPayload = decodePaymentRequired(gasPaywall.headers.get("payment-required"));
+    const gasAmount = String(gasPayload.accepts[0].amount || gasPayload.accepts[0].maxAmountRequired || "");
+    assert.ok(gasAmount === "2000" || gasPayload.accepts[0].price === "$0.002" || JSON.stringify(gasPayload).includes("2000"));
+
     const stats = await (await fetch(BASE + "/stats")).json();
+    assert.equal(stats.paidRoutes["/price"].priceUsd, 0.002);
+    assert.equal(stats.paidRoutes["/gas"].priceUsd, 0.002);
     assert.equal(stats.paidRoutes["/dex/trending"].priceUsd, 0.01);
     assert.equal(stats.paidRoutes["/dex/liquidity"].priceUsd, 0.02);
     assert.equal(stats.paidRoutes["/dex/new-pairs"].priceUsd, 0.02);
@@ -279,7 +300,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(body.ok, true);
     assert.equal(typeof body.uptimeSeconds, "number");
     assert.ok(body.uptimeSeconds >= 0);
-    assert.equal(body.version, "1.1.3");
+    assert.equal(body.version, "1.1.4");
     assert.equal(body.facilitators.cdpConfigured, false);
     assert.deepEqual(body.facilitators.facilitators, ["payai"]);
     assert.equal(JSON.stringify(body).includes("CDP_API_KEY"), false);

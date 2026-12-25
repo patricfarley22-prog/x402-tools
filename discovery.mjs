@@ -584,11 +584,11 @@ export const PAID_ROUTES = [
   },
   {
     path: "/price",
-    price: "$0.01",
-    atomic: "10000",
+    price: "$0.002",
+    atomic: "2000",
     summary: "Token price lookup",
     description:
-      "Returns USD price, 24h change, liquidity, volume, symbol, decimals, and confidence from DefiLlama Coins with DexScreener fallback. Query either symbol=ETH|BTC|SOL|USDC|... or chain plus address. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, solana, sol. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns USD price, 24h change, liquidity, volume, symbol, decimals, and confidence from DefiLlama Coins with DexScreener fallback. Query either symbol=ETH|BTC|SOL|USDC|... or chain plus address. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, solana, sol. Cost: $0.002 (2000 atomic USDC on Base).",
     supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
     inputExample: { symbol: "ETH" },
     inputSchema: obj(
@@ -667,11 +667,11 @@ export const PAID_ROUTES = [
   },
   {
     path: "/gas",
-    price: "$0.01",
-    atomic: "10000",
+    price: "$0.002",
+    atomic: "2000",
     summary: "EVM gas snapshot",
     description:
-      "Returns an EVM gas snapshot: gasPriceGwei, maxPriorityFeeGwei, nativeSymbol, nativePriceUsd, and estimated native/USD cost of a 21000-gas transfer and a 150000-gas swap. Optional query chain defaults to base. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, or all. When chain=all, the payload includes a chains object keyed by chain name. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns an EVM gas snapshot: gasPriceGwei, maxPriorityFeeGwei, nativeSymbol, nativePriceUsd, and estimated native/USD cost of a 21000-gas transfer and a 150000-gas swap. Optional query chain defaults to base. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, or all. When chain=all, the payload includes a chains object keyed by chain name. Cost: $0.002 (2000 atomic USDC on Base).",
     supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "all"],
     inputExample: { chain: "base" },
     inputSchema: obj(
@@ -1219,7 +1219,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.1.3",
+      version: "1.1.4",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1276,7 +1276,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.1.3", paidRoutes: 13 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.1.4", paidRoutes: 13 },
               },
             },
           },
@@ -1310,7 +1310,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/stats": freeGet({
         summary: "Unpaid-vs-paid funnel counters",
         description:
-          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, cache hit/miss counters, uptimeSeconds, and rolling request latency p50/p95. No PII, IP addresses, or secrets. Does not affect paywall behavior.",
+          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, unique and repeat payer wallets, paid calls per route, cache hit/miss counters, uptimeSeconds, and rolling request plus paid-call latency p50/p95. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down. Does not affect paywall behavior.",
         responses: { 200: { description: "JSON funnel counters with Cache-Control: no-store" } },
       }),
       "/logo.png": freeGet({

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4
+
+- Lower `GET /price` and `GET /gas` from `$0.01` (10000 atomic USDC) to `$0.002` (2000 atomic USDC on Base `eip155:8453`). The other 11 paid routes keep their previous prices.
+- Expand `GET /stats` with unique payer counts (`allTime`, `last7d`), repeat payers across 2+ UTC days, paid calls per route, paid-call latency `p50Ms`/`p95Ms`, and a `persistenceNote` that Render free-tier stats reset on restart or spin-down.
+- Keep upstream TTL caching in the 60–300 second range with the existing 750-entry LRU bound: 60s for price, gas, DEX, trending, and new pairs; 180s for safety, liquidity, audit, wallet, and launches.
+
 ## 1.1.3
 
 - Settle Base mainnet `exact` payments through the Coinbase CDP Facilitator when `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET` are set, with PayAI as the fallback facilitator.
