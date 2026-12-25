@@ -44,7 +44,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
   before(async () => {
     child = spawn(process.execPath, ["server.mjs"], {
       cwd: new URL("..", import.meta.url).pathname,
-      env: { ...process.env, PORT: String(PORT) },
+      env: { ...process.env, PORT: String(PORT), CDP_API_KEY_ID: "", CDP_API_KEY_SECRET: "" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     await waitForReady();
@@ -279,7 +279,10 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(body.ok, true);
     assert.equal(typeof body.uptimeSeconds, "number");
     assert.ok(body.uptimeSeconds >= 0);
-    assert.equal(body.version, "1.1.2");
+    assert.equal(body.version, "1.1.3");
+    assert.equal(body.facilitators.cdpConfigured, false);
+    assert.deepEqual(body.facilitators.facilitators, ["payai"]);
+    assert.equal(JSON.stringify(body).includes("CDP_API_KEY"), false);
     assert.equal(body.paidRoutes, 13);
     assert.equal(typeof body.cache.entries, "number");
     assert.equal(body.cache.maxEntries, 750);
