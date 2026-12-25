@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { listMcpTools } from "./catalog.mjs";
 import { callTool } from "./client.mjs";
 
-const SERVER_INFO = { name: "x402-tools", version: "1.1.1" };
+const SERVER_INFO = { name: "x402-tools", version: "1.1.2" };
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 function negotiateProtocol(requested) {
@@ -38,7 +38,7 @@ async function handleRequest(message) {
       capabilities: { tools: { listChanged: false } },
       serverInfo: SERVER_INFO,
       instructions:
-        "Free tool x402_preview works immediately. Paid tools return HTTP 402 payment requirements unless X402_BUYER_PRIVATE_KEY or BUYER_PRIVATE_KEY is set.",
+        "Free tool x402_preview ($0.00 FREE, no wallet required) returns a live preview plus available endpoints and USDC prices. Paid tools return HTTP 402 payment requirements unless X402_BUYER_PRIVATE_KEY or BUYER_PRIVATE_KEY is set. Quick token safety: x402_safety ($0.02). Safety + liquidity: x402_audit ($0.03). Pre-trade snapshot: x402_bundle ($0.03). Full composite verdict: x402_deep_audit ($0.05).",
     });
     return;
   }
