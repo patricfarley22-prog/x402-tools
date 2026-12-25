@@ -1,33 +1,23 @@
-// One-shot Solana + Base token safety/rug audit using free public APIs.
+// One-shot Solana + Base token safety audit from public JSON-RPC and on-chain reads.
 
-import { cachedJson } from "./cache.mjs";
+import { CACHE_TTLS, cachedCompute } from "./cache.mjs";
+import {
+  DEAD_ADDRESSES,
+  findTokenPools,
+  inspectEvmToken,
+  inspectSolanaMint,
+  isEvmAddress,
+  isSolanaAddress,
+} from "./onchain.mjs";
 
+export { isEvmAddress, isSolanaAddress };
 export const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 export const SOLANA_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-
-const GOPLUS_URL = "https://api.gopluslabs.io/api/v1/token_security/8453?contract_addresses=";
-const RUGCHECK_URL = "https://api.rugcheck.xyz/v1/tokens/";
-const DEX_TOKEN_PAIRS = "https://api.dexscreener.com/token-pairs/v1/";
-const DEX_TOKENS = "https://api.dexscreener.com/latest/dex/tokens/";
-
-const DEAD = new Set([
-  "0x0000000000000000000000000000000000000000",
-  "0x000000000000000000000000000000000000dead",
-]);
 
 const num = (v) => {
   const n = typeof v === "string" ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : 0;
 };
-const pct = (v) => Math.round(num(v) * 1000) / 10;
-const yes = (v) => String(v) === "1";
-
-export function isEvmAddress(address) {
-  return ADDRESS_RE.test(String(address || ""));
-}
-export function isSolanaAddress(address) {
-  return SOLANA_RE.test(String(address || ""));
-}
 
 export function detectAuditChain(token, chainRaw) {
   const tokenRaw = String(token || "").trim();
@@ -56,21 +46,18 @@ export function detectAuditChain(token, chainRaw) {
   return { chain: alias, token: tokenRaw, autoDetected: false };
 }
 
-function pickBestPair(pairs, chain, token) {
-  const list = Array.isArray(pairs) ? pairs : [];
-  const same = (a, b) => {
-    const left = String(a || "");
-    const right = String(b || "");
-    if (left.startsWith("0x") || right.startsWith("0x")) return left.toLowerCase() === right.toLowerCase();
-    return left === right;
-  };
-  const onChain = list.filter((p) => String(p.chainId || "").toLowerCase() === chain);
-  const involved = onChain.filter(
-    (p) => same(p.baseToken?.address, token) || same(p.quoteToken?.address, token)
-  );
-  const pool = (involved.length ? involved : onChain).slice();
-  pool.sort((a, b) => num(b.liquidity?.usd) - num(a.liquidity?.usd));
-  return pool[0] || null;
+function riskFromFlags(redFlags, warnings) {
+  if (redFlags.length >= 3) return "CRITICAL";
+  if (redFlags.length) return "HIGH";
+  if (warnings.length) return "MEDIUM";
+  return "LOW";
+}
+
+function summaryFor(level, chain) {
+  if (level === "CRITICAL") return `Automated on-chain data screen for ${chain}: multiple risk signals. Not financial or investment advice.`;
+  if (level === "HIGH") return `Automated on-chain data screen for ${chain}: at least one serious safety flag. Not financial or investment advice.`;
+  if (level === "MEDIUM") return `Automated on-chain data screen for ${chain}: warnings need a closer look. Not financial or investment advice.`;
+  return `Automated on-chain data screen for ${chain}: lower observed risk. Not financial or investment advice.`;
 }
 
 export function marketFromPair(pair) {
@@ -89,89 +76,54 @@ export function marketFromPair(pair) {
       marketCap: null,
     };
   }
-  const created = typeof pair.pairCreatedAt === "number" ? pair.pairCreatedAt : null;
-  const buys = num(pair.txns?.h24?.buys);
-  const sells = num(pair.txns?.h24?.sells);
   return {
     pairAddress: pair.pairAddress || null,
     dexId: pair.dexId || null,
     url: pair.url || null,
-    priceUsd: pair.priceUsd != null && pair.priceUsd !== "" ? num(pair.priceUsd) : null,
-    liquidityUsd: num(pair.liquidity?.usd) || null,
-    volume24hUsd: num(pair.volume?.h24) || null,
-    pairAgeHours: created ? Math.round(((Date.now() - created) / 3_600_000) * 10) / 10 : null,
-    pairCreatedAt: created ? new Date(created).toISOString() : null,
-    txns24h: {
-      buys,
-      sells,
-      buySellRatio: sells > 0 ? Math.round((buys / sells) * 10000) / 10000 : null,
-    },
+    priceUsd: pair.priceUsd ?? null,
+    liquidityUsd: pair.liquidityUsd ?? null,
+    volume24hUsd: pair.volume24hUsd ?? null,
+    pairAgeHours: pair.pairAgeHours ?? null,
+    pairCreatedAt: pair.pairCreatedAt ?? null,
+    txns24h: pair.txns24h || { buys: 0, sells: 0, buySellRatio: null },
     fdv: pair.fdv ?? null,
     marketCap: pair.marketCap ?? null,
-    baseToken: pair.baseToken
-      ? { address: pair.baseToken.address || null, name: pair.baseToken.name || null, symbol: pair.baseToken.symbol || null }
-      : null,
-    quoteToken: pair.quoteToken
-      ? { address: pair.quoteToken.address || null, name: pair.quoteToken.name || null, symbol: pair.quoteToken.symbol || null }
-      : null,
+    baseToken: pair.baseToken || null,
+    quoteToken: pair.quoteToken || null,
   };
 }
 
-function riskFromFlags(redFlags, warnings) {
-  if (redFlags.length >= 3) return "CRITICAL";
-  if (redFlags.length) return "HIGH";
-  if (warnings.length) return "MEDIUM";
-  return "LOW";
-}
-
-function summaryFor(level, chain) {
-  if (level === "CRITICAL") return `Critical risk on ${chain}: multiple rug or honeypot signals. Do not trade.`;
-  if (level === "HIGH") return `High risk on ${chain}: at least one serious safety flag. Skip unless you fully understand the risk.`;
-  if (level === "MEDIUM") return `Medium risk on ${chain}: no deal-breaker, but warnings need a closer look.`;
-  return `Lower observed risk on ${chain}. This is a screen, not a guarantee. Still do your own research.`;
-}
-
-export function judgeBaseAudit(goplus, pair) {
-  const t = goplus || {};
+export function judgeBaseAudit(inspection, pair) {
+  const t = inspection || {};
   const redFlags = [];
   const warnings = [];
   const goodSigns = [];
 
-  if (yes(t.is_honeypot)) redFlags.push("Honeypot: selling may be blocked.");
-  if (yes(t.cannot_sell_all)) redFlags.push("Holders cannot sell their whole bag.");
-  const buyTax = pct(t.buy_tax);
-  const sellTax = pct(t.sell_tax);
-  if (sellTax > 10 || buyTax > 10) redFlags.push(`High tax: buy ${buyTax}%, sell ${sellTax}%.`);
-  else if (sellTax > 5 || buyTax > 5) warnings.push(`Tax: buy ${buyTax}%, sell ${sellTax}%.`);
-  else if (t.buy_tax !== undefined || t.sell_tax !== undefined) goodSigns.push(`Low tax: buy ${buyTax}%, sell ${sellTax}%.`);
+  if (!t.bytecodeSize) redFlags.push("No contract bytecode at this address.");
+  else goodSigns.push(`Contract bytecode size is ${t.bytecodeSize} bytes.`);
 
-  if (yes(t.hidden_owner)) redFlags.push("Hidden owner.");
-  if (yes(t.can_take_back_ownership)) redFlags.push("Owner can take back control.");
-  if (yes(t.slippage_modifiable)) redFlags.push("Owner can change the tax.");
-  if (yes(t.transfer_pausable)) warnings.push("Owner can pause trading.");
-  if (yes(t.is_blacklisted)) warnings.push("Has a blacklist.");
-  if (yes(t.is_mintable)) warnings.push("More tokens can be minted.");
-  if (yes(t.is_proxy)) warnings.push("Upgradeable proxy contract.");
-  if (t.is_open_source !== undefined && !yes(t.is_open_source)) redFlags.push("Contract code is not verified.");
+  if (t.mintSelector) warnings.push("Bytecode contains a mint selector.");
+  else goodSigns.push("No common mint selector found in bytecode.");
+  if (t.pauseSelector) warnings.push("Bytecode contains a pause selector.");
+  if (t.blacklistSelector) warnings.push("Bytecode contains a blacklist selector.");
+  if (t.setFeeSelector) warnings.push("Bytecode contains a fee or tax setter selector.");
+  if (t.selfdestruct) warnings.push("Bytecode contains a SELFDESTRUCT opcode.");
+  if (t.delegatecall) warnings.push("Bytecode contains a DELEGATECALL opcode.");
+  if (t.proxy) warnings.push("Upgradeable or minimal proxy pattern detected.");
+  else goodSigns.push("No EIP-1967 or EIP-1167 proxy pattern detected.");
 
-  const holders = Array.isArray(t.holders) ? t.holders : [];
-  const realHolders = holders.filter(
-    (h) => !DEAD.has(String(h.address || "").toLowerCase()) && !yes(h.is_locked)
-  );
-  const top10 = Math.round(realHolders.slice(0, 10).reduce((s, h) => s + num(h.percent), 0) * 1000) / 10;
-  if (holders.length) {
-    if (top10 > 50) redFlags.push(`Top 10 wallets hold ${top10}%.`);
-    else if (top10 > 30) warnings.push(`Top 10 wallets hold ${top10}%.`);
-    else goodSigns.push(`Top 10 wallets hold ${top10}%.`);
-  }
+  if (t.ownerRenounced) goodSigns.push("Owner is renounced or set to a dead address.");
+  else if (t.owner) warnings.push(`Owner is still set to ${t.owner}.`);
 
   const market = marketFromPair(pair);
   if (market.liquidityUsd != null && market.liquidityUsd < 10000) {
-    redFlags.push(`Thin liquidity: $${Math.round(market.liquidityUsd)}.`);
+    redFlags.push(`Thin on-chain liquidity: $${Math.round(market.liquidityUsd)}.`);
   } else if (market.liquidityUsd != null && market.liquidityUsd < 25000) {
-    warnings.push(`Modest liquidity: $${Math.round(market.liquidityUsd)}.`);
+    warnings.push(`Modest on-chain liquidity: $${Math.round(market.liquidityUsd)}.`);
   } else if (market.liquidityUsd != null) {
-    goodSigns.push(`Liquidity about $${Math.round(market.liquidityUsd)}.`);
+    goodSigns.push(`On-chain liquidity about $${Math.round(market.liquidityUsd)}.`);
+  } else {
+    warnings.push("No Uniswap/Aerodrome pool liquidity was found for this token.");
   }
 
   const riskLevel = riskFromFlags(redFlags, warnings);
@@ -179,126 +131,75 @@ export function judgeBaseAudit(goplus, pair) {
     riskLevel,
     summary: summaryFor(riskLevel, "Base"),
     flags: {
-      honeypot: yes(t.is_honeypot),
-      cannotSellAll: yes(t.cannot_sell_all),
-      buyTaxPct: t.buy_tax !== undefined ? buyTax : null,
-      sellTaxPct: t.sell_tax !== undefined ? sellTax : null,
-      mintable: yes(t.is_mintable),
-      hiddenOwner: yes(t.hidden_owner),
-      proxy: yes(t.is_proxy),
-      openSource: t.is_open_source === undefined ? null : yes(t.is_open_source),
+      mintable: Boolean(t.mintSelector),
+      pausable: Boolean(t.pauseSelector),
+      blacklist: Boolean(t.blacklistSelector),
+      feeSetter: Boolean(t.setFeeSelector),
+      selfdestruct: Boolean(t.selfdestruct),
+      delegatecall: Boolean(t.delegatecall),
+      proxy: Boolean(t.proxy),
+      ownerRenounced: t.ownerRenounced,
+      bytecodeSize: t.bytecodeSize ?? null,
     },
     holders: {
-      holderCount: t.holder_count ? Number(t.holder_count) : null,
-      top10HoldersPct: holders.length ? top10 : null,
-      topHolders: realHolders.slice(0, 5).map((h) => ({
-        address: h.address || null,
-        percent: Math.round(num(h.percent) * 1000) / 10,
-        locked: yes(h.is_locked),
-      })),
+      holderCount: null,
+      top10HoldersPct: null,
+      topHolders: [],
     },
     redFlags,
     warnings,
     goodSigns,
     market,
     token: {
-      name: t.token_name || pair?.baseToken?.name || null,
-      symbol: t.token_symbol || pair?.baseToken?.symbol || null,
+      name: t.name || pair?.baseToken?.name || null,
+      symbol: t.symbol || pair?.baseToken?.symbol || null,
     },
   };
 }
 
-export function judgeSolanaAudit(report, pair) {
-  const r = report || {};
+export function judgeSolanaAudit(mintInfo) {
+  const r = mintInfo || {};
   const redFlags = [];
   const warnings = [];
   const goodSigns = [];
 
-  const mintAuthority = r.mintAuthority ?? r.token?.mintAuthority ?? null;
-  const freezeAuthority = r.freezeAuthority ?? r.token?.freezeAuthority ?? null;
-  if (mintAuthority) redFlags.push("Mint authority is still set; supply can increase.");
+  if (r.mintAuthority) redFlags.push("Mint authority is still set; supply can increase.");
   else goodSigns.push("Mint authority is revoked.");
-  if (freezeAuthority) redFlags.push("Freeze authority is still set; accounts can be frozen.");
+  if (r.freezeAuthority) redFlags.push("Freeze authority is still set; accounts can be frozen.");
   else goodSigns.push("Freeze authority is revoked.");
+  if (r.isInitialized === false) redFlags.push("Mint account is not initialized.");
 
-  const score = typeof r.score_normalised === "number" ? r.score_normalised : null;
-  if (score != null) {
-    if (score >= 70) redFlags.push(`RugCheck normalised score is ${score} (high risk).`);
-    else if (score >= 40) warnings.push(`RugCheck normalised score is ${score}.`);
-    else goodSigns.push(`RugCheck normalised score is ${score}.`);
-  }
-
-  const risks = Array.isArray(r.risks) ? r.risks : [];
-  for (const risk of risks) {
-    const label = risk.description || risk.name || "RugCheck risk";
-    if (String(risk.level || "").toLowerCase() === "danger") redFlags.push(label);
-    else warnings.push(label);
-  }
-
-  const holders = Array.isArray(r.topHolders) ? r.topHolders : [];
-  const top10 = Math.round(holders.slice(0, 10).reduce((s, h) => s + num(h.pct), 0) * 10) / 10;
-  if (holders.length) {
+  const top10 = r.top10HoldersPct;
+  if (typeof top10 === "number") {
     if (top10 > 50) redFlags.push(`Top 10 holders own ${top10}%.`);
     else if (top10 > 30) warnings.push(`Top 10 holders own ${top10}%.`);
     else goodSigns.push(`Top 10 holders own ${top10}%.`);
   }
-
-  const market = marketFromPair(pair);
-  const liquidityUsd = market.liquidityUsd ?? (typeof r.totalMarketLiquidity === "number" ? r.totalMarketLiquidity : null);
-  if (liquidityUsd != null && liquidityUsd < 10000) redFlags.push(`Thin liquidity: $${Math.round(liquidityUsd)}.`);
-  else if (liquidityUsd != null && liquidityUsd < 25000) warnings.push(`Modest liquidity: $${Math.round(liquidityUsd)}.`);
-  else if (liquidityUsd != null) goodSigns.push(`Liquidity about $${Math.round(liquidityUsd)}.`);
-
-  if (market.liquidityUsd == null && liquidityUsd != null) market.liquidityUsd = liquidityUsd;
-  if (market.priceUsd == null && typeof r.price === "number") market.priceUsd = r.price;
 
   const riskLevel = riskFromFlags(redFlags, warnings);
   return {
     riskLevel,
     summary: summaryFor(riskLevel, "Solana"),
     flags: {
-      mintAuthority,
-      freezeAuthority,
-      mintAuthorityActive: Boolean(mintAuthority),
-      freezeAuthorityActive: Boolean(freezeAuthority),
-      rugcheckScore: typeof r.score === "number" ? r.score : null,
-      rugcheckScoreNormalised: score,
-      mutableMetadata: r.tokenMeta?.mutable ?? null,
+      mintAuthority: r.mintAuthority ?? null,
+      freezeAuthority: r.freezeAuthority ?? null,
+      mintAuthorityActive: Boolean(r.mintAuthority),
+      freezeAuthorityActive: Boolean(r.freezeAuthority),
+      decimals: r.decimals ?? null,
+      supply: r.supply ?? null,
+      isInitialized: r.isInitialized ?? null,
     },
     holders: {
-      holderCount: typeof r.totalHolders === "number" ? r.totalHolders : null,
-      top10HoldersPct: holders.length ? top10 : null,
-      topHolders: holders.slice(0, 5).map((h) => ({
-        address: h.owner || h.address || null,
-        percent: Math.round(num(h.pct) * 10) / 10,
-        insider: Boolean(h.insider),
-      })),
+      holderCount: null,
+      top10HoldersPct: typeof top10 === "number" ? top10 : null,
+      topHolders: Array.isArray(r.holders) ? r.holders.slice(0, 5) : [],
     },
     redFlags,
     warnings,
     goodSigns,
-    market,
-    token: {
-      name: r.tokenMeta?.name || pair?.baseToken?.name || null,
-      symbol: r.tokenMeta?.symbol || pair?.baseToken?.symbol || null,
-    },
+    market: marketFromPair(null),
+    token: { name: null, symbol: null },
   };
-}
-
-async function loadDexPairs(chain, token) {
-  try {
-    const data = await cachedJson(`${DEX_TOKEN_PAIRS}${encodeURIComponent(chain)}/${encodeURIComponent(token)}`);
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.pairs)) return data.pairs;
-  } catch {
-    // fall through to the multi-chain tokens endpoint
-  }
-  try {
-    const data = await cachedJson(DEX_TOKENS + encodeURIComponent(token));
-    return Array.isArray(data?.pairs) ? data.pairs : [];
-  } catch {
-    return [];
-  }
 }
 
 export async function auditToken(query) {
@@ -306,63 +207,48 @@ export async function auditToken(query) {
   if (detected.error) return { status: detected.status, body: { error: detected.error, supportedChains: detected.supportedChains } };
 
   const { chain, token, autoDetected } = detected;
-  const pairsPromise = loadDexPairs(chain, token);
-
-  if (chain === "base") {
-    const [pairs, goplus] = await Promise.all([
-      pairsPromise,
-      cachedJson(GOPLUS_URL + encodeURIComponent(token)).catch((err) => ({ __error: String(err.message || err) })),
-    ]);
-    const pair = pickBestPair(pairs, "base", token);
-    if (goplus && goplus.__error && !pair) {
-      return { status: 502, body: { error: "Could not reach GoPlus or DexScreener right now", detail: goplus.__error } };
-    }
-    const result = goplus && goplus.result ? goplus.result : {};
-    const t = result[token.toLowerCase()] || result[token] || null;
-    if (!t && !pair) {
-      return { status: 404, body: { error: "No audit data for this Base token yet.", chain, token } };
-    }
-    const judged = judgeBaseAudit(t || {}, pair);
-    return {
-      status: 200,
-      body: {
-        tool: "Token safety audit",
-        chain,
-        token,
-        autoDetected,
-        checkedAt: new Date().toISOString(),
-        ...judged,
-        sources: ["DexScreener", t ? "GoPlus Token Security" : null].filter(Boolean),
-        upstreamErrors: goplus && goplus.__error ? { goplus: goplus.__error } : undefined,
-        note: "Safety screen only, not financial advice.",
+  try {
+    const body = await cachedCompute(
+      `audit:${chain}:${chain === "solana" ? token : token.toLowerCase()}`,
+      async () => {
+        if (chain === "base") {
+          const inspection = await inspectEvmToken("base", token);
+          const pair = inspection.pools?.[0] || (await findTokenPools("base", token.toLowerCase()))[0] || null;
+          const judged = judgeBaseAudit(inspection, pair);
+          return {
+            tool: "Token safety audit",
+            chain,
+            token,
+            autoDetected,
+            checkedAt: new Date().toISOString(),
+            ...judged,
+            sources: ["public JSON-RPC", "on-chain bytecode", "Uniswap/Aerodrome pools"],
+            note: "Automated on-chain data screen only, not financial or investment advice.",
+          };
+        }
+        const mintInfo = await inspectSolanaMint(token);
+        const judged = judgeSolanaAudit(mintInfo);
+        return {
+          tool: "Token safety audit",
+          chain,
+          token,
+          autoDetected,
+          checkedAt: new Date().toISOString(),
+          ...judged,
+          sources: ["Solana JSON-RPC getAccountInfo", "Solana JSON-RPC getTokenLargestAccounts"],
+          note: "Automated on-chain data screen only, not financial or investment advice.",
+        };
       },
-    };
+      { ttlMs: CACHE_TTLS.audit }
+    );
+    return { status: 200, body };
+  } catch (err) {
+    if (err && err.status === 404) {
+      return { status: 404, body: { error: err.message, chain, token } };
+    }
+    return { status: 502, body: { error: "Could not read on-chain token data right now", detail: String(err.message || err) } };
   }
-
-  const [pairs, report] = await Promise.all([
-    pairsPromise,
-    cachedJson(`${RUGCHECK_URL}${encodeURIComponent(token)}/report`).catch((err) => ({ __error: String(err.message || err) })),
-  ]);
-  const pair = pickBestPair(pairs, "solana", token);
-  if (report && report.__error && !pair) {
-    return { status: 502, body: { error: "Could not reach RugCheck or DexScreener right now", detail: report.__error } };
-  }
-  if ((!report || report.__error) && !pair) {
-    return { status: 404, body: { error: "No audit data for this Solana token yet.", chain, token } };
-  }
-  const judged = judgeSolanaAudit(report && !report.__error ? report : {}, pair);
-  return {
-    status: 200,
-    body: {
-      tool: "Token safety audit",
-      chain,
-      token,
-      autoDetected,
-      checkedAt: new Date().toISOString(),
-      ...judged,
-      sources: ["DexScreener", report && !report.__error ? "RugCheck" : null].filter(Boolean),
-      upstreamErrors: report && report.__error ? { rugcheck: report.__error } : undefined,
-      note: "Safety screen only, not financial advice.",
-    },
-  };
 }
+
+void DEAD_ADDRESSES;
+void num;

@@ -1,7 +1,10 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
+  CACHE_TTL_MAX_MS,
+  CACHE_TTL_MIN_MS,
   CACHE_TTL_MS,
+  CACHE_TTLS,
   MAX_CACHE_ENTRIES,
   cacheStats,
   cachedCompute,
@@ -186,12 +189,52 @@ describe("in-memory TTL cache", () => {
   });
 
   it("uses shorter TTLs for live market data than for safety data", () => {
-    assert.ok(ttlForUrl("https://coins.llama.fi/prices/current/coingecko:ethereum") <= 60_000);
-    assert.ok(ttlForUrl("https://api.dexscreener.com/latest/dex/tokens/0xabc") <= 60_000);
-    assert.ok(ttlForUrl("https://api.geckoterminal.com/api/v2/networks/base/trending_pools") <= 45_000);
-    assert.ok(ttlForUrl("https://api.geckoterminal.com/api/v2/networks/base/trending_pools") >= 30_000);
-    assert.ok(ttlForUrl("https://api.gopluslabs.io/api/v1/token_security/8453") >= 120_000);
-    assert.ok(ttlForUrl("https://api.rugcheck.xyz/v1/tokens/mint/report") >= 120_000);
-    assert.ok(ttlForUrl("https://api.dexscreener.com/token-boosts/latest/v1") >= 120_000);
+    assert.equal(ttlForUrl("https://mainnet.base.org"), 60_000);
+    assert.equal(ttlForUrl("https://cloudflare-eth.com"), 60_000);
+    assert.equal(ttlForUrl("https://bsc-dataseed.bnbchain.org"), 60_000);
+    assert.equal(ttlForUrl("https://arb1.arbitrum.io/rpc"), 60_000);
+    assert.equal(ttlForUrl("https://api.mainnet-beta.solana.com"), 180_000);
+  });
+
+  it("keeps every production TTL inside the 60-300s range", () => {
+    assert.equal(CACHE_TTL_MIN_MS, 60_000);
+    assert.equal(CACHE_TTL_MAX_MS, 300_000);
+    for (const [name, ttlMs] of Object.entries({ ...CACHE_TTLS, default: CACHE_TTL_MS })) {
+      assert.ok(ttlMs >= CACHE_TTL_MIN_MS, `${name} TTL ${ttlMs} below 60s`);
+      assert.ok(ttlMs <= CACHE_TTL_MAX_MS, `${name} TTL ${ttlMs} above 300s`);
+    }
+    const urls = [
+      "https://mainnet.base.org",
+      "https://cloudflare-eth.com",
+      "https://bsc-dataseed.bnbchain.org",
+      "https://arb1.arbitrum.io/rpc",
+      "https://polygon-rpc.com",
+      "https://api.mainnet-beta.solana.com",
+    ];
+    for (const url of urls) {
+      const ttlMs = ttlForUrl(url);
+      assert.ok(ttlMs >= 60_000 && ttlMs <= 300_000, `${url} ttl ${ttlMs}`);
+    }
+  });
+
+  it("hits cache within the provider TTL and refreshes after it expires", async () => {
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls += 1;
+      return jsonResponse({ n: calls });
+    };
+    const url = "https://mainnet.base.org";
+    const ttlMs = ttlForUrl(url);
+    const first = await cachedJson(url, { fetchImpl, ttlMs, swr: false });
+    const second = await cachedJson(url, { fetchImpl, ttlMs, swr: false });
+    assert.deepEqual(first, { n: 1 });
+    assert.deepEqual(second, { n: 1 });
+    assert.equal(calls, 1);
+    assert.equal(cacheStats().hits, 1);
+
+    setCache(url, { n: 1 }, Date.now() - ttlMs - 5);
+    const refreshed = await cachedJson(url, { fetchImpl, ttlMs, swr: false });
+    assert.deepEqual(refreshed, { n: 2 });
+    assert.equal(calls, 2);
   });
 });

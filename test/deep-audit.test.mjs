@@ -1,34 +1,21 @@
-import { describe, it, beforeEach, afterEach } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { clearCache } from "../cache.mjs";
 import { deepAudit, detectDeepAuditTarget } from "../deep-audit.mjs";
 
 const WETH = "0x4200000000000000000000000000000000000006";
 
-function jsonResponse(body, status = 200) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  };
-}
-
 function pair(overrides = {}) {
   return {
     chainId: "base",
-    dexId: "uniswap",
+    dexId: "uniswap-v2",
     pairAddress: "0xpair",
-    url: "https://dexscreener.com/base/0xpair",
+    url: null,
     baseToken: { address: WETH, name: "Wrapped Ether", symbol: "WETH" },
     quoteToken: { address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", name: "USD Coin", symbol: "USDC" },
-    priceUsd: "1488.23",
-    priceChange: { h24: -1.2 },
-    liquidity: { usd: 250000 },
-    volume: { h24: 1200000 },
-    pairCreatedAt: Date.now() - 8000 * 3_600_000,
-    txns: { h24: { buys: 100, sells: 90 } },
-    fdv: 4_000_000,
-    marketCap: 7_000_000,
+    priceUsd: 1488.23,
+    liquidityUsd: 250000,
+    volume24hUsd: null,
+    txns24h: { buys: 0, sells: 0, buySellRatio: null },
     ...overrides,
   };
 }
@@ -49,57 +36,28 @@ describe("deep audit target detection", () => {
 });
 
 describe("deep audit aggregation", () => {
-  const originalFetch = globalThis.fetch;
-
-  beforeEach(() => {
-    clearCache();
-  });
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-    clearCache();
-  });
-
   it("aggregates safety, dex, price, holders, and launch signals in parallel", async () => {
-    globalThis.fetch = async (url) => {
-      const href = String(url);
-      if (href.includes("token-pairs") || href.includes("latest/dex/tokens")) {
-        return jsonResponse([pair()]);
+    const result = await deepAudit(
+      { token: WETH, chain: "base" },
+      {
+        loadDexPairs: async () => [pair()],
+        loadSafety: async () => ({
+          ok: true,
+          riskLevel: "LOW",
+          redFlags: [],
+          flags: {},
+          holders: { holderCount: null, top10HoldersPct: null, topHolders: [] },
+        }),
+        loadPrice: async () => ({ ok: true, priceUsd: 1488.23, symbol: "WETH", source: "mock" }),
       }
-      if (href.includes("gopluslabs.io")) {
-        return jsonResponse({
-          result: {
-            [WETH]: {
-              is_honeypot: "0",
-              cannot_sell_all: "0",
-              buy_tax: "0",
-              sell_tax: "0",
-              is_open_source: "1",
-              token_name: "Wrapped Ether",
-              token_symbol: "WETH",
-              holder_count: "1000",
-              holders: [{ address: "0xabc", percent: "0.05", is_locked: "0" }],
-            },
-          },
-        });
-      }
-      if (href.includes("coins.llama.fi")) {
-        return jsonResponse({
-          coins: {
-            [`base:${WETH}`]: { price: 1488.23, symbol: "WETH", decimals: 18, confidence: 0.99 },
-          },
-        });
-      }
-      return jsonResponse({ error: "unexpected " + href }, 500);
-    };
-
-    const result = await deepAudit({ token: WETH, chain: "base" });
+    );
     assert.equal(result.status, 200);
     assert.equal(result.body.tool, "Deep token audit");
     assert.ok(["PASS", "CAUTION", "SKIP"].includes(result.body.verdict));
     assert.equal(typeof result.body.riskScore, "number");
     assert.ok(Array.isArray(result.body.riskFlags));
-    assert.equal(typeof result.body.summary, "string");
+    assert.match(result.body.summary, /on-chain data screen/i);
+    assert.match(result.body.note, /not financial or investment advice/i);
     assert.equal(result.body.safety.ok, true);
     assert.equal(result.body.dex.ok, true);
     assert.equal(result.body.price.ok, true);
@@ -109,13 +67,13 @@ describe("deep audit aggregation", () => {
     assert.equal(result.body.price.priceUsd, 1488.23);
   });
 
-  it("returns 200 with partial degradation when one optional upstream fails", async () => {
+  it("returns 200 with partial degradation when one optional read fails", async () => {
     const result = await deepAudit(
       { token: WETH, chain: "base" },
       {
         loadDexPairs: async () => [pair()],
         loadSafety: async () => {
-          throw new Error("GoPlus timed out");
+          throw new Error("RPC safety read timed out");
         },
         loadPrice: async () => ({ ok: true, priceUsd: 1488.23, symbol: "WETH", source: "mock" }),
       }
@@ -123,7 +81,7 @@ describe("deep audit aggregation", () => {
     assert.equal(result.status, 200);
     assert.equal(result.body.degraded, true);
     assert.equal(result.body.safety.ok, false);
-    assert.match(result.body.safety.error, /GoPlus timed out/);
+    assert.match(result.body.safety.error, /RPC safety read timed out/);
     assert.equal(result.body.dex.ok, true);
     assert.equal(result.body.price.ok, true);
     assert.ok(result.body.verdict);
@@ -134,13 +92,13 @@ describe("deep audit aggregation", () => {
       { token: WETH, chain: "base" },
       {
         loadDexPairs: async () => {
-          throw new Error("DexScreener down");
+          throw new Error("DEX RPC down");
         },
         loadSafety: async () => {
-          throw new Error("GoPlus down");
+          throw new Error("safety RPC down");
         },
         loadPrice: async () => {
-          throw new Error("DefiLlama down");
+          throw new Error("price RPC down");
         },
       }
     );

@@ -1,9 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  LAST_7D_MS,
   createFunnelStats,
+  extractSettledPayer,
   recordFunnelHit,
   recordLatency,
+  recordPaidLatency,
+  recordSettledPayer,
   snapshotFunnelStats,
 } from "../stats.mjs";
 import { openApiSpec } from "../discovery.mjs";
@@ -50,12 +54,20 @@ describe("funnel stats counters", () => {
     assert.equal(snap.paidRoutes["/report"].paid200, 0);
     assert.equal(snap.paidRoutes["/report"].priceUsd, 0.01);
     assert.equal(snap.paidRoutes["/price"].paid200, 1);
+    assert.equal(snap.paidRoutes["/price"].priceUsd, 0.002);
+    assert.equal(snap.paidRoutes["/gas"].priceUsd, 0.002);
     assert.equal(snap.paidRoutes["/safety"].otherErrors, 1);
     assert.equal(snap.totals.discoveryHits, 4);
     assert.equal(snap.totals.unpaid402, 2);
     assert.equal(snap.totals.paid200, 1);
     assert.equal(snap.totals.conversionRatePct, 33.33);
-    assert.equal(snap.totals.estimatedRevenueUsd, 0.01);
+    assert.equal(snap.totals.estimatedRevenueUsd, 0.002);
+    assert.equal(snap.paidCallsByRoute["/price"], 1);
+    assert.equal(snap.uniquePayers.allTime, 0);
+    assert.equal(snap.uniquePayers.last7d, 0);
+    assert.equal(snap.repeatPayers, 0);
+    assert.match(snap.persistenceNote, /Render free tier/);
+    assert.match(snap.persistenceNote, /in memory/);
     assert.equal(JSON.stringify(snap).includes("ip"), false);
   });
 
@@ -68,6 +80,82 @@ describe("funnel stats counters", () => {
     assert.equal(snap.latency.p50Ms, 172);
     assert.equal(snap.latency.p95Ms, 288);
     assert.equal(snap.uptimeSeconds, 5);
+  });
+
+  it("tracks unique payers, last-7d payers, and repeat payers across UTC days", () => {
+    const stats = createFunnelStats(Date.parse("2026-12-20T00:00:00.000Z"));
+    const walletA = "0x1111111111111111111111111111111111111111";
+    const walletB = "0x2222222222222222222222222222222222222222";
+    const walletC = "0x3333333333333333333333333333333333333333";
+    const day1 = Date.parse("2026-12-20T12:00:00.000Z");
+    const day2 = Date.parse("2026-12-21T01:00:00.000Z");
+    const day8 = Date.parse("2026-12-29T12:00:00.000Z");
+
+    recordSettledPayer(stats, walletA, day1);
+    recordSettledPayer(stats, walletA, day1 + 60_000);
+    recordSettledPayer(stats, walletB, day1);
+    recordSettledPayer(stats, walletA, day2);
+    recordSettledPayer(stats, walletC, day1);
+
+    const mid = snapshotFunnelStats(stats, day2);
+    assert.equal(mid.uniquePayers.allTime, 3);
+    assert.equal(mid.uniquePayers.last7d, 3);
+    assert.equal(mid.repeatPayers, 1);
+    assert.equal(JSON.stringify(mid).toLowerCase().includes(walletA), false);
+
+    recordSettledPayer(stats, walletB, day8);
+    const later = snapshotFunnelStats(stats, day8);
+    assert.equal(later.uniquePayers.allTime, 3);
+    assert.equal(later.uniquePayers.last7d, 1);
+    assert.equal(later.repeatPayers, 2);
+    assert.ok(day8 - day1 > LAST_7D_MS);
+  });
+
+  it("counts paid calls per route and paid-call p50/p95 latency", () => {
+    const stats = createFunnelStats(1_700_000_000_000);
+    recordFunnelHit(stats, "/price", 200);
+    recordFunnelHit(stats, "/price", 200);
+    recordFunnelHit(stats, "/gas", 200);
+    recordFunnelHit(stats, "/report", 402);
+    for (let i = 1; i <= 64; i += 1) recordPaidLatency(stats, "/price", i);
+    recordPaidLatency(stats, "/gas", 40);
+    const snap = snapshotFunnelStats(stats, 1_700_000_005_000);
+    assert.equal(snap.paidCallsByRoute["/price"], 2);
+    assert.equal(snap.paidCallsByRoute["/gas"], 1);
+    assert.equal(snap.paidCallsByRoute["/report"], 0);
+    assert.equal(snap.paidLatency.samples, 65);
+    assert.equal(snap.paidLatency.p50Ms, 33);
+    assert.equal(snap.paidLatency.p95Ms, 61);
+    assert.equal(snap.paidLatency.byRoute["/price"].samples, 64);
+    assert.equal(snap.paidLatency.byRoute["/price"].p50Ms, 32);
+    assert.equal(snap.paidLatency.byRoute["/price"].p95Ms, 61);
+    assert.equal(snap.paidLatency.byRoute["/gas"].samples, 1);
+    assert.equal(snap.paidLatency.byRoute["/gas"].p50Ms, 40);
+    assert.equal(typeof snap.latency.p50Ms, "number");
+  });
+
+  it("extracts a settled payer from payment-response or payment-signature headers", () => {
+    const payer = "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd";
+    const settlement = Buffer.from(JSON.stringify({ success: true, payer, transaction: "0x1" }), "utf8").toString("base64");
+    const fromReceipt = extractSettledPayer(
+      { headers: {} },
+      { getHeader: (name) => (String(name).toLowerCase() === "payment-response" ? settlement : undefined) }
+    );
+    assert.equal(fromReceipt, payer);
+
+    const signature = Buffer.from(
+      JSON.stringify({
+        x402Version: 2,
+        payload: { authorization: { from: payer.toUpperCase().replace("0X", "0x") } },
+      }),
+      "utf8"
+    ).toString("base64");
+    const fromSignature = extractSettledPayer(
+      { headers: { "payment-signature": signature } },
+      { getHeader: () => undefined }
+    );
+    assert.equal(fromSignature, payer);
+    assert.equal(extractSettledPayer({ headers: {} }, { getHeader: () => undefined }), null);
   });
 });
 

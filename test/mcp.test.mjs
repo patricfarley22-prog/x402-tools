@@ -35,7 +35,7 @@ function paymentRequiredHeader() {
       {
         scheme: "exact",
         network: "eip155:8453",
-        amount: "10000",
+        amount: "2000",
         asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
         payTo: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
       },
@@ -59,10 +59,10 @@ function startMockApi() {
           resources: [
             { path: "/report", price: "$0.01", description: "Launchpad fee leaderboard" },
             { path: "/safety", price: "$0.02", description: "Coin safety check" },
-            { path: "/price", price: "$0.01", description: "Token price lookup" },
+            { path: "/price", price: "$0.002", description: "Token price lookup" },
             { path: "/wallet", price: "$0.02", description: "Wallet security screen" },
-            { path: "/gas", price: "$0.01", description: "EVM gas snapshot" },
-            { path: "/dex", price: "$0.01", description: "DexScreener pool snapshot" },
+            { path: "/gas", price: "$0.002", description: "EVM gas snapshot" },
+            { path: "/dex", price: "$0.01", description: "On-chain DEX pool snapshot" },
             { path: "/dex/trending", price: "$0.01", description: "Top surging DEX pairs" },
             { path: "/dex/liquidity", price: "$0.02", description: "Aggregated token liquidity depth" },
             { path: "/dex/new-pairs", price: "$0.02", description: "Freshly created DEX pools" },
@@ -155,9 +155,9 @@ describe("MCP catalog", () => {
       x402_preview: "$0.00 FREE",
       x402_report: "$0.01 USDC",
       x402_safety: "$0.02 USDC",
-      x402_price: "$0.01 USDC",
+      x402_price: "$0.002 USDC",
       x402_wallet: "$0.02 USDC",
-      x402_gas: "$0.01 USDC",
+      x402_gas: "$0.002 USDC",
       x402_dex: "$0.01 USDC",
       x402_dex_trending: "$0.01 USDC",
       x402_dex_liquidity: "$0.02 USDC",
@@ -203,7 +203,7 @@ describe("MCP stdio server", () => {
       clientInfo: { name: "x402-tools-test", version: "0" },
     });
     assert.equal(init.result.serverInfo.name, "x402-tools");
-    assert.equal(init.result.serverInfo.version, "1.1.3");
+    assert.equal(init.result.serverInfo.version, "1.1.4");
     assert.ok(init.result.capabilities.tools);
     mcp.notify("notifications/initialized");
   });
@@ -248,10 +248,10 @@ describe("MCP stdio server", () => {
     const payload = JSON.parse(called.result.content[0].text);
     assert.equal(payload.ok, false);
     assert.equal(payload.status, "payment_required");
-    assert.equal(payload.price, "$0.01");
+    assert.equal(payload.price, "$0.002");
     assert.match(payload.endpoint, /\/price\?symbol=ETH$/);
     assert.equal(payload.paymentRequired.x402Version, 2);
-    assert.equal(payload.paymentRequired.accepts[0].amount, "10000");
+    assert.equal(payload.paymentRequired.accepts[0].amount, "2000");
     assert.match(payload.howToPay.note, /X402_BUYER_PRIVATE_KEY/);
   });
 });

@@ -58,10 +58,10 @@ const launchpadRowSchema = obj(
 
 const dexPoolSchema = obj(
   {
-    chainId: nullable(str("DexScreener chain id")),
+    chainId: nullable(str("Chain id")),
     dexId: nullable(str("DEX identifier")),
     pairAddress: nullable(str("Pool / pair address")),
-    url: nullable(str("DexScreener pair URL")),
+    url: nullable(str("Optional pair URL")),
     baseToken: nullable(tokenRefSchema),
     quoteToken: nullable(tokenRefSchema),
     tokenSide: nullable(str("Whether the queried token is base or quote", { enum: ["base", "quote"] })),
@@ -97,7 +97,7 @@ const expandPairSchema = obj(
     txns1h: txnsSchema,
     pairCreatedAt: nullable(str("ISO-8601 pair creation time")),
     pairAgeHours: nullable(num("Pair age in hours")),
-    url: nullable(str("DexScreener pair URL when the fallback source is used")),
+    url: nullable(str("Optional pair URL")),
     source: str("Upstream that produced this row"),
   },
   { additionalProperties: true }
@@ -147,35 +147,17 @@ const marketSchema = obj(
 );
 
 const REPORT_EXAMPLE = {
-  report: "Crypto launchpad fee leaderboard",
-  source: "DefiLlama (fees, USD)",
+  report: "On-chain market snapshot",
+  source: "Chainlink AggregatorV3 + public JSON-RPC",
   generatedAt: "2026-12-21T22:30:00.000Z",
-  launchpadsTracked: 15,
-  totalLaunchpadFees7d: 12345678,
-  top15By7dFees: [
-    {
-      name: "pump.fun",
-      chains: ["Solana"],
-      fees24h: 904020,
-      fees7d: 7069289,
-      fees30d: 32372041,
-      change7dPct: -6.9,
-      share7dPct: 50.7,
-    },
+  assetsTracked: 3,
+  assets: [
+    { symbol: "ETH", priceUsd: 1571.94, feed: "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70", chain: "base" },
+    { symbol: "BTC", priceUsd: 49405.85, feed: "0x64c911996D3c6aC71f9b455B1E8E7266BcbD848F", chain: "base" },
+    { symbol: "SOL", priceUsd: 61.53, feed: "0x4ffC43a60e009B551865A93d232E33Fce9f01507", chain: "ethereum" },
   ],
-  biggestGainers7d: [
-    {
-      name: "Pons V3",
-      chains: ["Robinhood Chain"],
-      fees24h: 39135,
-      fees7d: 451851,
-      fees30d: 622397,
-      change7dPct: 174,
-      share7dPct: 3.2,
-    },
-  ],
-  robinhoodChainLaunchpads: [],
-  note: "Data only, not financial advice.",
+  baseNewPoolsRecent: 4,
+  note: "On-chain oracle and DEX data only, not financial advice.",
 };
 
 const SAFETY_EXAMPLE = {
@@ -197,8 +179,8 @@ const SAFETY_EXAMPLE = {
     buyTaxPct: 0,
     sellTaxPct: 0,
   },
-  source: "GoPlus Security + Patric's filter",
-  note: "Safety screen only, not financial advice.",
+  source: "public JSON-RPC eth_getCode/eth_call + DEX pool reads",
+  note: "Automated on-chain data screen only, not financial or investment advice.",
 };
 
 const PRICE_EXAMPLE = {
@@ -211,20 +193,20 @@ const PRICE_EXAMPLE = {
   change24hPct: -2.36,
   liquidityUsd: null,
   volume24hUsd: null,
-  source: "DefiLlama Coins",
+  source: "Chainlink AggregatorV3 latestRoundData",
   checkedAt: "2026-12-21T22:30:00.000Z",
   note: "Market data only, not financial advice.",
 };
 
 const WALLET_EXAMPLE = {
-  tool: "Wallet security screen",
+  tool: "Wallet account snapshot",
   chain: "base",
   address: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
   verdict: "CLEAN",
-  plainEnglish: "No known security flags from GoPlus. Still do your own research.",
+  plainEnglish: "No contract bytecode at this address. This is an on-chain account snapshot, not a sanctions screen.",
   flags: [],
   checkedAt: "2026-12-21T22:30:00.000Z",
-  source: "GoPlus Address Security",
+  source: "public JSON-RPC eth_getBalance/eth_getCode + Chainlink USD feed",
   note: "Security screen only, not financial advice.",
 };
 
@@ -237,13 +219,13 @@ const GAS_EXAMPLE = {
   maxPriorityFeeGwei: 0.001,
   transfer: { gas: 21000, native: 0.000000126, usd: 0.000188 },
   swap: { gas: 150000, native: 0.0000009, usd: 0.001339 },
-  source: "public JSON-RPC + DefiLlama",
+  source: "public JSON-RPC + Chainlink USD feed",
   checkedAt: "2026-12-21T22:30:00.000Z",
   note: "Estimates only, not financial advice.",
 };
 
 const DEX_EXAMPLE = {
-  tool: "DexScreener pool snapshot",
+  tool: "On-chain DEX pool snapshot",
   query: { address: "0x4200000000000000000000000000000000000006", q: null, chain: "base" },
   token: { address: "0x4200000000000000000000000000000000000006", name: "Wrapped Ether", symbol: "WETH" },
   poolCount: 10,
@@ -252,7 +234,7 @@ const DEX_EXAMPLE = {
       chainId: "base",
       dexId: "uniswap",
       pairAddress: "0xd0b53d9277642d899df5c87a3966a349a798f224",
-      url: "https://dexscreener.com/base/0xd0b53d9277642d899df5c87a3966a349a798f224",
+      url: null,
       baseToken: { address: "0x4200000000000000000000000000000000000006", name: "Wrapped Ether", symbol: "WETH" },
       quoteToken: { address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", name: "USD Coin", symbol: "USDC" },
       tokenSide: "base",
@@ -265,9 +247,9 @@ const DEX_EXAMPLE = {
       marketCap: 7412177,
     },
   ],
-  source: "DexScreener",
+  source: "On-chain Uniswap/Aerodrome/PancakeSwap factory and pool reads",
   checkedAt: "2026-12-21T22:30:00.000Z",
-  note: "Market data only, not financial advice. priceUsd, fdv, and marketCap follow DexScreener and describe the pair's base token.",
+  note: "Market data only, not financial advice.",
 };
 
 const TRENDING_PAIR_EXAMPLE = {
@@ -290,7 +272,7 @@ const TRENDING_PAIR_EXAMPLE = {
   txns1h: { buys: 120, sells: 98, buySellRatio: 1.2245 },
   pairCreatedAt: "2024-01-15T12:00:00.000Z",
   pairAgeHours: 16800.5,
-  source: "GeckoTerminal",
+  source: "On-chain Swap logs over a bounded recent block window",
 };
 
 const TRENDING_EXAMPLE = {
@@ -299,9 +281,9 @@ const TRENDING_EXAMPLE = {
   limit: 10,
   count: 1,
   pairs: [TRENDING_PAIR_EXAMPLE],
-  source: "GeckoTerminal",
+  source: "On-chain Swap logs over a bounded recent block window",
   checkedAt: "2026-12-21T22:30:00.000Z",
-  note: "Market data only, not financial advice. Ranked by 24h/1h volume and transaction activity.",
+  note: "Ranked by recent on-chain swap activity, not by 24h volume. Market data only, not financial advice.",
 };
 
 const LIQUIDITY_EXAMPLE = {
@@ -341,7 +323,7 @@ const LIQUIDITY_EXAMPLE = {
     aggregatedLiquidityImpactPct: 0.7916,
     note: "Heuristic only. Assumes a 50/50 constant-product pool and ignores fees, concentrated liquidity, and routing.",
   },
-  source: "DexScreener",
+  source: "On-chain Uniswap/Aerodrome/PancakeSwap factory and pool reads",
   checkedAt: "2026-12-21T22:30:00.000Z",
   note: "Market data only, not financial advice.",
 };
@@ -364,7 +346,7 @@ const NEW_PAIRS_EXAMPLE = {
       riskFlags: ["pair_under_1h"],
     },
   ],
-  source: "GeckoTerminal",
+  source: "On-chain Swap logs over a bounded recent block window",
   checkedAt: "2026-12-21T22:30:00.000Z",
   note: "Fresh pool market data only, not financial advice. Risk flags are liquidity and flow heuristics, not a full audit.",
 };
@@ -379,7 +361,7 @@ const BUNDLE_EXAMPLE = {
   safety: { ok: true, ...SAFETY_EXAMPLE, address: "0x4200000000000000000000000000000000000006" },
   dex: { ok: true, ...DEX_EXAMPLE },
   gas: { ok: true, ...GAS_EXAMPLE },
-  sources: ["DefiLlama Coins", "GoPlus Security", "DexScreener", "public JSON-RPC"],
+  sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
   note: "Combined market and safety data only, not financial advice. Each section reports its own error if an upstream call fails.",
 };
 
@@ -411,7 +393,7 @@ const AUDIT_EXAMPLE = {
   market: {
     pairAddress: "0xd0b53d9277642d899df5c87a3966a349a798f224",
     dexId: "uniswap",
-    url: "https://dexscreener.com/base/0xd0b53d9277642d899df5c87a3966a349a798f224",
+    url: null,
     priceUsd: 1488.23,
     liquidityUsd: 250631.78,
     volume24hUsd: 1200345.12,
@@ -424,8 +406,8 @@ const AUDIT_EXAMPLE = {
     quoteToken: { address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", name: "USD Coin", symbol: "USDC" },
   },
   token: { name: "Wrapped Ether", symbol: "WETH" },
-  sources: ["DexScreener", "GoPlus Token Security"],
-  note: "Safety screen only, not financial advice.",
+  sources: ["public JSON-RPC", "on-chain bytecode", "Uniswap/Aerodrome pools"],
+  note: "Automated on-chain data screen only, not financial or investment advice.",
 };
 
 const LAUNCH_EXAMPLE = {
@@ -435,7 +417,7 @@ const LAUNCH_EXAMPLE = {
   symbol: "SOL",
   pairAddress: "DemoPair111111111111111111111111111111111",
   dexId: "raydium",
-  url: "https://dexscreener.com/solana/DemoPair111111111111111111111111111111111",
+  url: null,
   priceUsd: 148.23,
   liquidityUsd: 42000,
   volume24hUsd: 180000,
@@ -455,9 +437,9 @@ const LAUNCHES_EXAMPLE = {
   minLiquidity: 10000,
   count: 1,
   launches: [LAUNCH_EXAMPLE],
-  source: "DexScreener boosts, profiles, takeovers, and search",
+  source: "On-chain PairCreated/PoolCreated logs + ERC-20 metadata",
   checkedAt: "2026-12-21T22:30:00.000Z",
-  note: "Pre-screened market data only, not financial advice. Safety flags are DexScreener heuristics, not a full audit.",
+  note: "Newly created Base DEX pools from a bounded recent block window. Not financial advice.",
 };
 
 const DEEP_AUDIT_EXAMPLE = {
@@ -477,20 +459,20 @@ const DEEP_AUDIT_EXAMPLE = {
     poolCount: 8,
     market: AUDIT_EXAMPLE.market,
     pairHealth: [],
-    source: "DexScreener",
+    source: "On-chain Uniswap/Aerodrome/PancakeSwap factory and pool reads",
   },
-  price: { ok: true, priceUsd: 1488.23, symbol: "WETH", change24hPct: -2.36, source: "DefiLlama Coins + DexScreener" },
-  holders: { ok: true, ...AUDIT_EXAMPLE.holders, source: ["DexScreener", "GoPlus Token Security"] },
+  price: { ok: true, priceUsd: 1488.23, symbol: "WETH", change24hPct: -2.36, source: "Chainlink AggregatorV3 latestRoundData" },
+  holders: { ok: true, ...AUDIT_EXAMPLE.holders, source: ["public JSON-RPC", "on-chain bytecode", "Uniswap/Aerodrome pools"] },
   launches: {
     ok: true,
     pairAgeHours: 8000,
     pairCreatedAt: "2024-01-15T12:00:00.000Z",
     recentLaunch: false,
     flags: [],
-    source: "DexScreener pair age and flow heuristics",
+    source: "On-chain pool metadata",
   },
-  sources: ["DexScreener", "DefiLlama Coins", "GoPlus Token Security"],
-  note: "Composite market and safety screen only, not financial advice. Optional upstream failures are isolated to their section.",
+  sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
+  note: "Automated on-chain data screen only, not financial or investment advice. Optional read failures are isolated to their section.",
 };
 
 export const PAID_ROUTES = [
@@ -498,10 +480,10 @@ export const PAID_ROUTES = [
     path: "/report",
     price: "$0.01",
     atomic: "10000",
-    summary: "Launchpad fee leaderboard",
+    summary: "On-chain market snapshot",
     description:
-      "Returns a DefiLlama crypto launchpad fee leaderboard: launchpadsTracked, totalLaunchpadFees7d, top15By7dFees, biggestGainers7d, and robinhoodChainLaunchpads. Each row includes name, chains, fees24h, fees7d, fees30d, change7dPct, and share7dPct. Covers launchpads listed by DefiLlama across chains such as Solana, Base, Ethereum, and Robinhood Chain. No query parameters. Cost: $0.01 (10000 atomic USDC on Base).",
-    supportedChains: ["all DefiLlama launchpad chains, including Solana and Robinhood Chain"],
+      "Returns an on-chain market snapshot: assetsTracked, assets with symbol, priceUsd, Chainlink feed, and chain, plus baseNewPoolsRecent from PairCreated/PoolCreated logs. Prices come from AggregatorV3 latestRoundData on Base or Ethereum. No query parameters. Cost: $0.01 (10000 atomic USDC on Base).",
+    supportedChains: ["base", "ethereum"],
     inputExample: {},
     inputSchema: obj({}, { additionalProperties: false, description: "No query parameters." }),
     outputExample: REPORT_EXAMPLE,
@@ -510,11 +492,14 @@ export const PAID_ROUTES = [
         report: str("Report title"),
         source: str("Data source"),
         generatedAt: str("ISO-8601 generation timestamp"),
-        launchpadsTracked: int("Number of launchpads with 7-day fees"),
-        totalLaunchpadFees7d: num("Sum of 7-day USD fees"),
-        top15By7dFees: arr(launchpadRowSchema, "Top 15 launchpads by 7-day fees"),
-        biggestGainers7d: arr(launchpadRowSchema, "Up to 5 launchpads with the largest 7-day fee increase"),
-        robinhoodChainLaunchpads: arr(launchpadRowSchema, "Launchpads listed on Robinhood Chain"),
+        assetsTracked: int("Number of Chainlink assets returned"),
+        assets: arr(obj({
+          symbol: str("Asset symbol"),
+          priceUsd: num("USD price from the Chainlink feed"),
+          feed: str("Chainlink aggregator address"),
+          chain: str("Chain used for the eth_call"),
+        }, { additionalProperties: false }), "Major asset USD prices"),
+        baseNewPoolsRecent: int("Base pools created in the recent scanned block window"),
         note: str("Disclaimer"),
       },
       {
@@ -523,11 +508,9 @@ export const PAID_ROUTES = [
           "report",
           "source",
           "generatedAt",
-          "launchpadsTracked",
-          "totalLaunchpadFees7d",
-          "top15By7dFees",
-          "biggestGainers7d",
-          "robinhoodChainLaunchpads",
+          "assetsTracked",
+          "assets",
+          "baseNewPoolsRecent",
           "note",
         ],
       }
@@ -539,13 +522,13 @@ export const PAID_ROUTES = [
     atomic: "20000",
     summary: "Coin safety check",
     description:
-      "Returns a PASS/CAUTION/SKIP coin safety screen from GoPlus plus holder and liquidity filters: verdict, plainEnglish, redFlags, warnings, goodSigns, and stats (name, symbol, holderCount, top10HoldersPct, devPct, buyTaxPct, sellTaxPct). Supported chains: ethereum, eth, bsc, bnb, base, arbitrum, polygon, robinhood, robinhood-chain. Required query: chain and address=0x token contract. Cost: $0.02 (20000 atomic USDC on Base).",
-    supportedChains: ["ethereum", "eth", "bsc", "bnb", "base", "arbitrum", "polygon", "robinhood", "robinhood-chain"],
+      "Returns a PASS/CAUTION/SKIP on-chain coin safety screen: verdict, plainEnglish, redFlags, warnings, goodSigns, and stats from bytecode, proxy slots, owner, ERC-20 metadata, and DEX pool liquidity. Supported chains: ethereum, eth, bsc, bnb, base, arbitrum, polygon. Required query: chain and address=0x token contract. Cost: $0.02 (20000 atomic USDC on Base).",
+    supportedChains: ["ethereum", "eth", "bsc", "bnb", "base", "arbitrum", "polygon"],
     inputExample: { chain: "base", address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
     inputSchema: obj(
       {
         chain: str("Chain name", {
-          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "robinhood", "robinhood-chain"],
+          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon"],
           example: "base",
         }),
         address: str("Token contract address", { pattern: EVM_ADDRESS_PATTERN, example: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" }),
@@ -584,11 +567,11 @@ export const PAID_ROUTES = [
   },
   {
     path: "/price",
-    price: "$0.01",
-    atomic: "10000",
+    price: "$0.002",
+    atomic: "2000",
     summary: "Token price lookup",
     description:
-      "Returns USD price, 24h change, liquidity, volume, symbol, decimals, and confidence from DefiLlama Coins with DexScreener fallback. Query either symbol=ETH|BTC|SOL|USDC|... or chain plus address. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, solana, sol. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns USD price, symbol, decimals, and pool liquidity when available from Chainlink AggregatorV3 feeds or on-chain DEX pool reserves. Query either symbol=ETH|BTC|SOL|USDC|... or chain plus address. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, solana, sol. Cost: $0.002 (2000 atomic USDC on Base).",
     supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
     inputExample: { symbol: "ETH" },
     inputSchema: obj(
@@ -619,7 +602,7 @@ export const PAID_ROUTES = [
         priceUsd: num("USD price"),
         symbol: nullable(str("Token symbol")),
         decimals: nullable(int("Token decimals")),
-        confidence: nullable(num("DefiLlama confidence score")),
+        confidence: nullable(num("Optional confidence score")),
         change24hPct: nullable(num("24h price change percent")),
         liquidityUsd: nullable(num("DEX liquidity in USD when available")),
         volume24hUsd: nullable(num("24h DEX volume in USD when available")),
@@ -636,7 +619,7 @@ export const PAID_ROUTES = [
     atomic: "20000",
     summary: "Wallet security screen",
     description:
-      "Returns a CLEAN/CAUTION/FLAGGED wallet security screen from GoPlus Address Security: verdict, plainEnglish, and flags covering phishing, stealing, honeypot links, darkweb, cybercrime, money laundering, sanctions, mixer, fake KYC, and related signals. Supported chains: ethereum, eth, bsc, bnb, base, arbitrum, polygon. Required query: chain and address=0x wallet. Cost: $0.02 (20000 atomic USDC on Base).",
+      "Returns a CLEAN/CAUTION on-chain wallet snapshot: native balance, USD value from Chainlink, nonce, contract bytecode flag, verdict, plainEnglish, and flags. Supported chains: ethereum, eth, bsc, bnb, base, arbitrum, polygon. Required query: chain and address=0x wallet. Cost: $0.02 (20000 atomic USDC on Base).",
     supportedChains: ["ethereum", "eth", "bsc", "bnb", "base", "arbitrum", "polygon"],
     inputExample: { chain: "base", address: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb" },
     inputSchema: obj(
@@ -657,7 +640,7 @@ export const PAID_ROUTES = [
         address: str("Requested wallet address"),
         verdict: str("CLEAN, CAUTION, or FLAGGED", { enum: ["CLEAN", "CAUTION", "FLAGGED"] }),
         plainEnglish: str("Short verdict explanation"),
-        flags: arr(str("Security flag"), "Matched GoPlus risk labels"),
+        flags: arr(str("On-chain account flag"), "On-chain account flags"),
         checkedAt: str("ISO-8601 check timestamp"),
         source: str("Data source"),
         note: str("Disclaimer"),
@@ -667,11 +650,11 @@ export const PAID_ROUTES = [
   },
   {
     path: "/gas",
-    price: "$0.01",
-    atomic: "10000",
+    price: "$0.002",
+    atomic: "2000",
     summary: "EVM gas snapshot",
     description:
-      "Returns an EVM gas snapshot: gasPriceGwei, maxPriorityFeeGwei, nativeSymbol, nativePriceUsd, and estimated native/USD cost of a 21000-gas transfer and a 150000-gas swap. Optional query chain defaults to base. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, or all. When chain=all, the payload includes a chains object keyed by chain name. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns an EVM gas snapshot: gasPriceGwei, maxPriorityFeeGwei, nativeSymbol, nativePriceUsd, and estimated native/USD cost of a 21000-gas transfer and a 150000-gas swap. Optional query chain defaults to base. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, or all. When chain=all, the payload includes a chains object keyed by chain name. Cost: $0.002 (2000 atomic USDC on Base).",
     supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "all"],
     inputExample: { chain: "base" },
     inputSchema: obj(
@@ -707,9 +690,9 @@ export const PAID_ROUTES = [
     path: "/dex",
     price: "$0.01",
     atomic: "10000",
-    summary: "DexScreener pool snapshot",
+    summary: "On-chain DEX pool snapshot",
     description:
-      "Returns a DexScreener pool snapshot: token, poolCount, and topPools sorted by liquidity. Each pool includes chainId, dexId, pairAddress, url, baseToken, quoteToken, tokenSide, priceUsd, priceChange24hPct, liquidityUsd, volume24hUsd, txns24h, fdv, and marketCap. Query address=<tokenAddress> or q=<search>, optional chain. Supported chains: base, solana, sol, ethereum, eth, bsc, bnb, arbitrum, polygon, matic. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns an on-chain DEX pool snapshot: token, poolCount, and topPools sorted by liquidity. Each pool includes chainId, dexId, pairAddress, baseToken, quoteToken, tokenSide, priceUsd, and liquidityUsd from factory getPair/getPool plus getReserves or slot0. Query address=<tokenAddress> or q=<known symbol or address>, optional chain. Supported chains: base, solana, sol, ethereum, eth, bsc, bnb, arbitrum, polygon, matic. Cost: $0.01 (10000 atomic USDC on Base).",
     supportedChains: ["base", "solana", "sol", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic"],
     inputExample: { address: "0x4200000000000000000000000000000000000006", chain: "base" },
     inputSchema: obj(
@@ -753,7 +736,7 @@ export const PAID_ROUTES = [
     atomic: "10000",
     summary: "Top surging DEX pairs",
     description:
-      "Returns top surging DEX pairs ranked by 24h/1h volume and transaction activity. Each pair includes rank, pairAddress, chain, dex, tokenSymbol, tokenAddress, priceUsd, volume24hUsd, volume1hUsd, liquidityUsd, priceChange24hPct, and txns24h/txns1h. Optional query: chain defaults to all; limit defaults to 10 and is capped at 25. Supported chains: base, solana, sol, ethereum, eth, or all. Sources: GeckoTerminal with DexScreener fallback. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns DEX pairs ranked by recent on-chain swap activity. Each pair includes rank, pairAddress, chain, dex, tokenSymbol, tokenAddress, priceUsd, liquidityUsd, and recentSwapCount. Optional query: chain defaults to all; limit defaults to 10 and is capped at 25. Supported chains: base, solana, sol, ethereum, eth, or all. Source: public JSON-RPC Swap logs over a bounded recent block window. Cost: $0.01 (10000 atomic USDC on Base).",
     supportedChains: ["base", "solana", "sol", "ethereum", "eth", "all"],
     inputExample: { chain: "all", limit: 10 },
     inputSchema: obj(
@@ -775,7 +758,7 @@ export const PAID_ROUTES = [
         limit: int("Applied result limit"),
         count: int("Number of pairs returned"),
         pairs: arr(expandPairSchema, "Ranked trending pairs"),
-        source: str("GeckoTerminal or DexScreener"),
+        source: str("On-chain data source"),
         checkedAt: str("ISO-8601 check timestamp"),
         note: str("Disclaimer"),
       },
@@ -855,7 +838,7 @@ export const PAID_ROUTES = [
           },
           { additionalProperties: false }
         ),
-        source: str("DexScreener or GeckoTerminal"),
+        source: str("On-chain data source"),
         checkedAt: str("ISO-8601 check timestamp"),
         note: str("Disclaimer"),
       },
@@ -868,7 +851,7 @@ export const PAID_ROUTES = [
     atomic: "20000",
     summary: "Freshly created DEX pools",
     description:
-      "Returns freshly created DEX pools with pairAgeHours, liquidityUsd, volume24hUsd, buy/sell counts, and riskFlags such as pair_under_1h, low_liquidity, and extreme buy/sell skew. Optional query: chain defaults to all; minLiquidityUsd defaults to 5000; limit defaults to 10 and is capped at 25. Supported chains: base, solana, sol, ethereum, eth, or all. Sources: GeckoTerminal with DexScreener fallback. Cost: $0.02 (20000 atomic USDC on Base).",
+      "Returns freshly created DEX pools from PairCreated/PoolCreated logs with pairAddress, token addresses, blockNumber, liquidityUsd, and riskFlags such as pair_under_1h and low_liquidity. Optional query: chain defaults to all; minLiquidityUsd defaults to 5000; limit defaults to 10 and is capped at 25. Supported chains: base, solana, sol, ethereum, eth, or all. Source: public JSON-RPC log scans over a bounded recent block window. Cost: $0.02 (20000 atomic USDC on Base).",
     supportedChains: ["base", "solana", "sol", "ethereum", "eth", "all"],
     inputExample: { chain: "all", minLiquidityUsd: 5000, limit: 10 },
     inputSchema: obj(
@@ -901,7 +884,7 @@ export const PAID_ROUTES = [
           ),
           "Newest qualifying pools"
         ),
-        source: str("GeckoTerminal or DexScreener"),
+        source: str("On-chain data source"),
         checkedAt: str("ISO-8601 check timestamp"),
         note: str("Disclaimer"),
       },
@@ -951,7 +934,7 @@ export const PAID_ROUTES = [
     atomic: "30000",
     summary: "Solana + Base token safety audit",
     description:
-      "Returns a one-shot token safety/rug audit: riskLevel, summary, flags, holders, redFlags, warnings, goodSigns, and market liquidity/volume/price/age. Base uses GoPlus Token Security; Solana uses RugCheck. Both combine DexScreener pair data. Required query token=<address>. Optional chain=base|solana; omitted chain auto-detects 0x as Base and a base58 mint as Solana. The token field in the JSON body is { name, symbol }. Cost: $0.03 (30000 atomic USDC on Base).",
+      "Returns a one-shot token safety audit: riskLevel, summary, flags, holders, redFlags, warnings, goodSigns, and market liquidity/price. Base uses eth_getCode, proxy slots, bytecode selectors, owner, ERC-20 metadata, and DEX pool liquidity. Solana uses getAccountInfo on the SPL mint plus getTokenLargestAccounts. Required query token=<address>. Optional chain=base|solana; omitted chain auto-detects 0x as Base and a base58 mint as Solana. Cost: $0.03 (30000 atomic USDC on Base).",
     supportedChains: ["base", "solana", "sol"],
     inputExample: { token: "0x4200000000000000000000000000000000000006", chain: "base" },
     inputSchema: obj(
@@ -998,7 +981,7 @@ export const PAID_ROUTES = [
     atomic: "20000",
     summary: "Fresh Base and Solana launches",
     description:
-      "Returns pre-screened fresh Base and Solana launches and boosted pairs from DexScreener: count and launches with chain, tokenAddress, name, symbol, pairAddress, dexId, url, priceUsd, liquidityUsd, volume24hUsd, pairAgeHours, txns24h, fdv, marketCap, boosted, boostAmount, and safetyFlags. Optional query: chain defaults to all; minLiquidity defaults to 10000. Supported chains: base, solana, sol, or all. Cost: $0.02 (20000 atomic USDC on Base).",
+      "Returns fresh Base DEX pools from PairCreated/PoolCreated logs: count and launches with chain, tokenAddress, name, symbol, pairAddress, dexId, priceUsd, liquidityUsd, blockNumber, and safetyFlags. Optional query: chain defaults to all; minLiquidity defaults to 10000. Supported chains: base, solana, sol, or all. Solana new-pool listing is not available from public mint RPC alone. Cost: $0.02 (20000 atomic USDC on Base).",
     supportedChains: ["base", "solana", "sol", "all"],
     inputExample: { chain: "all", minLiquidity: 10000 },
     inputSchema: obj(
@@ -1028,7 +1011,7 @@ export const PAID_ROUTES = [
               symbol: nullable(str("Token symbol")),
               pairAddress: nullable(str("Pair address")),
               dexId: nullable(str("DEX identifier")),
-              url: nullable(str("DexScreener URL")),
+              url: nullable(str("Optional pair URL")),
               priceUsd: nullable(num("USD price")),
               liquidityUsd: nullable(num("Liquidity in USD")),
               volume24hUsd: nullable(num("24h volume in USD")),
@@ -1039,7 +1022,7 @@ export const PAID_ROUTES = [
               marketCap: nullable(num("Market cap")),
               boosted: bool("Whether the token is boosted"),
               boostAmount: num("Boost amount"),
-              safetyFlags: arr(str("Safety flag"), "DexScreener heuristic flags"),
+              safetyFlags: arr(str("Safety flag"), "On-chain heuristic flags"),
             },
             { additionalProperties: false }
           ),
@@ -1058,7 +1041,7 @@ export const PAID_ROUTES = [
     atomic: "50000",
     summary: "Composite token safety, DEX, price, and launch audit",
     description:
-      "Returns a composite token audit: verdict, riskScore, riskFlags, summary, degraded, and structured safety, dex, price, holders, and launches sections. Query token=<address> or address=<tokenAddress>. Optional chain auto-detects 0x as Base and a Solana mint as Solana. Supported chains: base, solana, sol, ethereum, eth, bsc, bnb, arbitrum, polygon, matic. Optional upstream failures degrade that section only. Cost: $0.05 (50000 atomic USDC on Base).",
+      "Returns an automated on-chain data screen: verdict, riskScore, riskFlags, summary, degraded, and structured safety, dex, price, holders, and launches sections. Query token=<address> or address=<tokenAddress>. Optional chain auto-detects 0x as Base and a Solana mint as Solana. Supported chains: base, solana, sol, ethereum, eth, bsc, bnb, arbitrum, polygon, matic. Not financial or investment advice. Cost: $0.05 (50000 atomic USDC on Base).",
     supportedChains: ["base", "solana", "sol", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic"],
     inputExample: { token: "0x4200000000000000000000000000000000000006", chain: "base" },
     inputSchema: obj(
@@ -1219,7 +1202,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.1.3",
+      version: "1.1.4",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1246,8 +1229,8 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
         },
       }),
       "/preview": freeGet({
-        summary: "Free top-3 launchpad preview",
-        responses: { 200: { description: "Top 3 launchpads by 7-day fees" } },
+        summary: "Free top-3 Chainlink asset preview",
+        responses: { 200: { description: "Top 3 Chainlink USD asset prices" } },
       }),
       "/health": freeGet({
         summary: "Liveness and process health",
@@ -1276,7 +1259,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.1.3", paidRoutes: 13 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.1.4", paidRoutes: 13 },
               },
             },
           },
@@ -1310,7 +1293,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/stats": freeGet({
         summary: "Unpaid-vs-paid funnel counters",
         description:
-          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, cache hit/miss counters, uptimeSeconds, and rolling request latency p50/p95. No PII, IP addresses, or secrets. Does not affect paywall behavior.",
+          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, unique and repeat payer wallets, paid calls per route, cache hit/miss counters, uptimeSeconds, and rolling request plus paid-call latency p50/p95. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down. Does not affect paywall behavior.",
         responses: { 200: { description: "JSON funnel counters with Cache-Control: no-store" } },
       }),
       "/logo.png": freeGet({

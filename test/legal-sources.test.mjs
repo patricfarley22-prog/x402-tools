@@ -1,0 +1,57 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const FORBIDDEN = [
+  "llama.fi",
+  "defillama",
+  "gopluslabs",
+  "dexscreener",
+  "geckoterminal",
+  "coingecko",
+  "rugcheck",
+  "publicnode.com",
+];
+
+const RUNTIME_FILES = [
+  "server.mjs",
+  "audit.mjs",
+  "cache.mjs",
+  "dashboard.mjs",
+  "deep-audit.mjs",
+  "dex-expand.mjs",
+  "discovery.mjs",
+  "facilitator.mjs",
+  "launches.mjs",
+  "onchain.mjs",
+  "stats.mjs",
+  "mcp/catalog.mjs",
+  "mcp/client.mjs",
+  "mcp/server.mjs",
+  "bin/x402-tools-mcp.mjs",
+];
+
+describe("restricted third-party data sources", () => {
+  it("keeps runtime source files free of forbidden API and RPC domains", () => {
+    for (const relative of RUNTIME_FILES) {
+      const text = fs.readFileSync(path.join(ROOT, relative), "utf8").toLowerCase();
+      for (const domain of FORBIDDEN) {
+        assert.equal(text.includes(domain), false, `${relative} references ${domain}`);
+      }
+    }
+  });
+
+  it("uses official or env-overridable public RPC endpoints", async () => {
+    const { EVM_CHAINS, SOLANA_RPC } = await import("../onchain.mjs");
+    assert.match(EVM_CHAINS.base.rpc, /mainnet\.base\.org|https?:\/\//);
+    assert.equal(EVM_CHAINS.bsc.rpcFallbacks.includes("https://bsc-dataseed.bnbchain.org"), true);
+    assert.equal(EVM_CHAINS.arbitrum.rpcFallbacks.includes("https://arb1.arbitrum.io/rpc"), true);
+    assert.equal(EVM_CHAINS.polygon.rpcFallbacks.includes("https://polygon-rpc.com"), true);
+    assert.match(SOLANA_RPC, /mainnet-beta\.solana\.com|https?:\/\//);
+    const joined = JSON.stringify({ EVM_CHAINS, SOLANA_RPC }).toLowerCase();
+    assert.equal(joined.includes("publicnode.com"), false);
+    assert.equal(joined.includes("bsc-dataseed.binance.org"), false);
+  });
+});

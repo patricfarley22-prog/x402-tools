@@ -1,4 +1,6 @@
 // In-memory unpaid-vs-paid funnel counters. No PII, IPs, or secrets.
+// Payer wallets from settled x402 payments are stored only as lowercase
+// addresses plus UTC day stamps; GET /stats returns counts, never addresses.
 
 export const DISCOVERY_PATHS = [
   "/",
@@ -15,9 +17,9 @@ export const DISCOVERY_PATHS = [
 export const PAID_ROUTE_PRICES = {
   "/report": 0.01,
   "/safety": 0.02,
-  "/price": 0.01,
+  "/price": 0.002,
   "/wallet": 0.02,
-  "/gas": 0.01,
+  "/gas": 0.002,
   "/dex": 0.01,
   "/dex/trending": 0.01,
   "/dex/liquidity": 0.02,
@@ -29,9 +31,29 @@ export const PAID_ROUTE_PRICES = {
 };
 
 export const LATENCY_WINDOW_SIZE = 256;
+export const PAID_LATENCY_WINDOW_SIZE = 256;
+export const PAID_LATENCY_ROUTE_WINDOW_SIZE = 64;
+export const MAX_UNIQUE_PAYERS = 10_000;
+export const LAST_7D_MS = 7 * 24 * 60 * 60 * 1000;
+export const PERSISTENCE_NOTE =
+  "On Render free tier, stats are stored in memory and reset when the instance restarts or spins down.";
+
+const EVM_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 
 function emptyPaidRoute(priceUsd) {
   return { unpaid402: 0, paid200: 0, otherErrors: 0, priceUsd };
+}
+
+function emptyPaidCallsByRoute() {
+  const paidCallsByRoute = {};
+  for (const path of Object.keys(PAID_ROUTE_PRICES)) paidCallsByRoute[path] = 0;
+  return paidCallsByRoute;
+}
+
+function emptyPaidLatencyByRoute() {
+  const byRoute = {};
+  for (const path of Object.keys(PAID_ROUTE_PRICES)) byRoute[path] = [];
+  return byRoute;
 }
 
 export function createFunnelStats(now = Date.now()) {
@@ -47,6 +69,10 @@ export function createFunnelStats(now = Date.now()) {
     discovery,
     paidRoutes,
     latencySamples: [],
+    paidLatencySamples: [],
+    paidLatencyByRoute: emptyPaidLatencyByRoute(),
+    paidCallsByRoute: emptyPaidCallsByRoute(),
+    payers: new Map(),
   };
 }
 
@@ -58,16 +84,38 @@ export function recordFunnelHit(stats, path, statusCode) {
   const paid = stats.paidRoutes[path];
   if (!paid) return;
   if (statusCode === 402) paid.unpaid402 += 1;
-  else if (statusCode === 200) paid.paid200 += 1;
-  else paid.otherErrors += 1;
+  else if (statusCode === 200) {
+    paid.paid200 += 1;
+    if (stats.paidCallsByRoute && Object.prototype.hasOwnProperty.call(stats.paidCallsByRoute, path)) {
+      stats.paidCallsByRoute[path] += 1;
+    }
+  } else paid.otherErrors += 1;
+}
+
+function pushBounded(samples, value, windowSize) {
+  samples.push(value);
+  if (samples.length > windowSize) {
+    samples.splice(0, samples.length - windowSize);
+  }
+}
+
+function roundedMs(durationMs) {
+  const ms = typeof durationMs === "number" && Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
+  return Math.round(ms * 10) / 10;
 }
 
 export function recordLatency(stats, durationMs) {
   if (!stats || !Array.isArray(stats.latencySamples)) return;
-  const ms = typeof durationMs === "number" && Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
-  stats.latencySamples.push(Math.round(ms * 10) / 10);
-  if (stats.latencySamples.length > LATENCY_WINDOW_SIZE) {
-    stats.latencySamples.splice(0, stats.latencySamples.length - LATENCY_WINDOW_SIZE);
+  pushBounded(stats.latencySamples, roundedMs(durationMs), LATENCY_WINDOW_SIZE);
+}
+
+export function recordPaidLatency(stats, path, durationMs) {
+  if (!stats || !Array.isArray(stats.paidLatencySamples)) return;
+  const ms = roundedMs(durationMs);
+  pushBounded(stats.paidLatencySamples, ms, PAID_LATENCY_WINDOW_SIZE);
+  const routeSamples = stats.paidLatencyByRoute?.[path];
+  if (Array.isArray(routeSamples)) {
+    pushBounded(routeSamples, ms, PAID_LATENCY_ROUTE_WINDOW_SIZE);
   }
 }
 
@@ -77,14 +125,27 @@ function percentile(sorted, p) {
   return sorted[rank];
 }
 
-export function snapshotLatency(stats) {
-  const samples = Array.isArray(stats.latencySamples) ? stats.latencySamples.slice().sort((a, b) => a - b) : [];
+function snapshotSamples(samples, windowSize) {
+  const sorted = Array.isArray(samples) ? samples.slice().sort((a, b) => a - b) : [];
   return {
-    windowSize: LATENCY_WINDOW_SIZE,
-    samples: samples.length,
-    p50Ms: percentile(samples, 50),
-    p95Ms: percentile(samples, 95),
+    windowSize,
+    samples: sorted.length,
+    p50Ms: percentile(sorted, 50),
+    p95Ms: percentile(sorted, 95),
   };
+}
+
+export function snapshotLatency(stats) {
+  return snapshotSamples(stats.latencySamples, LATENCY_WINDOW_SIZE);
+}
+
+export function snapshotPaidLatency(stats) {
+  const overall = snapshotSamples(stats.paidLatencySamples, PAID_LATENCY_WINDOW_SIZE);
+  const byRoute = {};
+  for (const path of Object.keys(PAID_ROUTE_PRICES)) {
+    byRoute[path] = snapshotSamples(stats.paidLatencyByRoute?.[path], PAID_LATENCY_ROUTE_WINDOW_SIZE);
+  }
+  return { ...overall, byRoute };
 }
 
 function roundPct(value) {
@@ -93,6 +154,117 @@ function roundPct(value) {
 
 function roundUsd(value) {
   return Math.round(value * 1e6) / 1e6;
+}
+
+export function utcDayStamp(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+export function normalizePayerAddress(value) {
+  const raw = String(value || "").trim();
+  if (!EVM_ADDRESS_RE.test(raw)) return null;
+  return raw.toLowerCase();
+}
+
+function decodeBase64Json(header) {
+  if (!header) return null;
+  const raw = Array.isArray(header) ? header[0] : String(header);
+  if (!raw) return null;
+  try {
+    return JSON.parse(Buffer.from(raw, "base64").toString("utf8"));
+  } catch {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function payerFromPaymentPayload(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  const inner = payload.payload && typeof payload.payload === "object" ? payload.payload : payload;
+  return (
+    normalizePayerAddress(payload.payer) ||
+    normalizePayerAddress(inner.payer) ||
+    normalizePayerAddress(inner.authorization?.from) ||
+    normalizePayerAddress(inner.permit2Authorization?.from) ||
+    normalizePayerAddress(inner.from)
+  );
+}
+
+export function extractSettledPayer(req, res) {
+  const responseHeader =
+    res?.getHeader?.("payment-response") ||
+    res?.getHeader?.("PAYMENT-RESPONSE") ||
+    res?.getHeader?.("x-payment-response") ||
+    res?.getHeader?.("X-PAYMENT-RESPONSE");
+  const settlement = decodeBase64Json(responseHeader);
+  const settledPayer = normalizePayerAddress(settlement?.payer);
+  if (settledPayer && settlement?.success !== false) return settledPayer;
+
+  const requestHeader =
+    req?.headers?.["payment-signature"] ||
+    req?.headers?.["PAYMENT-SIGNATURE"] ||
+    req?.headers?.["x-payment"] ||
+    req?.headers?.["X-PAYMENT"];
+  return payerFromPaymentPayload(decodeBase64Json(requestHeader));
+}
+
+function evictOldestPayer(stats) {
+  if (!(stats.payers instanceof Map) || stats.payers.size <= MAX_UNIQUE_PAYERS) return;
+  let oldestKey = null;
+  let oldestAt = Infinity;
+  for (const [payer, row] of stats.payers) {
+    if (row.lastPaidAtMs < oldestAt) {
+      oldestAt = row.lastPaidAtMs;
+      oldestKey = payer;
+    }
+  }
+  if (oldestKey) stats.payers.delete(oldestKey);
+}
+
+export function recordSettledPayer(stats, payer, now = Date.now()) {
+  if (!stats) return;
+  if (!(stats.payers instanceof Map)) stats.payers = new Map();
+  const address = normalizePayerAddress(payer);
+  if (!address) return;
+  const day = utcDayStamp(now);
+  const existing = stats.payers.get(address);
+  if (existing) {
+    existing.lastPaidAtMs = now;
+    if (existing.lastUtcDay !== day) {
+      existing.distinctUtcDays += 1;
+      existing.lastUtcDay = day;
+    }
+    stats.payers.delete(address);
+    stats.payers.set(address, existing);
+    return;
+  }
+  stats.payers.set(address, {
+    lastPaidAtMs: now,
+    lastUtcDay: day,
+    distinctUtcDays: 1,
+  });
+  evictOldestPayer(stats);
+}
+
+export function snapshotPayers(stats, now = Date.now()) {
+  const payers = stats.payers instanceof Map ? stats.payers : new Map();
+  let last7d = 0;
+  let repeatPayers = 0;
+  const cutoff = now - LAST_7D_MS;
+  for (const row of payers.values()) {
+    if (row.lastPaidAtMs >= cutoff) last7d += 1;
+    if (row.distinctUtcDays >= 2) repeatPayers += 1;
+  }
+  return {
+    uniquePayers: {
+      allTime: payers.size,
+      last7d,
+    },
+    repeatPayers,
+  };
 }
 
 export function snapshotFunnelStats(stats, now = Date.now()) {
@@ -111,6 +283,8 @@ export function snapshotFunnelStats(stats, now = Date.now()) {
     estimatedRevenueUsd += row.paid200 * row.priceUsd;
   }
 
+  const paidCallsByRoute = { ...(stats.paidCallsByRoute || emptyPaidCallsByRoute()) };
+  const payerSnap = snapshotPayers(stats, now);
   const attempts = unpaid402 + paid200;
   return {
     startedAt: stats.startedAt,
@@ -118,6 +292,11 @@ export function snapshotFunnelStats(stats, now = Date.now()) {
     discovery,
     paidRoutes,
     latency: snapshotLatency(stats),
+    paidLatency: snapshotPaidLatency(stats),
+    paidCallsByRoute,
+    uniquePayers: payerSnap.uniquePayers,
+    repeatPayers: payerSnap.repeatPayers,
+    persistenceNote: PERSISTENCE_NOTE,
     totals: {
       discoveryHits,
       unpaid402,
@@ -135,6 +314,11 @@ export function funnelStatsMiddleware(stats) {
       recordFunnelHit(stats, req.path, res.statusCode);
       const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
       recordLatency(stats, durationMs);
+      if (stats.paidRoutes[req.path] && res.statusCode === 200) {
+        recordPaidLatency(stats, req.path, durationMs);
+        const payer = extractSettledPayer(req, res);
+        if (payer) recordSettledPayer(stats, payer);
+      }
     });
     next();
   };
