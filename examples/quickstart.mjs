@@ -43,7 +43,7 @@ if (!KEY) {
   const unpaid = await fetch(`${BASE}/price?symbol=ETH`);
   console.log(`\n3) Paid GET /price?symbol=ETH without a key → HTTP ${unpaid.status}`);
   console.log("   Set BUYER_PRIVATE_KEY or X402_BUYER_PRIVATE_KEY to auto-pay Base USDC and fetch the JSON.");
-  console.log("   MCP one-liner: npx -y github:patricfarley22-prog/x402-tools");
+  console.log("   MCP one-liner: npx -y x402-tools");
   process.exit(0);
 }
 

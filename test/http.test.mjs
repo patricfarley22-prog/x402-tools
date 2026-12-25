@@ -84,7 +84,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     const html = await (await fetch(BASE + "/", { headers: { accept: "text/html" } })).text();
     assert.match(html, /Running a vending machine that only works for robots/);
     assert.match(html, /MCP \/ One-Command Setup/);
-    assert.match(html, /npx -y github:patricfarley22-prog\/x402-tools/);
+    assert.match(html, /npx -y x402-tools/);
     assert.match(html, /\/audit/);
     assert.match(html, /\/launches/);
     assert.match(html, /\/deep-audit/);
@@ -279,7 +279,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(body.ok, true);
     assert.equal(typeof body.uptimeSeconds, "number");
     assert.ok(body.uptimeSeconds >= 0);
-    assert.equal(body.version, "1.1.0");
+    assert.equal(body.version, "1.1.1");
     assert.equal(body.paidRoutes, 13);
     assert.equal(typeof body.cache.entries, "number");
     assert.equal(body.cache.maxEntries, 750);

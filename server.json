@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.patricfarley22-prog/x402-tools",
+  "title": "x402-tools",
+  "description": "Patric's x402 Tools: AI agents pay cents of Base USDC for crypto data APIs.",
+  "repository": {
+    "url": "https://github.com/patricfarley22-prog/x402-tools",
+    "source": "github"
+  },
+  "version": "1.1.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "x402-tools",
+      "version": "1.1.1",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
