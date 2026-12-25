@@ -8,6 +8,10 @@ Glama listing: [https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools](htt
 
 Live storefront: [https://x402-tools.onrender.com](https://x402-tools.onrender.com)
 
+## Focus
+
+`GET /pre-trade` is the flagship endpoint, with `GET /tx` as the companion transaction lookup. Paid routes are frozen at 15. New work goes into proving and hardening `/pre-trade`.
+
 Browsers hitting `GET /` get a dark-mode HTML dashboard. Machines keep the JSON catalog with `Accept: application/json` or `?format=json`.
 
 Agent discovery:
@@ -240,7 +244,7 @@ Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair he
 
 ### `/pre-trade`
 
-One-call combo for trading bots. Required query: `chain` and `address`. Runs on-chain USD price, DEX pool/reserve liquidity, safety screen, and chain gas or Solana priority fee in parallel. Returns `price`, `liquidity`, `safety`, `gas`, `screenSummary`, and `verdict` (`rating`, `confidence`, `reasons`, `disclaimer`). `verdict.rating` is `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. `verdict.disclaimer` is "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety." Optional `trial=true` uses the 3/day/IP free quota.
+One-call combo for trading bots. Required query: `chain` and `address`. Runs on-chain USD price, DEX pool/reserve liquidity, safety screen, chain gas or Solana priority fee, and a read-only buy/sell simulation in parallel. Returns `price`, `liquidity`, `safety`, `gas`, `simulation`, `screenSummary`, and `verdict` (`rating`, `confidence`, `reasons`, `disclaimer`). `verdict.rating` is `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. `verdict.disclaimer` is "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety." Optional `trial=true` uses the 3/day/IP free quota.
 
 ### `/tx`
 
@@ -258,7 +262,7 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.3.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
+| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.4.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
 | `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
 | `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |

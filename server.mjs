@@ -684,7 +684,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.3.0
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.4.0
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo

@@ -12,7 +12,7 @@ import {
   summarizeCdpMerchant,
 } from "../bazaar.mjs";
 
-const PORT = 14027;
+const PORT = 14028;
 const BASE = `http://127.0.0.1:${PORT}`;
 const ROOT = new URL("..", import.meta.url);
 const PAY_TO = "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb";
