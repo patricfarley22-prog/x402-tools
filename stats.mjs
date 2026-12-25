@@ -3,6 +3,7 @@
 export const DISCOVERY_PATHS = [
   "/",
   "/preview",
+  "/health",
   "/llms.txt",
   "/openapi.json",
   "/.well-known/x402",
@@ -27,6 +28,8 @@ export const PAID_ROUTE_PRICES = {
   "/deep-audit": 0.05,
 };
 
+export const LATENCY_WINDOW_SIZE = 256;
+
 function emptyPaidRoute(priceUsd) {
   return { unpaid402: 0, paid200: 0, otherErrors: 0, priceUsd };
 }
@@ -43,6 +46,7 @@ export function createFunnelStats(now = Date.now()) {
     startedAtMs: now,
     discovery,
     paidRoutes,
+    latencySamples: [],
   };
 }
 
@@ -56,6 +60,31 @@ export function recordFunnelHit(stats, path, statusCode) {
   if (statusCode === 402) paid.unpaid402 += 1;
   else if (statusCode === 200) paid.paid200 += 1;
   else paid.otherErrors += 1;
+}
+
+export function recordLatency(stats, durationMs) {
+  if (!stats || !Array.isArray(stats.latencySamples)) return;
+  const ms = typeof durationMs === "number" && Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
+  stats.latencySamples.push(Math.round(ms * 10) / 10);
+  if (stats.latencySamples.length > LATENCY_WINDOW_SIZE) {
+    stats.latencySamples.splice(0, stats.latencySamples.length - LATENCY_WINDOW_SIZE);
+  }
+}
+
+function percentile(sorted, p) {
+  if (!sorted.length) return 0;
+  const rank = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return sorted[rank];
+}
+
+export function snapshotLatency(stats) {
+  const samples = Array.isArray(stats.latencySamples) ? stats.latencySamples.slice().sort((a, b) => a - b) : [];
+  return {
+    windowSize: LATENCY_WINDOW_SIZE,
+    samples: samples.length,
+    p50Ms: percentile(samples, 50),
+    p95Ms: percentile(samples, 95),
+  };
 }
 
 function roundPct(value) {
@@ -88,6 +117,7 @@ export function snapshotFunnelStats(stats, now = Date.now()) {
     uptimeSeconds: Math.max(0, Math.floor((now - stats.startedAtMs) / 1000)),
     discovery,
     paidRoutes,
+    latency: snapshotLatency(stats),
     totals: {
       discoveryHits,
       unpaid402,
@@ -100,8 +130,11 @@ export function snapshotFunnelStats(stats, now = Date.now()) {
 
 export function funnelStatsMiddleware(stats) {
   return (req, res, next) => {
+    const started = process.hrtime.bigint();
     res.on("finish", () => {
       recordFunnelHit(stats, req.path, res.statusCode);
+      const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
+      recordLatency(stats, durationMs);
     });
     next();
   };

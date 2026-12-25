@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createFunnelStats,
   recordFunnelHit,
+  recordLatency,
   snapshotFunnelStats,
 } from "../stats.mjs";
 import { openApiSpec } from "../discovery.mjs";
@@ -10,6 +11,7 @@ import { openApiSpec } from "../discovery.mjs";
 const FREE_OPENAPI_PATHS = [
   "/",
   "/preview",
+  "/health",
   "/check",
   "/llms.txt",
   "/openapi.json",
@@ -38,6 +40,8 @@ describe("funnel stats counters", () => {
     const snap = snapshotFunnelStats(stats, 1_700_000_012_000);
     assert.equal(snap.startedAt, "2023-11-14T22:13:20.000Z");
     assert.equal(snap.uptimeSeconds, 12);
+    assert.equal(typeof snap.latency.p50Ms, "number");
+    assert.equal(typeof snap.latency.p95Ms, "number");
     assert.equal(snap.discovery["/"], 1);
     assert.equal(snap.discovery["/llms.txt"], 2);
     assert.equal(snap.discovery["/.well-known/x402.json"], 1);
@@ -53,6 +57,17 @@ describe("funnel stats counters", () => {
     assert.equal(snap.totals.conversionRatePct, 33.33);
     assert.equal(snap.totals.estimatedRevenueUsd, 0.01);
     assert.equal(JSON.stringify(snap).includes("ip"), false);
+  });
+
+  it("keeps a bounded rolling latency window and reports p50/p95", () => {
+    const stats = createFunnelStats(1_700_000_000_000);
+    for (let i = 1; i <= 300; i += 1) recordLatency(stats, i);
+    const snap = snapshotFunnelStats(stats, 1_700_000_005_000);
+    assert.equal(snap.latency.windowSize, 256);
+    assert.equal(snap.latency.samples, 256);
+    assert.equal(snap.latency.p50Ms, 172);
+    assert.equal(snap.latency.p95Ms, 288);
+    assert.equal(snap.uptimeSeconds, 5);
   });
 });
 

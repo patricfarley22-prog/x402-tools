@@ -11,6 +11,7 @@ Agent discovery:
 - [https://x402-tools.onrender.com/openapi.json](https://x402-tools.onrender.com/openapi.json)
 - [https://x402-tools.onrender.com/.well-known/x402](https://x402-tools.onrender.com/.well-known/x402)
 - [https://x402-tools.onrender.com/.well-known/x402.json](https://x402-tools.onrender.com/.well-known/x402.json)
+- [https://x402-tools.onrender.com/health](https://x402-tools.onrender.com/health)
 - [https://x402-tools.onrender.com/stats](https://x402-tools.onrender.com/stats)
 
 ## Use in Cursor / Claude Desktop / Any AI Agent (1 Command)
@@ -143,12 +144,13 @@ Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair he
 | --- | --- |
 | `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
 | `GET /preview` | Top 3 launchpads from the fee report |
+| `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 13`, and in-memory cache status. Does not call upstream APIs |
 | `GET /check` | Self-test that all 13 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 13 paid endpoints, facilitator, network, and `payTo` |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters plus cache hit/miss stats. No PII, IP addresses, or secrets |
+| `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, cache hit/miss stats, `uptimeSeconds`, and rolling request latency `p50Ms` / `p95Ms`. No PII, IP addresses, or secrets |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |
 | `GET /bazaar-status` | PayAI Bazaar listing count for this service's `payTo` address |
@@ -181,6 +183,7 @@ Free routes:
 curl -s -H "Accept: application/json" "https://x402-tools.onrender.com/"
 curl -s "https://x402-tools.onrender.com/?format=json"
 curl -s "https://x402-tools.onrender.com/preview"
+curl -s "https://x402-tools.onrender.com/health"
 curl -s "https://x402-tools.onrender.com/check"
 curl -s "https://x402-tools.onrender.com/llms.txt"
 curl -s "https://x402-tools.onrender.com/openapi.json"
@@ -213,5 +216,9 @@ npm run mcp
 The server listens on `PORT` (default `4021`) and binds `0.0.0.0`. `payto.txt` holds the public Base wallet that receives USDC. Never put a private key or seed phrase in this repo.
 
 Open `http://localhost:4021/` in a browser for the HTML dashboard, or `http://localhost:4021/?format=json` for the machine catalog.
+
+## License
+
+MIT. See [LICENSE](./LICENSE).
 
 Market and safety data only. Not financial advice.
