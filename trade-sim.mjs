@@ -203,15 +203,47 @@ export function createChainRpc(chain, { timeoutMs = 4000 } = {}) {
     };
   }
   return async (method, params) => {
-    let lastError = null;
-    for (const url of urls) {
-      try {
-        return await postRpc(url, method, params, timeoutMs);
-      } catch (err) {
+    const hedgeMs = 450;
+    return await new Promise((resolve, reject) => {
+      let settled = false;
+      let startedCount = 0;
+      let failures = 0;
+      let lastError = null;
+      const timers = [];
+      const clearTimers = () => {
+        for (const timer of timers) clearTimeout(timer);
+      };
+      const succeed = (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        resolve(value);
+      };
+      const failOne = (err) => {
+        failures += 1;
         lastError = err;
+        if (settled) return;
+        if (startedCount < urls.length) {
+          startNext();
+          return;
+        }
+        if (failures >= urls.length) {
+          settled = true;
+          clearTimers();
+          reject(lastError || new Error("Public RPC unavailable"));
+        }
+      };
+      const startNext = () => {
+        if (settled || startedCount >= urls.length) return;
+        const url = urls[startedCount];
+        startedCount += 1;
+        postRpc(url, method, params, timeoutMs).then(succeed).catch(failOne);
+      };
+      startNext();
+      for (let i = 1; i < urls.length; i += 1) {
+        timers.push(setTimeout(() => startNext(), hedgeMs * i));
       }
-    }
-    throw lastError || new Error("Public RPC unavailable");
+    });
   };
 }
 

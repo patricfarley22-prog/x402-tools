@@ -2,6 +2,7 @@
 // Derives machine-readable top-level fields from sections already computed by
 // pretrade.mjs, trade-sim.mjs, deployer.mjs, and audit.mjs. Does not guess.
 
+import { CACHE_TTLS, cachedCompute } from "./cache.mjs";
 import { DEAD_ADDRESSES, EVM_CHAINS, ethCall } from "./onchain.mjs";
 
 export const SCHEMA_VERSION = "2.0";
@@ -176,28 +177,34 @@ export async function inspectLpLockedOrBurned({
       ? async (data) => rpcCall("eth_call", [{ to: pair, data }, "latest"])
       : async (data) => defaultPairCall(chainKey, pair, data);
 
-  try {
-    return await withTimeout(
-      (async () => {
-        const supply = decodeUint(await call(TOTAL_SUPPLY));
-        if (supply == null || supply <= 0n) return null;
-        let burned = 0n;
-        for (const holder of DEAD_ADDRESSES) {
-          const bal = decodeUint(await call(encodeBalanceOf(holder)));
-          if (bal == null) return null;
-          burned += bal;
-        }
-        const ratio = Number(burned) / Number(supply);
-        if (!Number.isFinite(ratio)) return null;
-        if (ratio >= LP_BURN_THRESHOLD) return true;
-        return null;
-      })(),
-      Math.max(400, Number(timeoutMs) || LP_TIMEOUT_MS),
-      "LP lock/burn check"
-    );
-  } catch {
-    return null;
-  }
+  const run = async () => {
+    try {
+      return await withTimeout(
+        (async () => {
+          const supply = decodeUint(await call(TOTAL_SUPPLY));
+          if (supply == null || supply <= 0n) return null;
+          const balances = await Promise.all(
+            [...DEAD_ADDRESSES].map(async (holder) => decodeUint(await call(encodeBalanceOf(holder))))
+          );
+          if (balances.some((bal) => bal == null)) return null;
+          const burned = balances.reduce((sum, bal) => sum + bal, 0n);
+          const ratio = Number(burned) / Number(supply);
+          if (!Number.isFinite(ratio)) return null;
+          if (ratio >= LP_BURN_THRESHOLD) return true;
+          return null;
+        })(),
+        Math.max(400, Number(timeoutMs) || LP_TIMEOUT_MS),
+        "LP lock/burn check"
+      );
+    } catch {
+      return null;
+    }
+  };
+  if (typeof rpcCall === "function") return run();
+  return cachedCompute(`lplock:${chainKey}:${pair}`, run, {
+    ttlMs: CACHE_TTLS.lpLock,
+    staleTtlMs: CACHE_TTLS.lpLock * 2,
+  });
 }
 
 function pushCode(codes, code) {

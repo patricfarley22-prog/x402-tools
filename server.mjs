@@ -4,6 +4,8 @@
 //   GET /          -> HTML storefront for browsers, JSON catalog for machines
 //   GET /preview   -> top Chainlink asset prices (checks the data works)
 //   GET /health    -> local liveness: uptime, version, paid route count, cache status
+//   GET /status    -> HTML uptime, version, 24h latency, and per-chain RPC health
+//   GET /status.json -> same status payload as JSON
 //   GET /check     -> self-test: confirms all paywalls are working
 //   GET /llms.txt  -> machine-readable agent discovery file
 //   GET /openapi.json -> OpenAPI 3.1 spec
@@ -87,6 +89,7 @@ import {
 } from "./onchain.mjs";
 import { bazaarDiscoveryConfig, openApiSpec, paidRouteByPath, wellKnownX402 } from "./discovery.mjs";
 import { createFunnelStats, funnelStatsMiddleware, snapshotFunnelStats } from "./stats.mjs";
+import { buildStatusSnapshot, renderStatusHtml } from "./status.mjs";
 import {
   PAYAI_FACILITATOR_URL,
   buildFacilitatorClients,
@@ -662,10 +665,12 @@ Base URL: ${PUBLIC_BASE_URL}
 - Well-known: ${PUBLIC_BASE_URL}/.well-known/x402
 - Well-known JSON alias: ${PUBLIC_BASE_URL}/.well-known/x402.json
 - Health: ${PUBLIC_BASE_URL}/health
+- Status: ${PUBLIC_BASE_URL}/status
+- Status JSON: ${PUBLIC_BASE_URL}/status.json
 - Funnel stats: ${PUBLIC_BASE_URL}/stats
 - Accuracy metrics: ${PUBLIC_BASE_URL}/metrics
 - Upstreams: public blockchain JSON-RPC, Chainlink price feeds, and on-chain DEX factory/pool reads. No paid API keys.
-- Caching: bounded in-memory TTL of 60-300 seconds (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
+- Caching: bounded in-memory TTL (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback. Live price and gas stay cached for 60 seconds. Token metadata, bytecode, decimals, and symbol stay cached for 15 minutes. Deployer history stays cached for 10 minutes. LP lock status stays cached for 5 minutes. Requests are bounded to 12 seconds; unfinished /pre-trade checks return not_checked instead of hanging. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
 
 Unpaid GET requests to paid routes return HTTP 402. The payment-required header lists the x402 v2 exact USDC payment on Base. The JSON body includes a one-line message. A retry of the same GET with PAYMENT-SIGNATURE (x402 v2) or X-PAYMENT (x402 v1) returns the JSON payload.
 
@@ -694,6 +699,8 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /](${PUBLIC_BASE_URL}/): HTML storefront for browsers; JSON catalog when Accept: application/json or ?format=json
 - [GET /preview](${PUBLIC_BASE_URL}/preview): free preview of the top on-chain Chainlink asset prices
 - [GET /health](${PUBLIC_BASE_URL}/health): local liveness JSON with uptimeSeconds, version, paidRoutes, and cache status
+- [GET /status](${PUBLIC_BASE_URL}/status): free HTML status page with uptime, version, 24h p50/p95 latency, and per-chain RPC health
+- [GET /status.json](${PUBLIC_BASE_URL}/status.json): free JSON status payload with the same fields as /status
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
@@ -928,6 +935,35 @@ app.get("/stats", (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.set("Access-Control-Allow-Origin", "*");
   res.json({ ...snapshotFunnelStats(funnelStats), cache: cacheStats() });
+});
+
+async function sendStatusJson(_req, res) {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json(
+    await buildStatusSnapshot({
+      stats: funnelStats,
+      version: PACKAGE_JSON.version,
+    })
+  );
+}
+
+app.get("/status.json", sendStatusJson);
+
+app.get("/status", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  const snapshot = await buildStatusSnapshot({
+    stats: funnelStats,
+    version: PACKAGE_JSON.version,
+  });
+  const accept = String(req.headers.accept || "").toLowerCase();
+  if (String(req.query?.format || "").toLowerCase() === "json" || /(?:^|,)\s*application\/json\s*(?:;|,|$)/.test(accept)) {
+    res.json(snapshot);
+    return;
+  }
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(renderStatusHtml(snapshot, { publicBaseUrl: PUBLIC_BASE_URL }));
 });
 
 function sendPreTradeResult(res, status, body) {

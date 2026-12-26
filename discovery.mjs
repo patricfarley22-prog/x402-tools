@@ -1570,6 +1570,18 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
         summary: "Free top-3 Chainlink asset preview",
         responses: { 200: { description: "Top 3 Chainlink USD asset prices" } },
       }),
+      "/status": freeGet({
+        summary: "HTML service status",
+        description:
+          "Free HTML status page with uptime, version, rolling 24h p50/p95 latency, and per-chain RPC health. Cached RPC probes keep this page fast.",
+        responses: { 200: { description: "HTML status page" } },
+      }),
+      "/status.json": freeGet({
+        summary: "JSON service status",
+        description:
+          "Free JSON status with uptimeSeconds, uptimeHuman, version, latency24h p50/p95 overall and by endpoint, and per-chain RPC health.",
+        responses: { 200: { description: "JSON status payload with Cache-Control: no-store" } },
+      }),
       "/health": freeGet({
         summary: "Liveness and process health",
         description:

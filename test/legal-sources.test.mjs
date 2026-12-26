@@ -36,6 +36,7 @@ const RUNTIME_FILES = [
   "metrics.mjs",
   "scripts/update-metrics.mjs",
   "stats.mjs",
+  "status.mjs",
   "trial.mjs",
   "affiliation.mjs",
   "agent-card.mjs",

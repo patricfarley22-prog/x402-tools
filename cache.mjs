@@ -5,11 +5,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export const CACHE_TTL_MIN_MS = 60_000;
-export const CACHE_TTL_MAX_MS = 300_000;
+export const CACHE_TTL_MAX_MS = 900_000;
 export const CACHE_TTL_MS = 90_000; // default when a URL has no data-type match
-export const STALE_TTL_MS = 10 * 60_000;
-export const UPSTREAM_TIMEOUT_MS = 10_000;
+export const STALE_TTL_MS = 30 * 60_000;
+export const UPSTREAM_TIMEOUT_MS = 4_000;
 export const REQUEST_BUDGET_MS = 12_000;
+export const PRETRADE_BUDGET_MS = 3_500;
 export const MAX_CACHE_ENTRIES = 750;
 
 export const CACHE_TTLS = {
@@ -26,6 +27,10 @@ export const CACHE_TTLS = {
   launches: 180_000,
   bazaar: 60_000,
   tx: 60_000,
+  metadata: 900_000,
+  deployer: 600_000,
+  lpLock: 300_000,
+  rpcHealth: 20_000,
 };
 
 export function clampCacheTtl(ttlMs) {
@@ -293,8 +298,18 @@ export function requestBudgetMiddleware(budgetMs = REQUEST_BUDGET_MS) {
   return function requestBudget(req, res, next) {
     const timer = setTimeout(() => {
       if (!res.headersSent) {
+        if (req.path === "/pre-trade") {
+          res.status(200).json({
+            error: "Request timed out",
+            verdict_rating: "INSUFFICIENT_DATA",
+            not_checked: ["price", "liquidity", "safety", "gas", "simulation", "deployer"],
+            detail: `This endpoint returned partial data after ${budgetMs}ms so agents never hang on a slow upstream.`,
+          });
+          return;
+        }
         res.status(504).json({
           error: "Request timed out",
+          not_checked: true,
           detail: `This endpoint is bounded to ${budgetMs}ms so agents never hang on a slow upstream.`,
         });
       }

@@ -6,6 +6,8 @@ export const DISCOVERY_PATHS = [
   "/",
   "/preview",
   "/health",
+  "/status",
+  "/status.json",
   "/llms.txt",
   "/openapi.json",
   "/.well-known/x402",
@@ -40,6 +42,8 @@ export const PAID_ROUTE_PRICES = {
 export const LATENCY_WINDOW_SIZE = 256;
 export const PAID_LATENCY_WINDOW_SIZE = 256;
 export const PAID_LATENCY_ROUTE_WINDOW_SIZE = 64;
+export const LATENCY_24H_MS = 24 * 60 * 60 * 1000;
+export const LATENCY_24H_MAX_SAMPLES = 8_000;
 export const MAX_UNIQUE_PAYERS = 10_000;
 export const LAST_7D_MS = 7 * 24 * 60 * 60 * 1000;
 export const PERSISTENCE_NOTE =
@@ -77,6 +81,7 @@ export function createFunnelStats(now = Date.now()) {
     paidRoutes,
     latencySamples: [],
     paidLatencySamples: [],
+    latency24h: [],
     paidLatencyByRoute: emptyPaidLatencyByRoute(),
     paidCallsByRoute: emptyPaidCallsByRoute(),
     payers: new Map(),
@@ -111,9 +116,22 @@ function roundedMs(durationMs) {
   return Math.round(ms * 10) / 10;
 }
 
-export function recordLatency(stats, durationMs) {
+function pruneLatency24h(stats, now = Date.now()) {
+  if (!stats || !Array.isArray(stats.latency24h)) return;
+  const cutoff = now - LATENCY_24H_MS;
+  stats.latency24h = stats.latency24h.filter((row) => row && row.at >= cutoff);
+  if (stats.latency24h.length > LATENCY_24H_MAX_SAMPLES) {
+    stats.latency24h.splice(0, stats.latency24h.length - LATENCY_24H_MAX_SAMPLES);
+  }
+}
+
+export function recordLatency(stats, durationMs, path = null, now = Date.now()) {
   if (!stats || !Array.isArray(stats.latencySamples)) return;
-  pushBounded(stats.latencySamples, roundedMs(durationMs), LATENCY_WINDOW_SIZE);
+  const ms = roundedMs(durationMs);
+  pushBounded(stats.latencySamples, ms, LATENCY_WINDOW_SIZE);
+  if (!Array.isArray(stats.latency24h)) stats.latency24h = [];
+  stats.latency24h.push({ at: now, ms, path: path || null });
+  pruneLatency24h(stats, now);
 }
 
 export function recordPaidLatency(stats, path, durationMs) {
@@ -144,6 +162,30 @@ function snapshotSamples(samples, windowSize) {
 
 export function snapshotLatency(stats) {
   return snapshotSamples(stats.latencySamples, LATENCY_WINDOW_SIZE);
+}
+
+export function snapshotLatency24h(stats, now = Date.now()) {
+  pruneLatency24h(stats, now);
+  const rows = Array.isArray(stats?.latency24h) ? stats.latency24h : [];
+  const overall = snapshotSamples(
+    rows.map((row) => row.ms),
+    LATENCY_24H_MAX_SAMPLES
+  );
+  const byEndpoint = {};
+  const grouped = new Map();
+  for (const row of rows) {
+    const path = row.path || "unknown";
+    if (!grouped.has(path)) grouped.set(path, []);
+    grouped.get(path).push(row.ms);
+  }
+  for (const [path, samples] of grouped) {
+    byEndpoint[path] = snapshotSamples(samples, LATENCY_24H_MAX_SAMPLES);
+  }
+  return {
+    windowHours: 24,
+    ...overall,
+    byEndpoint,
+  };
 }
 
 export function snapshotPaidLatency(stats) {
@@ -320,7 +362,7 @@ export function funnelStatsMiddleware(stats) {
     res.on("finish", () => {
       recordFunnelHit(stats, req.path, res.statusCode);
       const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
-      recordLatency(stats, durationMs);
+      recordLatency(stats, durationMs, req.path);
       if (stats.paidRoutes[req.path] && res.statusCode === 200) {
         recordPaidLatency(stats, req.path, durationMs);
         const payer = extractSettledPayer(req, res);

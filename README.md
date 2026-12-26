@@ -22,6 +22,8 @@ Agent discovery:
 - [https://x402-tools.onrender.com/.well-known/agent.json](https://x402-tools.onrender.com/.well-known/agent.json)
 - [https://x402-tools.onrender.com/mcp](https://x402-tools.onrender.com/mcp)
 - [https://x402-tools.onrender.com/health](https://x402-tools.onrender.com/health)
+- [https://x402-tools.onrender.com/status](https://x402-tools.onrender.com/status)
+- [https://x402-tools.onrender.com/status.json](https://x402-tools.onrender.com/status.json)
 - [https://x402-tools.onrender.com/stats](https://x402-tools.onrender.com/stats)
 - [https://x402-tools.onrender.com/metrics](https://x402-tools.onrender.com/metrics)
 - [https://x402-tools.onrender.com/metrics.json](https://x402-tools.onrender.com/metrics.json)
@@ -170,7 +172,7 @@ Each paid route declares `extensions.bazaar` metadata: HTTP method, path, query 
 
 All market and safety data comes from public blockchain JSON-RPC, Chainlink price feeds, and on-chain DEX factory/pool reads. No paid API keys are required. Every supported chain (`ethereum`, `base`, `bsc`, `arbitrum`, `polygon`, `solana`, `robinhood`, `ink`) has a primary free public RPC and at least one fallback RPC, with short TTL response caching. When every RPC for a chain fails or returns 429/5xx, `GET /pre-trade` returns HTTP 200 with `verdict_rating: "INSUFFICIENT_DATA"` and a populated `not_checked` list.
 
-Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries with LRU eviction, in-flight request deduplication, and stale fallback on later upstream errors. Every upstream TTL is in the 60–300 second range. Live price, gas, DEX, trending, and new-pair data stay cached for 60 seconds. Token safety, liquidity, audit, wallet, and launch data stay cached for 180–300 seconds. Error responses, timeouts, and 4xx/5xx upstreams are never stored. Cached JSON responses include `X-Cache: HIT` or `X-Cache: MISS`. `GET /stats` reports cache hit/miss counters. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller.
+Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries with LRU eviction, in-flight request deduplication, and stale fallback on later upstream errors. Live price, gas, DEX, trending, and new-pair data stay cached for 60 seconds. Token safety, liquidity, audit, wallet, and launch data stay cached for 180 seconds. Token metadata, bytecode, decimals, and symbol stay cached for 15 minutes. Deployer history stays cached for 10 minutes. LP lock status stays cached for 5 minutes. Independent RPC reads run in parallel. Each public RPC call has a timeout, and fallback RPCs are hedged so one slow endpoint does not stall the response. Error responses, timeouts, and 4xx/5xx upstreams are never stored. Cached JSON responses include `X-Cache: HIT` or `X-Cache: MISS`. `GET /stats` reports cache hit/miss counters. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller. If a `/pre-trade` sub-check cannot finish in time, the response keeps the completed fields and lists the missing ones in `not_checked`.
 
 ## Paid endpoints
 
@@ -310,6 +312,8 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
 | `GET /preview` | Top 3 Chainlink USD asset prices from the on-chain report |
 | `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 15`, facilitator names, and in-memory cache status. Does not call upstream APIs and does not include secrets |
+| `GET /status` | Free HTML status page: uptime, version, rolling 24h `p50`/`p95` latency, and per-chain RPC health |
+| `GET /status.json` | Free JSON status payload with the same fields as `/status` |
 | `GET /check` | Self-test that all 15 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |

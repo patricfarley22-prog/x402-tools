@@ -1,0 +1,17 @@
+name: Health ping
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping live /health
+        run: |
+          curl -fsS --max-time 60 "https://x402-tools.onrender.com/health"

@@ -109,7 +109,7 @@ function emptyLaunchpad(note, status = "not_detected") {
 }
 
 async function defaultRpc(chain, method, params) {
-  return evmRpc(chain, method, params, { ttlMs: 60_000, timeoutMs: 8000 });
+  return evmRpc(chain, method, params, { ttlMs: 60_000, timeoutMs: 4000 });
 }
 
 async function readCode(rpc, address) {

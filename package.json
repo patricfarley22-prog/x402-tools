@@ -33,6 +33,7 @@
     "schema-v2.mjs",
     "metrics.mjs",
     "stats.mjs",
+    "status.mjs",
     "trial.mjs",
     "affiliation.mjs",
     "agent-card.mjs",
