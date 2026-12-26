@@ -1,0 +1,520 @@
+// Append-only /pre-trade verdict logging and live accuracy metrics.
+// Verdict records store only chain, token address, rating, reason_codes,
+// timestamp, on-chain baselines, record id, and later outcome fields.
+// Never stores IP addresses, payer wallets, auth headers, or secrets.
+
+import { createHash, randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const METRICS_SCHEMA_VERSION = "1.0";
+export const VERDICT_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
+export const OUTCOME_VALUES = ["RUGGED", "OK", "UNKNOWN"];
+export const SMALL_SAMPLE_THRESHOLD = 30;
+export const METRICS_DISCLAIMER =
+  "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety.";
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const ALLOWED_RECORD_KEYS = new Set([
+  "id",
+  "chain",
+  "address",
+  "verdict",
+  "reason_codes",
+  "timestamp",
+  "baseline_price_usd",
+  "baseline_liquidity_usd",
+  "baseline_can_sell",
+  "outcome_24h",
+  "outcome_7d",
+]);
+
+const FORBIDDEN_RECORD_KEYS = [
+  "ip",
+  "clientIp",
+  "client_ip",
+  "payer",
+  "payerAddress",
+  "payer_address",
+  "wallet",
+  "authorization",
+  "auth",
+  "headers",
+  "payment",
+  "payment-signature",
+  "x-payment",
+  "secret",
+  "privateKey",
+  "private_key",
+];
+
+function finiteNumber(value) {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function boolOrNull(value) {
+  return typeof value === "boolean" ? value : null;
+}
+
+function isoUtc(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
+export function repoRoot() {
+  return ROOT;
+}
+
+export function committedVerdictsPath() {
+  return process.env.X402_VERDICTS_PATH || path.join(ROOT, "data", "verdicts.jsonl");
+}
+
+export function committedMetricsPath() {
+  return process.env.X402_METRICS_PATH || path.join(ROOT, "data", "metrics.json");
+}
+
+export function runtimeVerdictsPath() {
+  return process.env.X402_VERDICTS_RUNTIME_PATH || path.join(ROOT, "data", "verdicts-runtime.jsonl");
+}
+
+export function parseJsonl(text) {
+  const records = [];
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) records.push(parsed);
+    } catch {
+      // skip malformed lines
+    }
+  }
+  return records;
+}
+
+export function serializeJsonl(records) {
+  if (!records.length) return "";
+  return records.map((record) => JSON.stringify(record)).join("\n") + "\n";
+}
+
+export function readTextFile(filePath) {
+  try {
+    return fs.readFileSync(filePath, "utf8");
+  } catch (err) {
+    if (err && err.code === "ENOENT") return "";
+    throw err;
+  }
+}
+
+export function readJsonFile(filePath) {
+  const text = readTextFile(filePath).trim();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+export function writeFileAtomic(filePath, contents) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, contents);
+  fs.renameSync(tmp, filePath);
+}
+
+export function normalizeTokenAddress(chain, address) {
+  const raw = String(address || "").trim();
+  if (!raw) return "";
+  if (String(chain || "").toLowerCase() === "solana") return raw;
+  return raw.toLowerCase();
+}
+
+export function sanitizeVerdictRecord(input) {
+  const src = input && typeof input === "object" ? input : {};
+  const chain = String(src.chain || "").trim().toLowerCase();
+  const address = normalizeTokenAddress(chain, src.address);
+  const verdict = VERDICT_RATINGS.includes(src.verdict) ? src.verdict : "INSUFFICIENT_DATA";
+  const reason_codes = Array.isArray(src.reason_codes)
+    ? src.reason_codes.filter((code) => typeof code === "string" && code !== "SAFE")
+    : [];
+  const timestamp = isoUtc(src.timestamp) || new Date().toISOString();
+  const id =
+    typeof src.id === "string" && src.id.trim()
+      ? src.id.trim()
+      : createHash("sha256").update(`${chain}|${address}|${timestamp}|${verdict}|${randomUUID()}`).digest("hex");
+
+  const record = {
+    id,
+    chain,
+    address,
+    verdict,
+    reason_codes,
+    timestamp,
+    baseline_price_usd: finiteNumber(src.baseline_price_usd),
+    baseline_liquidity_usd: finiteNumber(src.baseline_liquidity_usd),
+    baseline_can_sell: boolOrNull(src.baseline_can_sell),
+    outcome_24h: OUTCOME_VALUES.includes(src.outcome_24h) ? src.outcome_24h : null,
+    outcome_7d: OUTCOME_VALUES.includes(src.outcome_7d) ? src.outcome_7d : null,
+  };
+
+  for (const key of Object.keys(record)) {
+    if (!ALLOWED_RECORD_KEYS.has(key)) delete record[key];
+  }
+  return record;
+}
+
+export function recordContainsForbiddenFields(record) {
+  const text = JSON.stringify(record || {}).toLowerCase();
+  for (const key of FORBIDDEN_RECORD_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(record || {}, key)) return true;
+    if (text.includes(`"${key.toLowerCase()}"`)) return true;
+  }
+  return false;
+}
+
+function baselineLiquidityUsd(liquidity) {
+  if (!liquidity?.ok) return null;
+  const top = finiteNumber(liquidity.topPools?.[0]?.liquidityUsd);
+  if (top != null && top > 0) return top;
+  const total = finiteNumber(liquidity.totalLiquidityUsd);
+  if (total != null && total > 0) return total;
+  return total;
+}
+
+export function buildVerdictRecord(body, { id, timestamp } = {}) {
+  const chain = String(body?.chain || "").trim().toLowerCase();
+  const rating = body?.verdict_rating || body?.verdict?.rating;
+  return sanitizeVerdictRecord({
+    id,
+    chain,
+    address: body?.address,
+    verdict: rating,
+    reason_codes: body?.reason_codes,
+    timestamp: timestamp || body?.data_timestamp || body?.checkedAt || new Date().toISOString(),
+    baseline_price_usd: body?.price?.ok ? body.price.priceUsd : null,
+    baseline_liquidity_usd: baselineLiquidityUsd(body?.liquidity),
+    baseline_can_sell: boolOrNull(body?.can_sell),
+  });
+}
+
+export function appendVerdictRecord(record, filePath = runtimeVerdictsPath()) {
+  const clean = sanitizeVerdictRecord(record);
+  if (recordContainsForbiddenFields(clean)) {
+    throw new Error("Verdict record contains forbidden fields");
+  }
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.appendFileSync(filePath, `${JSON.stringify(clean)}\n`);
+  return clean;
+}
+
+export function appendPreTradeVerdict(body) {
+  if (!body || typeof body !== "object") return null;
+  if (!body.chain || !body.address) return null;
+  if (!body.verdict && !body.verdict_rating) return null;
+  return appendVerdictRecord(buildVerdictRecord(body));
+}
+
+export function loadCommittedVerdicts() {
+  return parseJsonl(readTextFile(committedVerdictsPath())).map((row) => sanitizeVerdictRecord(row));
+}
+
+export function loadRuntimeVerdicts() {
+  return parseJsonl(readTextFile(runtimeVerdictsPath())).map((row) => sanitizeVerdictRecord(row));
+}
+
+export function readRuntimeJsonl() {
+  const records = loadRuntimeVerdicts();
+  return serializeJsonl(records);
+}
+
+export function mergeVerdicts(committed, runtime) {
+  const byId = new Map();
+  for (const row of committed || []) {
+    const clean = sanitizeVerdictRecord(row);
+    if (clean.id) byId.set(clean.id, clean);
+  }
+  for (const row of runtime || []) {
+    const clean = sanitizeVerdictRecord(row);
+    if (!clean.id) continue;
+    const existing = byId.get(clean.id);
+    if (!existing) {
+      byId.set(clean.id, clean);
+      continue;
+    }
+    byId.set(clean.id, {
+      ...existing,
+      outcome_24h: existing.outcome_24h || clean.outcome_24h,
+      outcome_7d: existing.outcome_7d || clean.outcome_7d,
+    });
+  }
+  return [...byId.values()].sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+}
+
+function emptyChainBucket() {
+  return { total: 0, low_risk: 0, elevated_risk: 0, high_risk: 0, insufficient_data: 0 };
+}
+
+function emptyOutcomeBucket() {
+  return {
+    checked: 0,
+    rugged: 0,
+    ok: 0,
+    unknown: 0,
+    high_risk_checked: 0,
+    high_risk_rugged: 0,
+    high_risk_rug_rate: null,
+    low_risk_checked: 0,
+    low_risk_misses: 0,
+    low_risk_miss_rate: null,
+  };
+}
+
+function rateOrNull(numerator, denominator) {
+  if (!denominator) return null;
+  return Math.round((numerator / denominator) * 10000) / 10000;
+}
+
+function applyOutcome(bucket, record, field) {
+  const outcome = record[field];
+  if (!OUTCOME_VALUES.includes(outcome)) return false;
+  bucket.checked += 1;
+  if (outcome === "RUGGED") bucket.rugged += 1;
+  else if (outcome === "OK") bucket.ok += 1;
+  else bucket.unknown += 1;
+
+  if (record.verdict === "HIGH_RISK" && (outcome === "RUGGED" || outcome === "OK")) {
+    bucket.high_risk_checked += 1;
+    if (outcome === "RUGGED") bucket.high_risk_rugged += 1;
+  }
+  if (record.verdict === "LOW_RISK" && (outcome === "RUGGED" || outcome === "OK")) {
+    bucket.low_risk_checked += 1;
+    if (outcome === "RUGGED") bucket.low_risk_misses += 1;
+  }
+  return true;
+}
+
+export function smallSampleNote(sampleSize) {
+  if (sampleSize >= SMALL_SAMPLE_THRESHOLD) return null;
+  return `Sample size is ${sampleSize} resolved outcome${sampleSize === 1 ? "" : "s"}, which is below ${SMALL_SAMPLE_THRESHOLD}. Reported rates are not yet a stable accuracy sample.`;
+}
+
+export function aggregateMetrics(records, { now = new Date() } = {}) {
+  const by_chain = {};
+  const by_verdict = {
+    LOW_RISK: 0,
+    ELEVATED_RISK: 0,
+    HIGH_RISK: 0,
+    INSUFFICIENT_DATA: 0,
+  };
+  const outcomes_24h = emptyOutcomeBucket();
+  const outcomes_7d = emptyOutcomeBucket();
+  const resolvedIds = new Set();
+
+  for (const raw of records || []) {
+    const record = sanitizeVerdictRecord(raw);
+    const chain = record.chain || "unknown";
+    if (!by_chain[chain]) by_chain[chain] = emptyChainBucket();
+    by_chain[chain].total += 1;
+    if (record.verdict === "LOW_RISK") by_chain[chain].low_risk += 1;
+    else if (record.verdict === "ELEVATED_RISK") by_chain[chain].elevated_risk += 1;
+    else if (record.verdict === "HIGH_RISK") by_chain[chain].high_risk += 1;
+    else by_chain[chain].insufficient_data += 1;
+    by_verdict[record.verdict] += 1;
+
+    const resolved24 = applyOutcome(outcomes_24h, record, "outcome_24h");
+    const resolved7 = applyOutcome(outcomes_7d, record, "outcome_7d");
+    if (resolved24 || resolved7) resolvedIds.add(record.id);
+  }
+
+  outcomes_24h.high_risk_rug_rate = rateOrNull(outcomes_24h.high_risk_rugged, outcomes_24h.high_risk_checked);
+  outcomes_24h.low_risk_miss_rate = rateOrNull(outcomes_24h.low_risk_misses, outcomes_24h.low_risk_checked);
+  outcomes_7d.high_risk_rug_rate = rateOrNull(outcomes_7d.high_risk_rugged, outcomes_7d.high_risk_checked);
+  outcomes_7d.low_risk_miss_rate = rateOrNull(outcomes_7d.low_risk_misses, outcomes_7d.low_risk_checked);
+
+  const sample_size = resolvedIds.size;
+  return {
+    schema_version: METRICS_SCHEMA_VERSION,
+    generated_at: isoUtc(now) || new Date().toISOString(),
+    total_verdicts: (records || []).length,
+    by_chain,
+    by_verdict,
+    outcomes_24h,
+    outcomes_7d,
+    sample_size,
+    small_sample_note: smallSampleNote(sample_size),
+  };
+}
+
+export function loadLiveVerdicts() {
+  return mergeVerdicts(loadCommittedVerdicts(), loadRuntimeVerdicts());
+}
+
+export function loadLiveMetrics({ now = new Date() } = {}) {
+  const records = loadLiveVerdicts();
+  if (records.length) return aggregateMetrics(records, { now });
+  const committed = readJsonFile(committedMetricsPath());
+  if (committed && committed.schema_version === METRICS_SCHEMA_VERSION) {
+    return {
+      ...aggregateMetrics([], { now }),
+      ...committed,
+      generated_at: isoUtc(now) || new Date().toISOString(),
+      schema_version: METRICS_SCHEMA_VERSION,
+    };
+  }
+  return aggregateMetrics([], { now });
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function formatRate(value) {
+  if (value == null) return "n/a";
+  return `${(value * 100).toFixed(2)}%`;
+}
+
+function outcomeTable(title, bucket) {
+  return `<h3>${escapeHtml(title)}</h3>
+    <table>
+      <tbody>
+        <tr><th>Checked</th><td>${bucket.checked}</td></tr>
+        <tr><th>Rugged</th><td>${bucket.rugged}</td></tr>
+        <tr><th>OK</th><td>${bucket.ok}</td></tr>
+        <tr><th>Unknown</th><td>${bucket.unknown}</td></tr>
+        <tr><th>HIGH_RISK checked</th><td>${bucket.high_risk_checked}</td></tr>
+        <tr><th>HIGH_RISK rugged</th><td>${bucket.high_risk_rugged}</td></tr>
+        <tr><th>HIGH_RISK rug rate</th><td>${escapeHtml(formatRate(bucket.high_risk_rug_rate))}</td></tr>
+        <tr><th>LOW_RISK checked</th><td>${bucket.low_risk_checked}</td></tr>
+        <tr><th>LOW_RISK misses</th><td>${bucket.low_risk_misses}</td></tr>
+        <tr><th>LOW_RISK miss rate</th><td>${escapeHtml(formatRate(bucket.low_risk_miss_rate))}</td></tr>
+      </tbody>
+    </table>`;
+}
+
+export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
+  const data = metrics || aggregateMetrics([]);
+  const base = String(publicBaseUrl || "").replace(/\/$/, "");
+  const chainRows = Object.keys(data.by_chain || {})
+    .sort()
+    .map((chain) => {
+      const row = data.by_chain[chain];
+      return `<tr>
+        <td>${escapeHtml(chain)}</td>
+        <td>${row.total}</td>
+        <td>${row.low_risk}</td>
+        <td>${row.elevated_risk}</td>
+        <td>${row.high_risk}</td>
+        <td>${row.insufficient_data}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const note = data.small_sample_note
+    ? `<p class="note">${escapeHtml(data.small_sample_note)}</p>`
+    : `<p class="note">Sample size is ${data.sample_size}, which meets the ${SMALL_SAMPLE_THRESHOLD}-outcome reporting threshold.</p>`;
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>x402-tools /pre-trade accuracy metrics</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 16px/1.5 ui-sans-serif, system-ui, sans-serif; background: #0b1220; color: #e8eefc; }
+    main { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+    a { color: #8ec5ff; }
+    h1, h2, h3 { line-height: 1.2; }
+    .muted { color: #9db0d0; }
+    .note { background: #16233a; border: 1px solid #2b4066; padding: 12px 14px; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 24px; }
+    th, td { border-bottom: 1px solid #24344f; text-align: left; padding: 8px 6px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="muted"><a href="/">Storefront</a> · <a href="/metrics.json">/metrics.json</a> · <a href="/metrics/verdicts.jsonl">/metrics/verdicts.jsonl</a></p>
+    <h1>/pre-trade accuracy metrics</h1>
+    <p>This page reports logged <code>GET /pre-trade</code> verdict counts and later on-chain outcomes. Ratings stay <code>LOW_RISK</code>, <code>ELEVATED_RISK</code>, <code>HIGH_RISK</code>, or <code>INSUFFICIENT_DATA</code>.</p>
+    <p class="muted">${escapeHtml(METRICS_DISCLAIMER)}</p>
+    <p>Generated at <code>${escapeHtml(data.generated_at)}</code>. Schema <code>${escapeHtml(data.schema_version)}</code>.</p>
+
+    <h2>Sample</h2>
+    <p>Total verdicts: <strong>${data.total_verdicts}</strong>. Resolved sample size: <strong>${data.sample_size}</strong>.</p>
+    ${note}
+
+    <h2>Verdicts by rating</h2>
+    <table>
+      <tbody>
+        <tr><th>LOW_RISK</th><td>${data.by_verdict.LOW_RISK}</td></tr>
+        <tr><th>ELEVATED_RISK</th><td>${data.by_verdict.ELEVATED_RISK}</td></tr>
+        <tr><th>HIGH_RISK</th><td>${data.by_verdict.HIGH_RISK}</td></tr>
+        <tr><th>INSUFFICIENT_DATA</th><td>${data.by_verdict.INSUFFICIENT_DATA}</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Verdicts by chain</h2>
+    <table>
+      <thead><tr><th>Chain</th><th>Total</th><th>LOW_RISK</th><th>ELEVATED_RISK</th><th>HIGH_RISK</th><th>INSUFFICIENT_DATA</th></tr></thead>
+      <tbody>
+        ${chainRows || `<tr><td colspan="6">No logged verdicts yet.</td></tr>`}
+      </tbody>
+    </table>
+
+    <h2>Outcomes</h2>
+    <p>HIGH_RISK rug rate is rugged HIGH_RISK verdicts divided by HIGH_RISK verdicts that later resolved RUGGED or OK. LOW_RISK misses are LOW_RISK verdicts that later resolved RUGGED.</p>
+    ${outcomeTable("24 hour outcomes", data.outcomes_24h)}
+    ${outcomeTable("7 day outcomes", data.outcomes_7d)}
+
+    <h2>Methodology</h2>
+    <ul>
+      <li>Every paid or trial <code>GET /pre-trade</code> verdict appends a JSONL row with chain, token address, rating, reason_codes, UTC timestamp, and on-chain baselines.</li>
+      <li>Logs omit IP addresses, payer wallets, auth headers, and secrets.</li>
+      <li>A scheduled GitHub Action snapshots runtime rows into <code>data/verdicts.jsonl</code> because Render free-tier disk is ephemeral.</li>
+      <li>After 24 hours and 7 days, the checker re-reads public JSON-RPC, Chainlink feeds, and DEX pool contracts.</li>
+      <li><code>RUGGED</code> if verified LP dropped at least 90% versus baseline liquidity, or a read-only sell simulation fails, or verified USD price dropped at least 95% versus baseline price.</li>
+      <li><code>OK</code> if those on-chain checks succeeded and no rug condition triggered.</li>
+      <li><code>UNKNOWN</code> if the public RPC failed or the baseline was not comparable.</li>
+    </ul>
+    <p>Machine-readable metrics: <a href="${escapeHtml(base)}/metrics.json">${escapeHtml(base)}/metrics.json</a></p>
+    <p>Committed verdict log: <a href="https://github.com/patricfarley22-prog/x402-tools/blob/main/data/verdicts.jsonl">data/verdicts.jsonl</a></p>
+    <p>Runtime verdict snapshot for the GitHub Action: <a href="${escapeHtml(base)}/metrics/verdicts.jsonl">${escapeHtml(base)}/metrics/verdicts.jsonl</a></p>
+  </main>
+</body>
+</html>`;
+}
+
+export function classifyOutcome({
+  baseline_price_usd,
+  baseline_liquidity_usd,
+  current_price_usd,
+  current_liquidity_usd,
+  current_can_sell,
+  rpcFailed = false,
+} = {}) {
+  if (rpcFailed) return "UNKNOWN";
+
+  const baselineLiq = finiteNumber(baseline_liquidity_usd);
+  const currentLiq = finiteNumber(current_liquidity_usd);
+  const baselinePrice = finiteNumber(baseline_price_usd);
+  const currentPrice = finiteNumber(current_price_usd);
+  const lpComparable = baselineLiq != null && baselineLiq > 0 && currentLiq != null;
+  const priceComparable = baselinePrice != null && baselinePrice > 0 && currentPrice != null;
+
+  if (lpComparable && currentLiq <= baselineLiq * 0.1) return "RUGGED";
+  if (current_can_sell === false) return "RUGGED";
+  if (priceComparable && currentPrice <= baselinePrice * 0.05) return "RUGGED";
+
+  if (!lpComparable && !priceComparable) return "UNKNOWN";
+  return "OK";
+}

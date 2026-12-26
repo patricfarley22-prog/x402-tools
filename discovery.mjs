@@ -580,6 +580,7 @@ const PRE_TRADE_EXAMPLE = {
   not_checked: ["lp_locked_or_burned", "prior_tokens_found", "prior_rugs_found"],
   sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
   note: "Market data and automated on-chain screen only, not financial advice",
+  metrics_url: "/metrics",
 };
 
 const TX_EXAMPLE = {
@@ -1220,7 +1221,7 @@ export const PAID_ROUTES = [
     atomic: "10000",
     summary: "One-shot pre-trade combo",
     description:
-      "Returns Schema v2 /pre-trade JSON: schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, lp_locked_or_burned, owner_powers, deployer, data_timestamp, confidence, not_checked, plus price, liquidity, safety, gas, simulation, and screenSummary. Query: chain, address. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns Schema v2 /pre-trade JSON: schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, lp_locked_or_burned, owner_powers, deployer, data_timestamp, confidence, not_checked, metrics_url, plus price, liquidity, safety, gas, simulation, and screenSummary. Query: chain, address. Cost: $0.01 (10000 atomic USDC on Base).",
     supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
     inputExample: { chain: "base", address: "0x4200000000000000000000000000000000000006" },
     inputSchema: obj(
@@ -1324,6 +1325,7 @@ export const PAID_ROUTES = [
         not_checked: arr(str("Unchecked field name"), "Skipped or unverified checks"),
         sources: arr(str("Source name"), "On-chain sources used by the combo"),
         note: str("Disclaimer"),
+        metrics_url: str("Free public /pre-trade accuracy page", { example: "/metrics" }),
       },
       {
         additionalProperties: false,
@@ -1537,7 +1539,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.6.0",
+      version: "1.7.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1594,7 +1596,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.6.0", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.7.0", paidRoutes: 15 },
               },
             },
           },
@@ -1624,7 +1626,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.6.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.7.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {
@@ -1654,6 +1656,24 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
         description:
           "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, unique and repeat payer wallets, paid calls per route, cache hit/miss counters, uptimeSeconds, and rolling request plus paid-call latency p50/p95. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down. Does not affect paywall behavior.",
         responses: { 200: { description: "JSON funnel counters with Cache-Control: no-store" } },
+      }),
+      "/metrics": freeGet({
+        summary: "Public /pre-trade accuracy page",
+        description:
+          "Free HTML accuracy proof page. Shows total verdicts by chain, HIGH_RISK rug rate, LOW_RISK misses, sample size, small-sample note, and methodology. Ratings stay LOW_RISK, ELEVATED_RISK, HIGH_RISK, or INSUFFICIENT_DATA.",
+        responses: { 200: { description: "HTML accuracy metrics page" } },
+      }),
+      "/metrics.json": freeGet({
+        summary: "Machine-readable /pre-trade accuracy metrics",
+        description:
+          "Free JSON metrics with schema_version 1.0, generated_at, total_verdicts, by_chain, by_verdict, outcomes_24h, outcomes_7d, sample_size, and small_sample_note. Merges committed data/verdicts.jsonl with newer runtime verdicts.",
+        responses: { 200: { description: "JSON accuracy metrics with Cache-Control: no-store" } },
+      }),
+      "/metrics/verdicts.jsonl": freeGet({
+        summary: "Runtime verdict JSONL snapshot",
+        description:
+          "Free append-only runtime verdict log. Each row stores chain, token address, rating, reason_codes, UTC timestamp, and on-chain baselines. Omits IP addresses, payer wallets, auth headers, and secrets.",
+        responses: { 200: { description: "JSONL verdict records with Cache-Control: no-store" } },
       }),
       "/logo.png": freeGet({
         summary: "Service logo",

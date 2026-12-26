@@ -12,6 +12,9 @@
 //   GET /.well-known/agent.json -> Google A2A Agent Card
 //   GET /mcp / POST /mcp -> remote Streamable HTTP MCP
 //   GET /stats     -> in-memory unpaid-vs-paid funnel counters
+//   GET /metrics   -> public /pre-trade accuracy proof page
+//   GET /metrics.json -> machine-readable accuracy metrics
+//   GET /metrics/verdicts.jsonl -> runtime verdict JSONL snapshot
 //   GET /logo.png /favicon.ico -> branding
 //   GET /bazaar-status -> Coinbase CDP Bazaar listing count for this payTo
 //
@@ -59,6 +62,7 @@ import {
 } from "./cache.mjs";
 import { auditToken, judgeBaseAudit } from "./audit.mjs";
 import { preTradeCheck } from "./pretrade.mjs";
+import { appendPreTradeVerdict, loadLiveMetrics, readRuntimeJsonl, renderMetricsHtml } from "./metrics.mjs";
 import { clientIp, createTrialLimiter, wantsTrial } from "./trial.mjs";
 import { agentCard } from "./agent-card.mjs";
 import { createRemoteMcp } from "./mcp/http.mjs";
@@ -650,6 +654,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - Well-known JSON alias: ${PUBLIC_BASE_URL}/.well-known/x402.json
 - Health: ${PUBLIC_BASE_URL}/health
 - Funnel stats: ${PUBLIC_BASE_URL}/stats
+- Accuracy metrics: ${PUBLIC_BASE_URL}/metrics
 - Upstreams: public blockchain JSON-RPC, Chainlink price feeds, and on-chain DEX factory/pool reads. No paid API keys.
 - Caching: bounded in-memory TTL of 60-300 seconds (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
 
@@ -685,9 +690,12 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.6.0
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.7.0
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
+- [GET /metrics](${PUBLIC_BASE_URL}/metrics): free public /pre-trade accuracy page with verdict counts by chain, HIGH_RISK rug rate, LOW_RISK misses, sample size, and methodology. Ratings stay LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA.
+- [GET /metrics.json](${PUBLIC_BASE_URL}/metrics.json): free JSON accuracy metrics with schema_version 1.0, by_chain, by_verdict, outcomes_24h, outcomes_7d, sample_size, and small_sample_note.
+- [GET /metrics/verdicts.jsonl](${PUBLIC_BASE_URL}/metrics/verdicts.jsonl): free runtime verdict JSONL snapshot used by the scheduled GitHub Action. Rows omit IP addresses, payer wallets, auth headers, and secrets.
 - [GET /logo.png](${PUBLIC_BASE_URL}/logo.png): 512x512 service logo
 - [GET /favicon.ico](${PUBLIC_BASE_URL}/favicon.ico): favicon
 - [GET /bazaar-status](${PUBLIC_BASE_URL}/bazaar-status): Coinbase CDP Bazaar listing count for this payTo from the public merchant discovery endpoint
@@ -720,6 +728,9 @@ Unpaid GET requests to the paid URLs below return HTTP 402 with x402 payment req
     curl -s "${PUBLIC_BASE_URL}/.well-known/x402.json"
     curl -s "${PUBLIC_BASE_URL}/health"
     curl -s "${PUBLIC_BASE_URL}/stats"
+    curl -s "${PUBLIC_BASE_URL}/metrics"
+    curl -s "${PUBLIC_BASE_URL}/metrics.json"
+    curl -s "${PUBLIC_BASE_URL}/metrics/verdicts.jsonl"
     curl -s "${PUBLIC_BASE_URL}/preview"
 
 ## 30-second install
@@ -908,6 +919,39 @@ app.get("/stats", (_req, res) => {
   res.json({ ...snapshotFunnelStats(funnelStats), cache: cacheStats() });
 });
 
+function sendPreTradeResult(res, status, body) {
+  if (status === 200 && body && typeof body === "object") {
+    try {
+      appendPreTradeVerdict(body);
+    } catch {
+      // Verdict logging must never fail the paid or trial response.
+    }
+    res.status(status).json({ ...body, metrics_url: "/metrics" });
+    return;
+  }
+  res.status(status).json(body);
+}
+
+app.get("/metrics.json", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json(loadLiveMetrics());
+});
+
+app.get("/metrics/verdicts.jsonl", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Content-Type", "application/x-ndjson; charset=utf-8");
+  res.send(readRuntimeJsonl());
+});
+
+app.get("/metrics", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(renderMetricsHtml(loadLiveMetrics(), { publicBaseUrl: PUBLIC_BASE_URL }));
+});
+
 app.get("/logo.png", (_req, res) => {
   sendPublicFile(res, "logo.png", "image/png");
 });
@@ -1020,7 +1064,7 @@ app.use(async (req, res, next) => {
   }
   try {
     const { status, body } = await withBudget(() => preTradeCheck(req.query));
-    res.status(status).json({
+    sendPreTradeResult(res, status, {
       ...body,
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
     });
@@ -1182,7 +1226,7 @@ app.get("/deep-audit", async (req, res) => {
 app.get("/pre-trade", async (req, res) => {
   try {
     const { status, body } = await withBudget(() => preTradeCheck(req.query));
-    res.status(status).json(body);
+    sendPreTradeResult(res, status, body);
   } catch (e) {
     sendHandlerError(res, e, "Could not build the pre-trade combo right now");
   }

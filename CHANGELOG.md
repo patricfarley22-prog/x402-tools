@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0] - 2026-12-26
+
+- Add append-only `/pre-trade` verdict logging in `metrics.mjs`. Paid and `trial=true` responses append a JSONL row with chain, normalized token address, rating, `reason_codes`, ISO-8601 UTC timestamp, and on-chain baselines (`baseline_price_usd`, `baseline_liquidity_usd`, `baseline_can_sell`). Logs omit IP addresses, payer wallets, auth headers, and secrets.
+- Expose free read-only `GET /metrics`, `GET /metrics.json`, and `GET /metrics/verdicts.jsonl`. Live metrics merge committed `data/verdicts.jsonl` with newer runtime rows. Ratings stay `LOW_RISK | ELEVATED_RISK | HIGH_RISK | INSUFFICIENT_DATA`.
+- Add `scripts/update-metrics.mjs` and `.github/workflows/metrics-snapshot.yml`. Every 6 hours the Action snapshots runtime verdicts, resolves 24h and 7d on-chain outcomes from public JSON-RPC, Chainlink feeds, and DEX pool contracts, and commits `data/verdicts.jsonl` plus `data/metrics.json` when they change.
+- Link `/metrics` from the storefront, `README.md`, `/llms.txt`, `/openapi.json`, and `GET /pre-trade` via `metrics_url`. Schema v2 fields stay intact. Paid route count stays 15. Bump the service version to 1.7.0.
+
 ## [1.6.0] - 2026-12-26
 
 - Freeze `GET /pre-trade` Schema v2 (`schema_version: "2.0"`) while keeping every v1.3–v1.5 nested field and the existing `verdict` object (`rating`, `confidence`, `reasons`, `disclaimer`).

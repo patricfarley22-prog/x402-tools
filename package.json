@@ -1,6 +1,6 @@
 {
   "name": "x402-tools",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "mcpName": "io.github.patricfarley22-prog/x402-tools",
   "description": "Patric's x402 Tools: AI agents pay cents of Base USDC for crypto data APIs.",
   "license": "MIT",
@@ -29,6 +29,7 @@
     "trade-sim.mjs",
     "deployer.mjs",
     "schema-v2.mjs",
+    "metrics.mjs",
     "stats.mjs",
     "trial.mjs",
     "affiliation.mjs",
@@ -38,7 +39,8 @@
     ".env.example",
     "bin/",
     "mcp/",
-    "public/"
+    "public/",
+    "data/"
   ],
   "repository": {
     "type": "git",
