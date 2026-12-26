@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0] - 2026-12-26
+
+- Accept both x402 v2 `PAYMENT-SIGNATURE` and x402 v1 `X-PAYMENT` on paid routes. v2 settlement stays on the CDP Facilitator when CDP credentials are set, with automatic PayAI fallback on CDP network, 5xx, or unavailable errors. v1 payloads are validated for `x402Version === 1`, scheme `exact`, and network `base` or `eip155:8453`, then verified and settled through CDP when CDP accepts v1, otherwise PayAI `exact` on `base`. Successful v1 settlement returns `X-PAYMENT-RESPONSE`.
+- Keep the standard `payment-required` header on HTTP 402 responses and add a one-line JSON `message` naming the USDC price on Base (`eip155:8453`) and both accepted payment headers. `GET /pre-trade` also mentions `?trial=true` (3 free calls/day/IP). Exhausted trial quota returns a distinct one-line reset and payment message.
+- Give every supported chain (`ethereum`, `base`, `bsc`, `arbitrum`, `polygon`, `solana`, `robinhood`, `ink`) a primary free public JSON-RPC plus at least one fallback, with short TTL response caching. When every RPC for a chain fails or returns 429/5xx, `GET /pre-trade` returns HTTP 200 with `verdict_rating: "INSUFFICIENT_DATA"` and populated `not_checked`.
+- Document v1/v2 header support, fallback RPCs, and Render free-tier latency/cold-start characteristics in `README.md`, `/openapi.json`, and `/llms.txt`. Ratings stay `LOW_RISK | ELEVATED_RISK | HIGH_RISK | INSUFFICIENT_DATA`. Paid route count stays 15. Bump the service version to 1.9.0.
+
 ## [1.8.0] - 2026-12-26
 
 - Add Robinhood Chain (`4663`, canonical name `robinhood`, aliases `robinhood-chain` and `4663`) and Ink (`57073`, canonical name `ink`, aliases `inkonchain` and `57073`) to `/pre-trade`, `/tx`, and `/metrics`. Both chains use ETH gas, official public JSON-RPC with fallback, and env overrides `ROBINHOOD_RPC_URL` / `INK_RPC_URL`.

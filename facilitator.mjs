@@ -18,6 +18,15 @@ export function cdpCredentialsConfigured(env = process.env) {
   return Boolean(apiKeyId && apiKeySecret);
 }
 
+export function resolvePayaiFacilitatorUrl(env = process.env) {
+  const override = String(env?.PAYAI_FACILITATOR_URL || env?.X402_PAYAI_FACILITATOR_URL || "").trim();
+  return override || PAYAI_FACILITATOR_URL;
+}
+
+export function resolveCdpFacilitatorUrl(env = process.env) {
+  return String(env?.CDP_FACILITATOR_URL || env?.X402_CDP_FACILITATOR_URL || "").trim();
+}
+
 export function facilitatorStatus(env = process.env) {
   const cdpConfigured = cdpCredentialsConfigured(env);
   return {
@@ -30,14 +39,18 @@ export function facilitatorStatus(env = process.env) {
   };
 }
 
-async function createDefaultCdpFacilitator() {
+async function createDefaultCdpFacilitator(env = process.env) {
+  const override = resolveCdpFacilitatorUrl(env);
+  if (override) {
+    return new HTTPFacilitatorClient({ url: override });
+  }
   const { createCdpFacilitatorClient } = await import("@coinbase/cdp-sdk/x402");
   // createCdpFacilitatorClient() reads CDP_API_KEY_ID and CDP_API_KEY_SECRET from process.env.
   return createCdpFacilitatorClient();
 }
 
-function createDefaultPayaiFacilitator() {
-  return new HTTPFacilitatorClient({ url: PAYAI_FACILITATOR_URL });
+function createDefaultPayaiFacilitator(env = process.env) {
+  return new HTTPFacilitatorClient({ url: resolvePayaiFacilitatorUrl(env) });
 }
 
 /**
@@ -52,7 +65,7 @@ export async function buildFacilitatorClients({
 } = {}) {
   const payai = createPayaiFacilitator
     ? await createPayaiFacilitator()
-    : createDefaultPayaiFacilitator();
+    : createDefaultPayaiFacilitator(env);
 
   if (!cdpCredentialsConfigured(env)) {
     return [payai];
@@ -60,6 +73,6 @@ export async function buildFacilitatorClients({
 
   const cdp = createCdpFacilitator
     ? await createCdpFacilitator()
-    : await createDefaultCdpFacilitator();
+    : await createDefaultCdpFacilitator(env);
   return [cdp, payai];
 }

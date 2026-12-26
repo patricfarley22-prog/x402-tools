@@ -25,6 +25,7 @@ const RUNTIME_FILES = [
   "dex-expand.mjs",
   "discovery.mjs",
   "facilitator.mjs",
+  "payment-compat.mjs",
   "launches.mjs",
   "onchain.mjs",
   "pretrade.mjs",

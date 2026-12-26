@@ -51,7 +51,7 @@ export function ttlForUrl(url) {
   const u = String(url || "").toLowerCase();
   if (/discovery\/resources/.test(u)) return CACHE_TTLS.bazaar;
   if (/mainnet-beta\.solana\.com/.test(u)) return CACHE_TTLS.safety;
-  if (/eth_gasprice|maxpriorityfee|mainnet\.base\.org|cloudflare-eth\.com|1rpc\.io|bnbchain\.org|arbitrum\.io|polygon-rpc\.com|polygon\.drpc\.org/.test(u)) {
+  if (/eth_gasprice|maxpriorityfee|mainnet\.base\.org|cloudflare-eth\.com|1rpc\.io|bnbchain\.org|arbitrum\.io|polygon-rpc\.com|polygon\.drpc\.org|drpc\.org|robinhood\.com|inkonchain\.com|solana\.com/.test(u)) {
     return CACHE_TTLS.gas;
   }
   return clampCacheTtl(CACHE_TTL_MS);
@@ -149,7 +149,7 @@ async function runFetch(url, { timeoutMs, fetchImpl, headers, method, body }) {
       method: method || "GET",
       headers: {
         accept: "application/json",
-        "user-agent": "x402-tools/1.8.0",
+        "user-agent": "x402-tools/1.9.0",
         ...(headers || {}),
       },
       body,

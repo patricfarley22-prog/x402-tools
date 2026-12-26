@@ -70,6 +70,18 @@ function paymentHeaders(req) {
   const xPayment = req.headers["x-payment"] || req.headers["X-PAYMENT"];
   if (paymentSignature) headers["PAYMENT-SIGNATURE"] = String(paymentSignature);
   if (xPayment) headers["X-PAYMENT"] = String(xPayment);
+  if (!headers["PAYMENT-SIGNATURE"] && headers["X-PAYMENT"]) {
+    const decoded = (() => {
+      try {
+        return JSON.parse(Buffer.from(String(headers["X-PAYMENT"]), "base64").toString("utf8"));
+      } catch {
+        return null;
+      }
+    })();
+    if (decoded && Number(decoded.x402Version) === 2) {
+      headers["PAYMENT-SIGNATURE"] = String(headers["X-PAYMENT"]);
+    }
+  }
   return headers;
 }
 

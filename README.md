@@ -2,7 +2,7 @@
 
 [![x402-tools MCP server](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools/badges/card.svg)](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools)
 
-Paid crypto data APIs for AI agents. Each paid request costs a few cents of native USDC on Base mainnet. Unpaid calls return HTTP 402 with x402 v2 payment instructions.
+Paid crypto data APIs for AI agents. Each paid request costs a few cents of native USDC on Base mainnet. Unpaid calls return HTTP 402 with x402 v2 payment instructions. Paid retries accept `PAYMENT-SIGNATURE` (x402 v2) or `X-PAYMENT` (x402 v1).
 
 Glama listing: [https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools)
 
@@ -146,14 +146,14 @@ The quickstart hits free `GET /preview`, lists all 15 paid routes from `GET /.we
 
 | Setting | Value |
 | --- | --- |
-| Protocol | x402 v2 |
+| Protocol | x402 v2 `PAYMENT-SIGNATURE` and x402 v1 `X-PAYMENT` |
 | Scheme | `exact` |
 | Network | Base mainnet (`eip155:8453`) |
 | Asset | Native USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` |
 | Facilitator | Coinbase CDP Facilitator (primary when `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET` are set). PayAI [https://facilitator.payai.network](https://facilitator.payai.network) is the fallback, and the only facilitator when those variables are unset. |
 | Atomic units | `$0.002` = `2000`, `$0.005` = `5000`, `$0.01` = `10000`, `$0.02` = `20000`, `$0.03` = `30000`, `$0.05` = `50000` |
 
-Unpaid paid-route calls return HTTP 402. The `payment-required` header contains x402 v2 payment requirements. A retry of the same GET with the x402 payment header returns JSON. Paid routes advertise an `https://x402-tools.onrender.com/...` resource URL and `@x402/extensions/bazaar` discovery metadata.
+Unpaid paid-route calls return HTTP 402. The `payment-required` header contains x402 v2 payment requirements and is left unchanged. The JSON body includes `error` and a one-line `message` naming the USDC price on Base (`eip155:8453`) and stating that both `PAYMENT-SIGNATURE` (x402 v2) and `X-PAYMENT` (x402 v1) are accepted. On `GET /pre-trade` the message also mentions `?trial=true` (3 free calls/day/IP). After that trial quota is exhausted, `?trial=true` returns HTTP 402 with a distinct one-line reset and payment message. A retry of the same GET with `PAYMENT-SIGNATURE` or `X-PAYMENT` returns JSON. v2 payments settle through CDP first, with PayAI fallback on CDP network, 5xx, or unavailable errors. v1 payments are decoded and settled through CDP when CDP accepts v1, otherwise PayAI `exact` on `base`. Successful v1 settlement returns the standard `X-PAYMENT-RESPONSE` header. Paid routes advertise an `https://x402-tools.onrender.com/...` resource URL and `@x402/extensions/bazaar` discovery metadata.
 
 CDP credentials are read only from the environment:
 
@@ -168,7 +168,7 @@ Copy [`.env.example`](./.env.example) and fill in values locally or on Render. N
 
 Each paid route declares `extensions.bazaar` metadata: HTTP method, path, query schema, output schema and example, price, and a factual description of 500 characters or fewer. After the CDP Facilitator settles a payment for a route, Coinbase can index that route in the CDP Bazaar and Agentic.Market catalogs. PayAI Bazaar indexing continues to use the same discovery metadata.
 
-All market and safety data comes from public blockchain JSON-RPC, Chainlink price feeds, and on-chain DEX factory/pool reads. No paid API keys are required.
+All market and safety data comes from public blockchain JSON-RPC, Chainlink price feeds, and on-chain DEX factory/pool reads. No paid API keys are required. Every supported chain (`ethereum`, `base`, `bsc`, `arbitrum`, `polygon`, `solana`, `robinhood`, `ink`) has a primary free public RPC and at least one fallback RPC, with short TTL response caching. When every RPC for a chain fails or returns 429/5xx, `GET /pre-trade` returns HTTP 200 with `verdict_rating: "INSUFFICIENT_DATA"` and a populated `not_checked` list.
 
 Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries with LRU eviction, in-flight request deduplication, and stale fallback on later upstream errors. Every upstream TTL is in the 60–300 second range. Live price, gas, DEX, trending, and new-pair data stay cached for 60 seconds. Token safety, liquidity, audit, wallet, and launch data stay cached for 180–300 seconds. Error responses, timeouts, and 4xx/5xx upstreams are never stored. Cached JSON responses include `X-Cache: HIT` or `X-Cache: MISS`. `GET /stats` reports cache hit/miss counters. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller.
 
@@ -315,7 +315,7 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.8.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
+| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.9.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
 | `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
 | `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
@@ -382,7 +382,7 @@ BUYER_PRIVATE_KEY=0x... node scripts/index-bazaar.mjs
 
 Use a Base wallet that holds at least ~$0.30 USDC. The 15 routes cost $0.259 USDC total and settle to `payTo` `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`. Optional: `--base-url https://x402-tools.onrender.com`. Never commit `BUYER_PRIVATE_KEY`.
 
-Uptime, `/stats` field meanings, Render free-tier cold starts, and upgrade revenue triggers are documented in [`docs/baseline-and-upgrade-triggers.md`](./docs/baseline-and-upgrade-triggers.md).
+The live storefront runs on Render free tier. Free web services can spin down after about 15 minutes of inactivity, and the next request cold-starts the Node process. That cold start can add several seconds to the first paid or unpaid call after idle. In-memory `/stats` counters reset on restart, deploy, or spin-down. Uptime, `/stats` field meanings, Render free-tier cold starts, and upgrade revenue triggers are documented in [`docs/baseline-and-upgrade-triggers.md`](./docs/baseline-and-upgrade-triggers.md).
 
 ## Local run
 

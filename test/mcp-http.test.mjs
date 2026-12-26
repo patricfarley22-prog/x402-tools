@@ -52,7 +52,7 @@ describe("remote Streamable HTTP MCP and Agent Card", () => {
     const info = await fetch(`${BASE}/mcp`);
     assert.equal(info.status, 200);
     const mcp = await info.json();
-    assert.equal(mcp.version, "1.8.0");
+    assert.equal(mcp.version, "1.9.0");
     assert.equal(mcp.transport, "streamable-http");
     assert.ok(mcp.freeTools.includes("list_routes"));
     assert.ok(mcp.freeTools.includes("check_health"));
@@ -64,7 +64,7 @@ describe("remote Streamable HTTP MCP and Agent Card", () => {
     assert.equal(cardRes.status, 200);
     const card = await cardRes.json();
     assert.equal(card.name, "x402-tools");
-    assert.equal(card.version, "1.8.0");
+    assert.equal(card.version, "1.9.0");
     assert.ok(card.url.includes("/mcp"));
     assert.equal(card.x402.paidRoutes.length, 15);
     assert.match(card.x402.discovery, /\/.well-known\/x402$/);
@@ -82,7 +82,7 @@ describe("remote Streamable HTTP MCP and Agent Card", () => {
     });
     assert.equal(init.res.status, 200);
     assert.equal(init.body.result.serverInfo.name, "x402-tools");
-    assert.equal(init.body.result.serverInfo.version, "1.8.0");
+    assert.equal(init.body.result.serverInfo.version, "1.9.0");
     assert.ok(init.res.headers.get("mcp-session-id"));
 
     const note = await fetch(`${BASE}/mcp`, {
@@ -102,7 +102,7 @@ describe("remote Streamable HTTP MCP and Agent Card", () => {
     const health = await rpc("tools/call", { name: "check_health", arguments: {} }, 3);
     const healthPayload = JSON.parse(health.body.result.content[0].text);
     assert.equal(healthPayload.health.ok, true);
-    assert.equal(healthPayload.health.version, "1.8.0");
+    assert.equal(healthPayload.health.version, "1.9.0");
 
     const routes = await rpc("tools/call", { name: "list_routes", arguments: {} }, 4);
     const routePayload = JSON.parse(routes.body.result.content[0].text);

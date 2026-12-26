@@ -3,7 +3,8 @@
 // Never signs, never broadcasts, and never guesses when a check cannot run.
 
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
-import { EVM_CHAINS, findTokenPools } from "./onchain.mjs";
+import { CACHE_TTLS, cachedJson } from "./cache.mjs";
+import { EVM_CHAINS, chainRpcUrls, findTokenPools } from "./onchain.mjs";
 
 export const SIM_CALLER = "0x000000000000000000000000000000000000a11c";
 export const SIM_HELPER = "0x00000000000000000000000000000000000051aa";
@@ -171,26 +172,21 @@ function withTimeout(promise, timeoutMs, label) {
 }
 
 async function postRpc(url, method, params, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status} from public RPC`);
-    const data = await res.json();
-    if (data?.error) {
-      const err = new Error(data.error.message || "RPC error");
-      err.code = data.error.code;
-      throw err;
-    }
-    return data.result;
-  } finally {
-    clearTimeout(timer);
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
+  const data = await cachedJson(url, {
+    method: "POST",
+    body,
+    timeoutMs,
+    ttlMs: CACHE_TTLS.gas,
+    headers: { "content-type": "application/json" },
+    key: `rpc:${url}:${method}:${body}`,
+  });
+  if (data?.error) {
+    const err = new Error(data.error.message || "RPC error");
+    err.code = data.error.code;
+    throw err;
   }
+  return data.result;
 }
 
 export function createChainRpc(chain, { timeoutMs = 4000 } = {}) {
@@ -200,7 +196,7 @@ export function createChainRpc(chain, { timeoutMs = 4000 } = {}) {
       throw new Error(`Unknown EVM chain ${chain}`);
     };
   }
-  const urls = [...new Set([cfg.rpc, ...(cfg.rpcFallbacks || [])].filter(Boolean))];
+  const urls = chainRpcUrls(chain);
   if (!urls.length) {
     return async () => {
       throw new Error(`No public RPC configured for ${chain}`);

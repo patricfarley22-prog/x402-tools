@@ -53,11 +53,21 @@ function envRpc(name, fallback) {
   return value || fallback;
 }
 
+function envRpcFallbacks(name, defaults) {
+  const value = String(process.env[name] || "").trim();
+  if (!value) return defaults;
+  return value.split(",").map((item) => item.trim()).filter(Boolean);
+}
+
 export const EVM_CHAINS = {
   base: {
     id: 8453,
     rpc: envRpc("BASE_RPC_URL", "https://mainnet.base.org"),
-    rpcFallbacks: ["https://mainnet.base.org"],
+    rpcFallbacks: envRpcFallbacks("BASE_RPC_FALLBACKS", [
+      "https://mainnet.base.org",
+      "https://base.drpc.org",
+      "https://1rpc.io/base",
+    ]),
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     wrapped: "0x4200000000000000000000000000000000000006",
@@ -71,7 +81,11 @@ export const EVM_CHAINS = {
   ethereum: {
     id: 1,
     rpc: envRpc("ETH_RPC_URL", "https://cloudflare-eth.com"),
-    rpcFallbacks: ["https://cloudflare-eth.com", "https://1rpc.io/eth"],
+    rpcFallbacks: envRpcFallbacks("ETH_RPC_FALLBACKS", [
+      "https://cloudflare-eth.com",
+      "https://1rpc.io/eth",
+      "https://eth.drpc.org",
+    ]),
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     wrapped: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
@@ -84,7 +98,11 @@ export const EVM_CHAINS = {
   bsc: {
     id: 56,
     rpc: envRpc("BSC_RPC_URL", "https://bsc-dataseed.bnbchain.org"),
-    rpcFallbacks: ["https://bsc-dataseed.bnbchain.org"],
+    rpcFallbacks: envRpcFallbacks("BSC_RPC_FALLBACKS", [
+      "https://bsc-dataseed.bnbchain.org",
+      "https://bsc.drpc.org",
+      "https://1rpc.io/bnb",
+    ]),
     nativeSymbol: "BNB",
     nativeFeed: "BNB",
     wrapped: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
@@ -97,7 +115,11 @@ export const EVM_CHAINS = {
   arbitrum: {
     id: 42161,
     rpc: envRpc("ARBITRUM_RPC_URL", "https://arb1.arbitrum.io/rpc"),
-    rpcFallbacks: ["https://arb1.arbitrum.io/rpc"],
+    rpcFallbacks: envRpcFallbacks("ARBITRUM_RPC_FALLBACKS", [
+      "https://arb1.arbitrum.io/rpc",
+      "https://arbitrum.drpc.org",
+      "https://1rpc.io/arb",
+    ]),
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     wrapped: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
@@ -109,7 +131,11 @@ export const EVM_CHAINS = {
   polygon: {
     id: 137,
     rpc: envRpc("POLYGON_RPC_URL", "https://polygon-rpc.com"),
-    rpcFallbacks: ["https://polygon-rpc.com", "https://polygon.drpc.org"],
+    rpcFallbacks: envRpcFallbacks("POLYGON_RPC_FALLBACKS", [
+      "https://polygon-rpc.com",
+      "https://polygon.drpc.org",
+      "https://1rpc.io/matic",
+    ]),
     nativeSymbol: "POL",
     nativeFeed: "MATIC",
     wrapped: "0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270",
@@ -122,7 +148,10 @@ export const EVM_CHAINS = {
     id: 4663,
     name: "robinhood",
     rpc: envRpc("ROBINHOOD_RPC_URL", "https://rpc.mainnet.chain.robinhood.com"),
-    rpcFallbacks: ["https://rpc.mainnet.chain.robinhood.com", "https://robinhood.drpc.org"],
+    rpcFallbacks: envRpcFallbacks("ROBINHOOD_RPC_FALLBACKS", [
+      "https://rpc.mainnet.chain.robinhood.com",
+      "https://robinhood.drpc.org",
+    ]),
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     explorer: "https://robinhoodchain.blockscout.com",
@@ -146,7 +175,11 @@ export const EVM_CHAINS = {
     id: 57073,
     name: "ink",
     rpc: envRpc("INK_RPC_URL", "https://rpc-gel.inkonchain.com"),
-    rpcFallbacks: ["https://rpc-gel.inkonchain.com", "https://rpc-qnd.inkonchain.com", "https://ink.drpc.org"],
+    rpcFallbacks: envRpcFallbacks("INK_RPC_FALLBACKS", [
+      "https://rpc-gel.inkonchain.com",
+      "https://rpc-qnd.inkonchain.com",
+      "https://ink.drpc.org",
+    ]),
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     explorer: "https://explorer.inkonchain.com",
@@ -174,6 +207,14 @@ export const EVM_CHAINS = {
 };
 
 export const SOLANA_RPC = envRpc("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com");
+export const SOLANA_RPC_FALLBACKS = envRpcFallbacks("SOLANA_RPC_FALLBACKS", [
+  "https://api.mainnet-beta.solana.com",
+  "https://solana.drpc.org",
+]);
+
+export function solanaRpcUrls() {
+  return [...new Set([SOLANA_RPC, ...SOLANA_RPC_FALLBACKS].filter(Boolean))];
+}
 
 const FEEDS = {
   ethereum: {
@@ -387,12 +428,11 @@ export async function evmRpc(chain, method, params, options) {
 }
 
 export async function solanaRpc(method, params, options) {
-  return rpcCallWithFallback(
-    [SOLANA_RPC, "https://api.mainnet-beta.solana.com"],
-    method,
-    params,
-    { ttlMs: CACHE_TTLS.safety, timeoutMs: 8000, ...options }
-  );
+  return rpcCallWithFallback(solanaRpcUrls(), method, params, {
+    ttlMs: CACHE_TTLS.safety,
+    timeoutMs: 8000,
+    ...options,
+  });
 }
 
 export async function ethCall(chain, to, data, ttlMs = CACHE_TTLS.price) {
@@ -626,18 +666,24 @@ async function lookupFactoryPool(chain, factory, tokenA, tokenB) {
     return readV2Pool(chain, pair, factory);
   }
   if (factory.kind === "v3") {
+    let lastError = null;
+    let sawSuccess = false;
     for (const fee of [500, 3000, 10000]) {
       try {
         const raw = await ethCall(chain, factory.address, SELECTORS.getPool + a + b + encodeUintArg(fee), CACHE_TTLS.dex);
+        sawSuccess = true;
         const pool = decodeAddress(raw, 0);
         if (pool && pool !== ZERO_ADDRESS) return readV3Pool(chain, pool, factory);
-      } catch {
-        // try next fee tier
+      } catch (err) {
+        lastError = err;
       }
     }
+    if (!sawSuccess && lastError) throw lastError;
     return null;
   }
   if (factory.kind === "aero") {
+    let lastError = null;
+    let sawSuccess = false;
     for (const stable of [0, 1]) {
       try {
         const raw = await ethCall(
@@ -646,6 +692,7 @@ async function lookupFactoryPool(chain, factory, tokenA, tokenB) {
           SELECTORS.getPoolStable + a + b + encodeUintArg(stable),
           CACHE_TTLS.dex
         );
+        sawSuccess = true;
         const pool = decodeAddress(raw, 0);
         if (pool && pool !== ZERO_ADDRESS) {
           try {
@@ -654,10 +701,11 @@ async function lookupFactoryPool(chain, factory, tokenA, tokenB) {
             return await readV3Pool(chain, pool, factory);
           }
         }
-      } catch {
-        // try next stable flag
+      } catch (err) {
+        lastError = err;
       }
     }
+    if (!sawSuccess && lastError) throw lastError;
   }
   return null;
 }
@@ -778,22 +826,33 @@ export async function findTokenPools(chain, token, { extraV4Keys = [] } = {}) {
   if (!cfg) return [];
   const quotes = [...new Set([cfg.wrapped, cfg.usdc].map((v) => v.toLowerCase()))];
   const found = [];
+  let attempts = 0;
+  let failures = 0;
+  let lastError = null;
   for (const factory of cfg.factories) {
     for (const quote of quotes) {
       if (quote === token.toLowerCase()) continue;
+      attempts += 1;
       try {
         const pool = await lookupFactoryPool(chain, factory, token, quote);
         if (pool) found.push(pool);
-      } catch {
-        // factory may not implement this lookup
+      } catch (err) {
+        failures += 1;
+        lastError = err;
       }
     }
   }
   try {
     const v4Pools = await findV4Pools(chain, token, extraV4Keys);
     found.push(...v4Pools);
-  } catch {
-    // v4 StateView may be unavailable on this public RPC
+  } catch (err) {
+    lastError = lastError || err;
+    if (!found.length && attempts > 0 && failures === attempts) {
+      throw err;
+    }
+  }
+  if (!found.length && attempts > 0 && failures === attempts) {
+    throw lastError || new Error("Public RPC unavailable for DEX pool reads");
   }
   const priced = [];
   for (const pool of found) {
