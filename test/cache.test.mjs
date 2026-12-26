@@ -217,7 +217,7 @@ describe("in-memory TTL cache", () => {
       "https://cloudflare-eth.com",
       "https://bsc-dataseed.bnbchain.org",
       "https://arb1.arbitrum.io/rpc",
-      "https://polygon-rpc.com",
+      "https://polygon.drpc.org",
       "https://api.mainnet-beta.solana.com",
     ];
     for (const url of urls) {

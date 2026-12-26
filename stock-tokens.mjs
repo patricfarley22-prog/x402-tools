@@ -1,7 +1,8 @@
 // Official Robinhood Chain tokenized-stock list.
-// Source: https://docs.robinhood.com/chain/contracts/ and
-// https://api.robinhood.com/rhj/assets. A matching ticker or name at a
-// different contract address is reported as impersonates_official_token.
+// Runtime reads the committed snapshot in config/robinhood-stock-tokens.json.
+// The snapshot is refreshed at most once per 24 hours from the documented
+// GET https://api.robinhood.com/rhj/assets endpoint. A matching ticker or name
+// at a different contract address is reported as impersonates_official_token.
 
 import fs from "node:fs";
 import path from "node:path";

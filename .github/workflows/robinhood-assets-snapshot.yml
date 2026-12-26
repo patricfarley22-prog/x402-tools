@@ -1,0 +1,42 @@
+name: Robinhood assets snapshot
+
+on:
+  schedule:
+    - cron: "10 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Refresh stock-token snapshot at most once per day
+        run: node scripts/update-robinhood-assets.mjs
+
+      - name: Commit snapshot when changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add config/robinhood-stock-tokens.json
+          if git diff --cached --quiet; then
+            echo "No Robinhood asset snapshot changes to commit."
+            exit 0
+          fi
+          git commit -m "Update Robinhood stock-token snapshot [skip ci]"
+          git push origin HEAD:main

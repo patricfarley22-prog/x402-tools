@@ -40,6 +40,7 @@ const RUNTIME_FILES = [
   "stats.mjs",
   "funnel-onchain.mjs",
   "scripts/update-funnel.mjs",
+  "scripts/update-robinhood-assets.mjs",
   "status.mjs",
   "trial.mjs",
   "paid-check.mjs",
@@ -72,7 +73,9 @@ describe("restricted third-party data sources", () => {
     assert.match(EVM_CHAINS.base.rpc, /mainnet\.base\.org|https?:\/\//);
     assert.equal(EVM_CHAINS.bsc.rpcFallbacks.includes("https://bsc-dataseed.bnbchain.org"), true);
     assert.equal(EVM_CHAINS.arbitrum.rpcFallbacks.includes("https://arb1.arbitrum.io/rpc"), true);
-    assert.equal(EVM_CHAINS.polygon.rpcFallbacks.includes("https://polygon-rpc.com"), true);
+    assert.match(EVM_CHAINS.polygon.rpc, /polygon\.drpc\.org|https?:\/\//);
+    assert.equal(EVM_CHAINS.polygon.rpcFallbacks.includes("https://polygon.drpc.org"), true);
+    assert.equal(JSON.stringify(EVM_CHAINS.polygon).includes("polygon-rpc.com"), false);
     assert.match(EVM_CHAINS.robinhood.rpc, /rpc\.mainnet\.chain\.robinhood\.com|https?:\/\//);
     assert.equal(EVM_CHAINS.robinhood.rpcFallbacks.includes("https://robinhood.drpc.org"), true);
     assert.match(EVM_CHAINS.ink.rpc, /rpc-gel\.inkonchain\.com|https?:\/\//);

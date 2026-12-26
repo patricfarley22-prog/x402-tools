@@ -134,9 +134,8 @@ export const EVM_CHAINS = {
   },
   polygon: {
     id: 137,
-    rpc: envRpc("POLYGON_RPC_URL", "https://polygon-rpc.com"),
+    rpc: envRpc("POLYGON_RPC_URL", "https://polygon.drpc.org"),
     rpcFallbacks: envRpcFallbacks("POLYGON_RPC_FALLBACKS", [
-      "https://polygon-rpc.com",
       "https://polygon.drpc.org",
       "https://1rpc.io/matic",
     ]),
