@@ -501,7 +501,7 @@ const PRE_TRADE_EXAMPLE = {
         quoteToken: { address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", name: "USD Coin", symbol: "USDC" },
       },
     ],
-    source: "On-chain Uniswap/Aerodrome/PancakeSwap factory and pool reads",
+    source: "On-chain DEX factory and pool reads",
   },
   safety: {
     ok: true,
@@ -514,8 +514,8 @@ const PRE_TRADE_EXAMPLE = {
     bytecodeSize: 3124,
     redFlags: [],
     warnings: [],
-    goodSigns: ["No EIP-1967 or EIP-1167 proxy pattern detected."],
-    source: "public JSON-RPC eth_getCode/eth_getStorageAt/eth_call + DEX pool reads",
+    goodSigns: ["No proxy pattern detected."],
+    source: "public JSON-RPC + DEX pool reads",
   },
   gas: {
     ok: true,
@@ -529,18 +529,16 @@ const PRE_TRADE_EXAMPLE = {
     source: "public JSON-RPC + Chainlink USD feed",
   },
   screenSummary: {
-    flags: ["On-chain USD spot price is 1488.23 from Chainlink AggregatorV3 latestRoundData.", "Automated safety verdict is PASS."],
-    text: "On-chain USD spot price is 1488.23 from Chainlink AggregatorV3 latestRoundData. Automated safety verdict is PASS.",
+    flags: ["On-chain USD spot price is 1488.23.", "Automated safety verdict is PASS."],
+    text: "On-chain USD spot price is 1488.23. Automated safety verdict is PASS.",
     note: "Market data and automated on-chain screen only, not financial advice",
   },
   verdict: {
     rating: "LOW_RISK",
     confidence: "high",
     reasons: [
-      "On-chain USD spot price is 1488.23 from Chainlink AggregatorV3 latestRoundData.",
+      "On-chain USD spot price is 1488.23.",
       "On-chain DEX factory/pool reads returned 2 pool(s).",
-      "Sum of observed pool liquidityUsd is 250632.12.",
-      "EIP-1967 implementation slot is empty and EIP-1167 prefix is absent.",
     ],
     disclaimer:
       "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety.",
@@ -566,8 +564,20 @@ const PRE_TRADE_EXAMPLE = {
     prior_tokens_found: "insufficient_data",
     prior_rugs_found: "insufficient_data",
     prior_rug_signals: [],
-    note: "Free public RPCs restrict full historical address indexing, so prior token deployments by this deployer cannot be enumerated completely.",
+    note: "Prior token deployments cannot be enumerated completely from free public RPCs.",
   },
+  schema_version: "2.0",
+  verdict_rating: "LOW_RISK",
+  reason_codes: ["DEPLOYER_INSUFFICIENT_DATA"],
+  buy_tax: 0,
+  sell_tax: 0,
+  can_sell: true,
+  max_trade_size_usd: { impact_2pct: 1836.74, impact_5pct: 4736.86 },
+  lp_locked_or_burned: null,
+  owner_powers: { can_mint: false, can_pause: false, can_blacklist: false, owner_renounced: true },
+  data_timestamp: "2026-12-21T22:30:00.000Z",
+  confidence: "high",
+  not_checked: ["lp_locked_or_burned", "prior_tokens_found", "prior_rugs_found"],
   sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
   note: "Market data and automated on-chain screen only, not financial advice",
 };
@@ -1210,7 +1220,7 @@ export const PAID_ROUTES = [
     atomic: "10000",
     summary: "One-shot pre-trade combo",
     description:
-      "Returns price, liquidity, safety, gas, screenSummary, verdict, read-only buy/sell simulation, and deployer history from public JSON-RPC, Chainlink, and DEX pools. Query: chain, address. Chains: base, ethereum, bsc, arbitrum, polygon, solana. Cost: $0.01 (10000 atomic USDC on Base).",
+      "Returns Schema v2 /pre-trade JSON: schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, lp_locked_or_burned, owner_powers, deployer, data_timestamp, confidence, not_checked, plus price, liquidity, safety, gas, simulation, and screenSummary. Query: chain, address. Cost: $0.01 (10000 atomic USDC on Base).",
     supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
     inputExample: { chain: "base", address: "0x4200000000000000000000000000000000000006" },
     inputSchema: obj(
@@ -1284,10 +1294,64 @@ export const PAID_ROUTES = [
           },
           { additionalProperties: false, required: ["rating", "confidence", "reasons", "disclaimer"] }
         ),
+        schema_version: str("Schema v2 id", { enum: ["2.0"] }),
+        verdict_rating: str("Same as verdict.rating", {
+          enum: ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"],
+        }),
+        reason_codes: arr(str("Closed-set uppercase snake_case code"), "Machine-readable reason codes"),
+        buy_tax: nullable(num("Buy tax percent, or null")),
+        sell_tax: nullable(num("Sell tax percent, or null")),
+        can_sell: nullable(bool("Simulated sell result, or null")),
+        max_trade_size_usd: obj(
+          {
+            impact_2pct: nullable(num("USD size at 2 percent impact")),
+            impact_5pct: nullable(num("USD size at 5 percent impact")),
+          },
+          { additionalProperties: false, required: ["impact_2pct", "impact_5pct"] }
+        ),
+        lp_locked_or_burned: nullable(bool("Verified LP burn, or null")),
+        owner_powers: obj(
+          {
+            can_mint: nullable(bool("Mint power, or null")),
+            can_pause: nullable(bool("Pause power, or null")),
+            can_blacklist: nullable(bool("Blacklist power, or null")),
+            owner_renounced: nullable(bool("Owner renounced, or null")),
+          },
+          { additionalProperties: false, required: ["can_mint", "can_pause", "can_blacklist", "owner_renounced"] }
+        ),
+        data_timestamp: str("ISO-8601 UTC timestamp"),
+        confidence: str("Same as verdict.confidence", { enum: ["high", "medium", "low"] }),
+        not_checked: arr(str("Unchecked field name"), "Skipped or unverified checks"),
         sources: arr(str("Source name"), "On-chain sources used by the combo"),
         note: str("Disclaimer"),
       },
-      { additionalProperties: false, required: ["tool", "chain", "address", "price", "liquidity", "safety", "gas", "screenSummary", "verdict"] }
+      {
+        additionalProperties: false,
+        required: [
+          "tool",
+          "chain",
+          "address",
+          "price",
+          "liquidity",
+          "safety",
+          "gas",
+          "screenSummary",
+          "verdict",
+          "schema_version",
+          "verdict_rating",
+          "reason_codes",
+          "buy_tax",
+          "sell_tax",
+          "can_sell",
+          "max_trade_size_usd",
+          "lp_locked_or_burned",
+          "owner_powers",
+          "deployer",
+          "data_timestamp",
+          "confidence",
+          "not_checked",
+        ],
+      }
     ),
   },
   {
@@ -1473,7 +1537,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.5.0",
+      version: "1.6.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1530,7 +1594,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.5.0", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.6.0", paidRoutes: 15 },
               },
             },
           },
@@ -1560,7 +1624,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.5.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.6.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {

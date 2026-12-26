@@ -271,7 +271,7 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Returns price, liquidity, safety, gas, screenSummary, simulation, deployer, and verdict.rating LOW_RISK, ELEVATED_RISK, HIGH_RISK, or INSUFFICIENT_DATA. Required inputs: chain and address. Chains: base, ethereum, bsc, arbitrum, polygon, solana. Optional trial=true uses 3 free calls per IP per UTC day.",
+      "$0.01 USDC. Returns Schema v2 JSON with schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, owner_powers, deployer, and not_checked. Required inputs: chain and address. Chains: base, ethereum, bsc, arbitrum, polygon, solana. Optional trial=true uses 3 free calls per IP per UTC day.",
     inputSchema: {
       type: "object",
       properties: {

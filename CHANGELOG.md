@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.0] - 2026-12-26
+
+- Freeze `GET /pre-trade` Schema v2 (`schema_version: "2.0"`) while keeping every v1.3–v1.5 nested field and the existing `verdict` object (`rating`, `confidence`, `reasons`, `disclaimer`).
+- Add top-level `verdict_rating`, `reason_codes`, `buy_tax`, `sell_tax`, `can_sell`, `max_trade_size_usd`, `lp_locked_or_burned`, `owner_powers`, `deployer`, `data_timestamp`, `confidence`, and `not_checked`.
+- `reason_codes` is a deterministic `string[]` from a documented closed set of uppercase snake_case codes aligned with simulation, liquidity, safety, owner, LP, deployer, and RPC checks. Ratings stay `LOW_RISK | ELEVATED_RISK | HIGH_RISK | INSUFFICIENT_DATA`.
+- `buy_tax`, `sell_tax`, and `can_sell` are numbers or booleans when simulation is `checked`, otherwise `null`. `max_trade_size_usd` reports 2% and 5% constant-product impact sizes from verified pool `liquidityUsd`, rounded to 2 decimals, or `null` when liquidity is unverified.
+- `lp_locked_or_burned` is `true` only when public RPC verifies that at least 90% of a V2 pair LP `totalSupply` is held by `0x0` or `0xdead`. Unverified lock or burn status is `null` and listed in `not_checked`.
+- Document Schema v2 fields and the `reason_codes` table in `openapi.json`, `llms.txt`, `mcp/catalog.mjs`, and `README.md`. Paid route count stays 15. Bump the service version to 1.6.0.
+
 ## [1.5.0] - 2026-12-25
 
 - Add read-only deployer history inside `GET /pre-trade` via `deployer.mjs`. The lookup binary-searches public JSON-RPC `eth_getCode` to find the creation block, then reads the creation transaction for `deployer`, `creation_block`, and `creation_tx`.

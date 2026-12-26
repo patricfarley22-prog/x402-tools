@@ -149,7 +149,7 @@ async function runFetch(url, { timeoutMs, fetchImpl, headers, method, body }) {
       method: method || "GET",
       headers: {
         accept: "application/json",
-        "user-agent": "x402-tools/1.5.0",
+        "user-agent": "x402-tools/1.6.0",
         ...(headers || {}),
       },
       body,
