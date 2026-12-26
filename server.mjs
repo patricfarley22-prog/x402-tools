@@ -66,6 +66,7 @@ import { auditToken, judgeBaseAudit } from "./audit.mjs";
 import { preTradeCheck } from "./pretrade.mjs";
 import { appendPreTradeVerdict, loadLiveMetrics, readRuntimeJsonl, renderMetricsHtml } from "./metrics.mjs";
 import { clientIp, createTrialLimiter, wantsTrial } from "./trial.mjs";
+import { PAID_CHECK_INCLUDES } from "./paid-check.mjs";
 import { agentCard } from "./agent-card.mjs";
 import { createRemoteMcp } from "./mcp/http.mjs";
 import { txCheck } from "./tx.mjs";
@@ -88,7 +89,7 @@ import {
   snapshotGasOnChain,
 } from "./onchain.mjs";
 import { bazaarDiscoveryConfig, openApiSpec, paidRouteByPath, wellKnownX402 } from "./discovery.mjs";
-import { createFunnelStats, funnelStatsMiddleware, snapshotFunnelStats } from "./stats.mjs";
+import { createFunnelStats, funnelStatsMiddleware, recordTrialUser, snapshotFunnelStats } from "./stats.mjs";
 import { buildStatusSnapshot, renderStatusHtml } from "./status.mjs";
 import {
   PAYAI_FACILITATOR_URL,
@@ -99,6 +100,8 @@ import {
   createFallbackFacilitator,
   createV1PaymentMiddleware,
   payment402MessageMiddleware,
+  readPaymentSignatureHeader,
+  readXPaymentHeader,
 } from "./payment-compat.mjs";
 import { insufficientPreTradeBody } from "./pretrade.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
@@ -1010,7 +1013,11 @@ app.get("/favicon.ico", (_req, res) => {
 app.get("/preview", async (_req, res) => {
   try {
     const r = await withBudget(() => getReport());
-    res.json({ preview: (r.assets || []).slice(0, 3), fullReport: `/report costs ${REPORT_PRICE}` });
+    res.json({
+      preview: (r.assets || []).slice(0, 3),
+      fullReport: `/report costs ${REPORT_PRICE}`,
+      paid_check_includes: PAID_CHECK_INCLUDES,
+    });
   } catch (e) {
     const timedOut = e && e.code === "BUDGET";
     res.status(timedOut ? 504 : 502).json({
@@ -1098,22 +1105,31 @@ function stampTrialExhausted(res, quota) {
   res.send = (body) => originalSend(stamp(body));
 }
 
+function hasPaymentHeader(req) {
+  return Boolean(readPaymentSignatureHeader(req) || readXPaymentHeader(req));
+}
+
 app.use(async (req, res, next) => {
-  if (req.method !== "GET" || req.path !== "/pre-trade" || !wantsTrial(req)) {
+  // Trial quota applies only to unpaid GET /pre-trade?trial=true.
+  // Paying calls skip this limiter entirely, even if trial=true is present.
+  if (req.method !== "GET" || req.path !== "/pre-trade" || !wantsTrial(req) || hasPaymentHeader(req)) {
     next();
     return;
   }
-  const quota = trialLimiter.consume(clientIp(req));
+  const ip = clientIp(req);
+  const quota = trialLimiter.consume(ip);
   if (!quota.allowed) {
     stampTrialExhausted(res, quota);
     next();
     return;
   }
+  recordTrialUser(funnelStats, ip);
   try {
     const { status, body } = await withBudget(() => preTradeCheck(req.query));
     sendPreTradeResult(res, status, {
       ...body,
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
+      paid_check_includes: PAID_CHECK_INCLUDES,
     });
   } catch (e) {
     sendPreTradeResult(res, 200, {
@@ -1123,6 +1139,7 @@ app.use(async (req, res, next) => {
         error: e?.message || e,
       }),
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
+      paid_check_includes: PAID_CHECK_INCLUDES,
     });
   }
 });

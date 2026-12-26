@@ -39,6 +39,8 @@ const RUNTIME_FILES = [
   "stats.mjs",
   "status.mjs",
   "trial.mjs",
+  "paid-check.mjs",
+  "self-test-wallets.mjs",
   "affiliation.mjs",
   "agent-card.mjs",
   "tx.mjs",

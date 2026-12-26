@@ -1568,7 +1568,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       }),
       "/preview": freeGet({
         summary: "Free top-3 Chainlink asset preview",
-        responses: { 200: { description: "Top 3 Chainlink USD asset prices" } },
+        responses: { 200: { description: "Top 3 Chainlink USD asset prices plus paid_check_includes for GET /pre-trade" } },
       }),
       "/status": freeGet({
         summary: "HTML service status",
@@ -1667,7 +1667,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/stats": freeGet({
         summary: "Unpaid-vs-paid funnel counters",
         description:
-          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, unique and repeat payer wallets, paid calls per route, cache hit/miss counters, uptimeSeconds, and rolling request plus paid-call latency p50/p95. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down. Does not affect paywall behavior.",
+          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, unique and repeat payer wallets, paid calls per route, cache hit/miss counters, uptimeSeconds, rolling request plus paid-call latency p50/p95, and a funnel with last_7d and last_30d outside vs self_test counts. Trial users are counted from salted SHA-256 hashes. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down. Does not affect paywall behavior.",
         responses: { 200: { description: "JSON funnel counters with Cache-Control: no-store" } },
       }),
       "/metrics": freeGet({
