@@ -1,5 +1,22 @@
 # Patric's x402 Tools
 
+## Quick start in 60 seconds
+
+`GET /pre-trade` returns `verdict_rating` (`LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`) and `can_sell`. A trading bot can skip a buy when the rating is `HIGH_RISK` or `can_sell` is `false`.
+
+Copy-paste examples:
+
+- Coinbase AgentKit: [`examples/agentkit.mjs`](./examples/agentkit.mjs)
+- JavaScript with `@x402/fetch`: [`examples/javascript.mjs`](./examples/javascript.mjs)
+- Python with the official `x402` client: [`examples/python.py`](./examples/python.py)
+- Claude Desktop MCP: [`examples/mcp-claude-desktop.json`](./examples/mcp-claude-desktop.json)
+- Cursor MCP: [`examples/mcp-cursor.json`](./examples/mcp-cursor.json)
+- Other MCP apps: [`examples/mcp-remote.json`](./examples/mcp-remote.json)
+- Vercel AI SDK: [`examples/ai-sdk.mjs`](./examples/ai-sdk.mjs)
+
+Live service status: [https://x402-tools.onrender.com/status](https://x402-tools.onrender.com/status)
+Live accuracy metrics: [https://x402-tools.onrender.com/metrics](https://x402-tools.onrender.com/metrics)
+
 [![x402-tools MCP server](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools/badges/card.svg)](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools)
 
 Paid crypto data APIs for AI agents. Each paid request costs a few cents of native USDC on Base mainnet. Unpaid calls return HTTP 402 with x402 v2 payment instructions. Paid retries accept `PAYMENT-SIGNATURE` (x402 v2) or `X-PAYMENT` (x402 v1).
