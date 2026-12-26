@@ -10,7 +10,7 @@ export const CACHE_TTL_MS = 90_000; // default when a URL has no data-type match
 export const STALE_TTL_MS = 30 * 60_000;
 export const UPSTREAM_TIMEOUT_MS = 4_000;
 export const REQUEST_BUDGET_MS = 12_000;
-export const PRETRADE_BUDGET_MS = 3_500;
+export const PRETRADE_BUDGET_MS = 8_000;
 export const MAX_CACHE_ENTRIES = 750;
 
 export const CACHE_TTLS = {
@@ -31,6 +31,7 @@ export const CACHE_TTLS = {
   deployer: 600_000,
   lpLock: 300_000,
   rpcHealth: 20_000,
+  funnel: 300_000,
 };
 
 export function clampCacheTtl(ttlMs) {
@@ -56,7 +57,7 @@ export function ttlForUrl(url) {
   const u = String(url || "").toLowerCase();
   if (/discovery\/resources/.test(u)) return CACHE_TTLS.bazaar;
   if (/mainnet-beta\.solana\.com/.test(u)) return CACHE_TTLS.safety;
-  if (/eth_gasprice|maxpriorityfee|mainnet\.base\.org|cloudflare-eth\.com|1rpc\.io|bnbchain\.org|arbitrum\.io|polygon-rpc\.com|polygon\.drpc\.org|drpc\.org|robinhood\.com|inkonchain\.com|solana\.com/.test(u)) {
+  if (/eth_gasprice|maxpriorityfee|mainnet\.base\.org|cloudflare-eth\.com|1rpc\.io|bnbchain\.org|arbitrum\.io|polygon\.drpc\.org|drpc\.org|robinhood\.com|inkonchain\.com|solana\.com/.test(u)) {
     return CACHE_TTLS.gas;
   }
   return clampCacheTtl(CACHE_TTL_MS);
@@ -154,7 +155,7 @@ async function runFetch(url, { timeoutMs, fetchImpl, headers, method, body }) {
       method: method || "GET",
       headers: {
         accept: "application/json",
-        "user-agent": "x402-tools/1.10.0",
+        "user-agent": "x402-tools/1.10.1",
         ...(headers || {}),
       },
       body,
@@ -174,12 +175,12 @@ async function runFetch(url, { timeoutMs, fetchImpl, headers, method, body }) {
   }
 }
 
-function startRefresh(key, loader) {
+function startRefresh(key, loader, cacheIf) {
   if (inflight.has(key)) return inflight.get(key);
   const pending = Promise.resolve()
     .then(loader)
     .then((data) => {
-      setCache(key, data);
+      if (!cacheIf || cacheIf(data)) setCache(key, data);
       return data;
     })
     .finally(() => {
@@ -199,6 +200,7 @@ export async function cachedCompute(key, loader, options = {}) {
     staleTtlMs = STALE_TTL_MS,
     now = Date.now(),
     swr = true,
+    cacheIf,
   } = options;
 
   const state = readCache(key, { ttlMs, staleTtlMs, now });
@@ -212,13 +214,13 @@ export async function cachedCompute(key, loader, options = {}) {
   if (state.stale && swr) {
     noteHit();
     touch(key, state.hit);
-    startRefresh(key, loader).catch(() => {});
+    startRefresh(key, loader, cacheIf).catch(() => {});
     return state.hit.data;
   }
 
   noteMiss();
   try {
-    return await startRefresh(key, loader);
+    return await startRefresh(key, loader, cacheIf);
   } catch (err) {
     if (state.hit) return state.hit.data;
     throw err;

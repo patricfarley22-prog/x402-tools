@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.1] - 2026-12-26
+
+- Fix 1: `/pre-trade` keeps a longer bounded budget, looks up DEX pools in parallel, and no longer lets the safety check wait on the pool scan. Well-known tokens are pre-warmed in the background on startup and from `GET /health`. Incomplete `INSUFFICIENT_DATA` payloads are not cached. Pre-warm calls are not counted as trial users or paid calls.
+- Fix 2: `/stats` paying-wallet counts come from Base USDC `Transfer` events into `payTo`. A daily snapshot in `data/funnel.json` is merged with newer on-chain transfers after a restart. Self-test wallets stay in `self_test`. Verification wallets stay in `verification`. Hashed trial users can be restored from the snapshot. `/stats` still returns counts only. `data/funnel.json` and `data/*.jsonl` stay out of the npm package.
+- Fix 3: document every outside data source in `docs/data-sources.md`. Robinhood `GET /rhj/assets` is a documented Chain API, but Customer Agreement section 29 still needs review. The live server reads the committed stock-token snapshot and refreshes it at most once per 24 hours. Default Polygon RPC moves from the retired `polygon-rpc.com` endpoint to `polygon.drpc.org`.
+- Keep 15 paid routes and frozen prices. Ratings stay `LOW_RISK | ELEVATED_RISK | HIGH_RISK | INSUFFICIENT_DATA`. Bump the service version to 1.10.1.
+
+
 ## [1.10.0] - 2026-12-26
 
 - Part 1: shorten hot-path timeouts, add bounded metadata/deployer/LP/RPC-health cache tiers, hedge fallback RPCs, and return partial `/pre-trade` JSON with `not_checked` instead of hanging. Add free `GET /status` and `GET /status.json`.

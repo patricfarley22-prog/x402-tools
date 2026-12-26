@@ -91,6 +91,12 @@ import {
 } from "./onchain.mjs";
 import { bazaarDiscoveryConfig, openApiSpec, paidRouteByPath, wellKnownX402 } from "./discovery.mjs";
 import { createFunnelStats, funnelStatsMiddleware, recordTrialUser, snapshotFunnelStats } from "./stats.mjs";
+import {
+  applyLiveTransfersToStats,
+  applySnapshotToStats,
+  funnelLiveRefreshEnabled,
+  refreshOnchainTransfers,
+} from "./funnel-onchain.mjs";
 import { buildStatusSnapshot, renderStatusHtml } from "./status.mjs";
 import {
   PAYAI_FACILITATOR_URL,
@@ -105,6 +111,7 @@ import {
   readXPaymentHeader,
 } from "./payment-compat.mjs";
 import { insufficientPreTradeBody } from "./pretrade.mjs";
+import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
@@ -710,7 +717,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.10.0
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.10.1
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /metrics](${PUBLIC_BASE_URL}/metrics): free public /pre-trade accuracy page with verdict counts by chain, HIGH_RISK rug rate, LOW_RISK misses, sample size, and methodology. Ratings stay LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA.
@@ -814,6 +821,9 @@ const settlingFacilitator = createFallbackFacilitator(facilitatorClients);
 const app = express();
 app.set("trust proxy", 1);
 const funnelStats = createFunnelStats();
+if (funnelLiveRefreshEnabled()) {
+  applySnapshotToStats(funnelStats);
+}
 const trialLimiter = createTrialLimiter();
 const remoteMcp = createRemoteMcp({
   version: PACKAGE_JSON.version,
@@ -928,6 +938,7 @@ app.get("/mcp", (req, res) => remoteMcp.handleGet(req, res));
 app.post("/mcp", (req, res) => remoteMcp.handlePost(req, res));
 
 app.get("/health", (_req, res) => {
+  maybeRefreshPrewarm();
   const snap = snapshotFunnelStats(funnelStats);
   const cache = cacheStats();
   res.set("Cache-Control", "no-store");
@@ -947,9 +958,17 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.get("/stats", (_req, res) => {
+app.get("/stats", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.set("Access-Control-Allow-Origin", "*");
+  if (funnelLiveRefreshEnabled()) {
+    try {
+      const live = await refreshOnchainTransfers();
+      applyLiveTransfersToStats(funnelStats, live);
+    } catch {
+      // Keep the snapshot and in-memory counts if the live refresh fails.
+    }
+  }
   res.json({ ...snapshotFunnelStats(funnelStats), cache: cacheStats() });
 });
 
@@ -1358,5 +1377,6 @@ if (isMain) {
     console.log(`  Payments go to: ${payTo} (Base mainnet USDC)`);
     console.log(`  Facilitators: ${facilitators.facilitators.join(" + ")}`);
     console.log("Leave this window open. Press Ctrl+C to stop.\n");
+    schedulePrewarm();
   });
 }

@@ -1,6 +1,6 @@
 {
   "name": "x402-tools",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "mcpName": "io.github.patricfarley22-prog/x402-tools",
   "description": "Patric's x402 Tools: AI agents pay cents of Base USDC for crypto data APIs.",
   "license": "MIT",
@@ -27,12 +27,14 @@
     "launches.mjs",
     "onchain.mjs",
     "pretrade.mjs",
+    "prewarm.mjs",
     "trade-sim.mjs",
     "deployer.mjs",
     "launchpads.mjs",
     "schema-v2.mjs",
     "metrics.mjs",
     "stats.mjs",
+    "funnel-onchain.mjs",
     "status.mjs",
     "trial.mjs",
     "paid-check.mjs",
@@ -76,6 +78,8 @@
     "index-bazaar": "node scripts/index-bazaar.mjs",
     "launch-watch": "node scripts/launch-watch.mjs",
     "update-metrics": "node scripts/update-metrics.mjs",
+    "update-funnel": "node scripts/update-funnel.mjs",
+    "update-robinhood-assets": "node scripts/update-robinhood-assets.mjs",
     "branding": "node scripts/generate-branding.mjs"
   },
   "engines": {

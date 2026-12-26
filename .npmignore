@@ -1,5 +1,6 @@
 data/*.jsonl
 data/verdicts-runtime.jsonl
+data/funnel.json
 examples/
 test/
 docs/

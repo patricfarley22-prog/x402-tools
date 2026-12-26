@@ -5,6 +5,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { isSelfTestWallet, loadSelfTestWallets, normalizeWallet } from "./self-test-wallets.mjs";
+import { isRoutePaymentAmount, loadVerificationWallets } from "./funnel-onchain.mjs";
 
 export const DISCOVERY_PATHS = [
   "/",
@@ -54,7 +55,7 @@ export const LAST_30D_MS = 30 * 24 * 60 * 60 * 1000;
 export const MAX_TRIAL_USERS = 10_000;
 export const TRIAL_HASH_PREFIX = "x402-tools-trial-v1";
 export const PERSISTENCE_NOTE =
-  "On Render free tier, stats are stored in memory and reset when the instance restarts or spins down.";
+  "Paying-wallet funnel counts are computed from Base USDC Transfer events into payTo, using the committed data/funnel.json snapshot plus newer on-chain transfers. Since-boot discovery, 402/200, latency, and paid-call counters still reset when the instance restarts or spins down.";
 
 const FUNNEL_SALT = randomBytes(32);
 
@@ -94,6 +95,9 @@ export function createFunnelStats(now = Date.now()) {
     payers: new Map(),
     trialUsers: new Map(),
     selfTestWallets: loadSelfTestWallets(),
+    verificationWallets: loadVerificationWallets(),
+    onchainTransfers: [],
+    funnelSnapshot: null,
   };
 }
 
@@ -155,6 +159,13 @@ function emptyFunnelBucket() {
   };
 }
 
+function emptyFunnelWindows() {
+  return {
+    last_7d: { outside: emptyFunnelBucket(), self_test: emptyFunnelBucket(), verification: emptyFunnelBucket() },
+    last_30d: { outside: emptyFunnelBucket(), self_test: emptyFunnelBucket(), verification: emptyFunnelBucket() },
+  };
+}
+
 function countWindowEvents(events, cutoff, now) {
   const rows = (Array.isArray(events) ? events : []).filter(
     (row) => row && row.atMs >= cutoff && row.atMs <= now
@@ -163,12 +174,30 @@ function countWindowEvents(events, cutoff, now) {
   return { calls: rows.length, days: days.size };
 }
 
-export function snapshotConversionFunnel(stats, now = Date.now()) {
+function payerBucket(address, stats) {
   const selfTestWallets = stats?.selfTestWallets instanceof Set ? stats.selfTestWallets : loadSelfTestWallets();
-  const windows = {
-    last_7d: { outside: emptyFunnelBucket(), self_test: emptyFunnelBucket() },
-    last_30d: { outside: emptyFunnelBucket(), self_test: emptyFunnelBucket() },
-  };
+  const verificationWallets =
+    stats?.verificationWallets instanceof Set ? stats.verificationWallets : loadVerificationWallets();
+  if (verificationWallets.has(normalizeWallet(address))) return "verification";
+  if (isSelfTestWallet(address, selfTestWallets)) return "self_test";
+  return "outside";
+}
+
+function addPayerEvents(target, address, events) {
+  const key = normalizeWallet(address);
+  if (!key) return;
+  if (!target.has(key)) target.set(key, []);
+  const seen = new Set(target.get(key).map((row) => row.txHash || `${row.atMs}:${row.day}`));
+  for (const event of events) {
+    const id = event.txHash || `${event.atMs}:${event.day}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    target.get(key).push(event);
+  }
+}
+
+export function snapshotConversionFunnel(stats, now = Date.now()) {
+  const windows = emptyFunnelWindows();
 
   const trialUsers = stats?.trialUsers instanceof Map ? stats.trialUsers : new Map();
   for (const row of trialUsers.values()) {
@@ -183,15 +212,35 @@ export function snapshotConversionFunnel(stats, now = Date.now()) {
     }
   }
 
+  const merged = new Map();
+  const onchain = Array.isArray(stats?.onchainTransfers) ? stats.onchainTransfers : [];
+  if (onchain.length) {
+    for (const row of onchain) {
+      if (!row?.from || !isRoutePaymentAmount(row.value)) continue;
+      addPayerEvents(merged, row.from, [
+        { atMs: row.atMs, day: row.day || utcDayStamp(row.atMs), txHash: row.txHash || null },
+      ]);
+    }
+  }
+
   const payers = stats?.payers instanceof Map ? stats.payers : new Map();
   for (const [address, row] of payers) {
     row.events = pruneEvents(row.events, now);
-    const bucketName = isSelfTestWallet(address, selfTestWallets) ? "self_test" : "outside";
+    if (onchain.length && merged.has(normalizeWallet(address))) continue;
+    addPayerEvents(
+      merged,
+      address,
+      (row.events || []).map((event) => ({ atMs: event.atMs, day: event.day, txHash: event.txHash || null }))
+    );
+  }
+
+  for (const [address, events] of merged) {
+    const bucketName = payerBucket(address, stats);
     for (const [windowName, windowMs] of [
       ["last_7d", LAST_7D_MS],
       ["last_30d", LAST_30D_MS],
     ]) {
-      const counted = countWindowEvents(row.events, now - windowMs, now);
+      const counted = countWindowEvents(events, now - windowMs, now);
       if (counted.calls >= 1) windows[windowName][bucketName].paying_wallets += 1;
       if (counted.calls >= 2) windows[windowName][bucketName].repeat_wallets_2plus += 1;
       if (counted.days >= 2) windows[windowName][bucketName].repeat_wallets_2plus_days += 1;
@@ -201,6 +250,7 @@ export function snapshotConversionFunnel(stats, now = Date.now()) {
   return {
     last_7d: windows.last_7d,
     last_30d: windows.last_30d,
+    source: onchain.length ? "base-usdc-transfers" : "memory",
     persistenceNote: PERSISTENCE_NOTE,
   };
 }
@@ -418,6 +468,37 @@ export function recordSettledPayer(stats, payer, now = Date.now()) {
 }
 
 export function snapshotPayers(stats, now = Date.now()) {
+  const onchain = Array.isArray(stats?.onchainTransfers) ? stats.onchainTransfers : [];
+  if (onchain.length) {
+    const wallets = new Map();
+    for (const row of onchain) {
+      if (!row?.from || !isRoutePaymentAmount(row.value)) continue;
+      if (!wallets.has(row.from)) wallets.set(row.from, { lastPaidAtMs: 0, days: new Set() });
+      const entry = wallets.get(row.from);
+      entry.lastPaidAtMs = Math.max(entry.lastPaidAtMs, row.atMs || 0);
+      if (row.day) entry.days.add(row.day);
+    }
+    const payers = stats.payers instanceof Map ? stats.payers : new Map();
+    for (const [address, row] of payers) {
+      if (wallets.has(address)) continue;
+      wallets.set(address, {
+        lastPaidAtMs: row.lastPaidAtMs || 0,
+        days: new Set((row.events || []).map((event) => event.day).filter(Boolean)),
+      });
+    }
+    let last7d = 0;
+    let repeatPayers = 0;
+    const cutoff = now - LAST_7D_MS;
+    for (const row of wallets.values()) {
+      if (row.lastPaidAtMs >= cutoff) last7d += 1;
+      if (row.days.size >= 2) repeatPayers += 1;
+    }
+    return {
+      uniquePayers: { allTime: wallets.size, last7d },
+      repeatPayers,
+    };
+  }
+
   const payers = stats.payers instanceof Map ? stats.payers : new Map();
   let last7d = 0;
   let repeatPayers = 0;

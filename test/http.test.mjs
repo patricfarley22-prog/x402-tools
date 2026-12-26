@@ -197,7 +197,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(typeof before.uniquePayers.last7d, "number");
     assert.equal(typeof before.repeatPayers, "number");
     assert.equal(typeof before.paidCallsByRoute["/price"], "number");
-    assert.match(before.persistenceNote, /Render free tier/);
+    assert.match(before.persistenceNote, /Base USDC Transfer/);
     assert.equal(typeof before.cache.hits, "number");
     assert.equal(typeof before.cache.misses, "number");
     assert.equal(typeof before.cache.entries, "number");
@@ -312,7 +312,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(body.ok, true);
     assert.equal(typeof body.uptimeSeconds, "number");
     assert.ok(body.uptimeSeconds >= 0);
-    assert.equal(body.version, "1.10.0");
+    assert.equal(body.version, "1.10.1");
     assert.equal(body.facilitators.cdpConfigured, false);
     assert.deepEqual(body.facilitators.facilitators, ["payai"]);
     assert.equal(JSON.stringify(body).includes("CDP_API_KEY"), false);

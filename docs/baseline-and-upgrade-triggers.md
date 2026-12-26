@@ -17,15 +17,15 @@ Useful fields:
 | `uptimeSeconds` | Seconds since this process started. A small value after a quiet period usually means the free instance spun down and cold-started. |
 | `latency.p50Ms` / `latency.p95Ms` | Rolling request latency across recent hits, including free discovery and unpaid 402s. |
 | `paidLatency.p50Ms` / `paidLatency.p95Ms` | Rolling latency of paid HTTP 200 responses only. |
-| `uniquePayers.allTime` | Distinct settled payer wallets since this process started. |
-| `uniquePayers.last7d` | Distinct settled payer wallets seen in the last 7 days of this process. |
+| `uniquePayers.allTime` | Distinct route-priced Base USDC payer wallets into `payTo`, from the on-chain snapshot plus newer transfers. |
+| `uniquePayers.last7d` | Distinct route-priced payer wallets seen in the last 7 days of those transfers. |
 | `repeatPayers` | Wallets that paid on 2 or more UTC days since this process started. |
 | `paidCallsByRoute` | Paid HTTP 200 count per paid path, including `/pre-trade` and `/tx`. |
 | `totals.estimatedRevenueUsd` | Sum of `paid200 * priceUsd` since boot. |
 | `totals.conversionRatePct` | Paid 200s divided by unpaid 402s plus paid 200s. |
 | `persistenceNote` | Reminder that these counters live in memory. |
 
-On Render free tier the process memory is the only store. A restart, deploy, or spin-down resets `uniquePayers`, `repeatPayers`, `paidCallsByRoute`, latency windows, and `estimatedRevenueUsd`. Treat a single `/stats` snapshot as "since this boot", not lifetime revenue.
+Paying-wallet funnel counts and `uniquePayers` are rebuilt from Base USDC transfers into `payTo` after a restart. A restart, deploy, or spin-down still resets since-boot `paidCallsByRoute`, latency windows, and `estimatedRevenueUsd`.
 
 ## Render free-tier cold starts
 
