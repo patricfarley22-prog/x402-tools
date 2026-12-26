@@ -68,6 +68,8 @@
     "mcp": "node mcp/server.mjs",
     "quickstart": "node examples/quickstart.mjs",
     "index-bazaar": "node scripts/index-bazaar.mjs",
+    "launch-watch": "node scripts/launch-watch.mjs",
+    "update-metrics": "node scripts/update-metrics.mjs",
     "branding": "node scripts/generate-branding.mjs"
   },
   "engines": {

@@ -969,7 +969,7 @@ app.get("/status", async (req, res) => {
 function sendPreTradeResult(res, status, body) {
   if (status === 200 && body && typeof body === "object") {
     try {
-      appendPreTradeVerdict(body);
+      appendPreTradeVerdict(body, { source: body.trial ? "trial" : "paid" });
     } catch {
       // Verdict logging must never fail the paid or trial response.
     }

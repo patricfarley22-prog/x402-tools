@@ -355,6 +355,8 @@ describe("live metrics HTTP routes", () => {
     assert.match(html, /data\/verdicts\.jsonl/);
     assert.match(html, /HIGH_RISK/);
     assert.match(html, /LOW_RISK/);
+    assert.match(html, /Example cases/);
+    assert.match(html, /By launchpad/);
     assert.match(html, /sample size/i);
     assert.equal(html.includes('"SAFE"'), false);
     assert.match(html, /not a guarantee of token safety/);
@@ -366,6 +368,9 @@ describe("live metrics HTTP routes", () => {
     assert.equal(typeof metrics.generated_at, "string");
     assert.equal(typeof metrics.total_verdicts, "number");
     assert.equal(typeof metrics.by_chain, "object");
+    assert.equal(typeof metrics.by_launchpad, "object");
+    assert.equal(typeof metrics.dates_covered, "object");
+    assert.equal(Array.isArray(metrics.example_cases), true);
     assert.equal(typeof metrics.by_verdict.LOW_RISK, "number");
     assert.equal(typeof metrics.outcomes_24h.checked, "number");
     assert.equal(typeof metrics.outcomes_7d.checked, "number");

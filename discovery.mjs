@@ -1673,13 +1673,13 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/metrics": freeGet({
         summary: "Public /pre-trade accuracy page",
         description:
-          "Free HTML accuracy proof page. Shows total verdicts by chain, HIGH_RISK rug rate, LOW_RISK misses, sample size, small-sample note, and methodology. Ratings stay LOW_RISK, ELEVATED_RISK, HIGH_RISK, or INSUFFICIENT_DATA.",
+          "Free HTML accuracy proof page. Shows logged example cases with explorer links, per-chain and per-launchpad HIGH_RISK flags, rugged or unsellable counts, LOW_RISK misses, dates covered, sample size, and methodology. Ratings stay LOW_RISK, ELEVATED_RISK, HIGH_RISK, or INSUFFICIENT_DATA.",
         responses: { 200: { description: "HTML accuracy metrics page" } },
       }),
       "/metrics.json": freeGet({
         summary: "Machine-readable /pre-trade accuracy metrics",
         description:
-          "Free JSON metrics with schema_version 1.0, generated_at, total_verdicts, by_chain, by_verdict, outcomes_24h, outcomes_7d, sample_size, and small_sample_note. Merges committed data/verdicts.jsonl with newer runtime verdicts.",
+          "Free JSON metrics with schema_version 1.0, generated_at, total_verdicts, by_chain, by_launchpad, dates_covered, example_cases, misses, by_verdict, outcomes_24h, outcomes_7d, sample_size, and small_sample_note. Merges committed data/verdicts.jsonl with newer runtime verdicts.",
         responses: { 200: { description: "JSON accuracy metrics with Cache-Control: no-store" } },
       }),
       "/metrics/verdicts.jsonl": freeGet({

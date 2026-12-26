@@ -1,0 +1,47 @@
+name: Launch Watch
+
+on:
+  schedule:
+    - cron: "25 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Self-sample Base, Robinhood Chain, and Ink launches
+        run: node scripts/launch-watch.mjs
+
+      - name: Resolve 24h and 7d outcomes
+        run: node scripts/update-metrics.mjs
+        env:
+          X402_METRICS_SOURCE_URL: https://x402-tools.onrender.com/metrics/verdicts.jsonl
+
+      - name: Commit Launch Watch snapshot when changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/verdicts.jsonl data/metrics.json
+          if git diff --cached --quiet; then
+            echo "No Launch Watch changes to commit."
+            exit 0
+          fi
+          git commit -m "Update Launch Watch verdict snapshot [skip ci]"
+          git push origin HEAD:main

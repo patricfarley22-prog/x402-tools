@@ -323,8 +323,8 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
 | `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
-| `GET /metrics` | Free HTML `/pre-trade` accuracy page: verdict counts by chain, `HIGH_RISK` rug rate, `LOW_RISK` misses, sample size, small-sample note, and methodology |
-| `GET /metrics.json` | Free JSON accuracy metrics (`schema_version` `1.0`) merging committed `data/verdicts.jsonl` with newer runtime verdicts |
+| `GET /metrics` | Free HTML `/pre-trade` accuracy page: example cases with explorer links, per-chain and per-launchpad `HIGH_RISK` flags, rugged/unsellable counts, `LOW_RISK` misses, dates covered, sample size, and methodology |
+| `GET /metrics.json` | Free JSON accuracy metrics (`schema_version` `1.0`) with `by_chain`, `by_launchpad`, `dates_covered`, `example_cases`, and misses, merging committed `data/verdicts.jsonl` with newer runtime verdicts |
 | `GET /metrics/verdicts.jsonl` | Free runtime verdict JSONL snapshot for the scheduled GitHub Action. Rows omit IP addresses, payer wallets, auth headers, and secrets |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |

@@ -35,6 +35,7 @@ const RUNTIME_FILES = [
   "schema-v2.mjs",
   "metrics.mjs",
   "scripts/update-metrics.mjs",
+  "scripts/launch-watch.mjs",
   "stats.mjs",
   "status.mjs",
   "trial.mjs",

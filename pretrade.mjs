@@ -465,7 +465,7 @@ export function insufficientPreTradeBody({ chain, address, error }) {
   );
 }
 
-export async function preTradeCheck(query) {
+export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {}) {
   const chainRaw = String(query.chain || "").trim();
   const addressRaw = String(query.address || "").trim();
   const chain = normalizeTradeChain(chainRaw);
@@ -491,7 +491,7 @@ export async function preTradeCheck(query) {
     body = await cachedCompute(
     cacheKey,
     async () => {
-      const deadlineMs = Date.now() + PRETRADE_BUDGET_MS;
+      const deadlineMs = Date.now() + Math.max(PRETRADE_BUDGET_MS, Number(budgetMs) || PRETRADE_BUDGET_MS);
       const sectionBudget = () => Math.max(200, remainingMs(deadlineMs));
       const deployerPromise = withDeadline(
         inspectDeployerHistory({ chain, address: token, timeoutMs: Math.min(1600, sectionBudget()) }).catch((err) =>
