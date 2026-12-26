@@ -1,6 +1,6 @@
 // One-shot pre-trade combo: price, liquidity, safety, and gas from public on-chain reads.
 
-import { CACHE_TTLS, cachedCompute } from "./cache.mjs";
+import { CACHE_TTLS, PRETRADE_BUDGET_MS, cachedCompute } from "./cache.mjs";
 import { judgeBaseAudit, judgeSolanaAudit } from "./audit.mjs";
 import {
   PRETRADE_CHAINS,
@@ -26,9 +26,32 @@ export const VERDICT_DISCLAIMER =
   "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety.";
 const LOW_LIQUIDITY_USD = 10_000;
 
-async function settleSection(label, fn) {
+function remainingMs(deadlineMs) {
+  return Math.max(0, deadlineMs - Date.now());
+}
+
+async function withDeadline(work, timeoutMs, fallback) {
+  const budget = Math.max(50, Number(timeoutMs) || 50);
+  let timer;
   try {
-    const value = await fn();
+    return await Promise.race([
+      Promise.resolve().then(() => (typeof work === "function" ? work() : work)),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(fallback), budget);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function settleSection(label, fn, timeoutMs) {
+  const fallback = { ok: false, error: `${label} not_checked: timed out`, not_checked: true };
+  try {
+    const value = timeoutMs
+      ? await withDeadline(fn, timeoutMs, fallback)
+      : await fn();
+    if (value && value.not_checked) return value;
     return { ok: true, ...value };
   } catch (err) {
     return { ok: false, error: String(err?.message || err || `${label} failed`) };
@@ -442,7 +465,7 @@ export function insufficientPreTradeBody({ chain, address, error }) {
   );
 }
 
-export async function preTradeCheck(query) {
+export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {}) {
   const chainRaw = String(query.chain || "").trim();
   const addressRaw = String(query.address || "").trim();
   const chain = normalizeTradeChain(chainRaw);
@@ -468,10 +491,29 @@ export async function preTradeCheck(query) {
     body = await cachedCompute(
     cacheKey,
     async () => {
-      const deployerPromise = inspectDeployerHistory({ chain, address: token, timeoutMs: 4500 }).catch((err) =>
-        insufficientDeployer(`Deployer history was not checked: ${String(err?.message || err)}.`)
+      const deadlineMs = Date.now() + Math.max(PRETRADE_BUDGET_MS, Number(budgetMs) || PRETRADE_BUDGET_MS);
+      const sectionBudget = () => Math.max(200, remainingMs(deadlineMs));
+      const deployerPromise = withDeadline(
+        inspectDeployerHistory({ chain, address: token, timeoutMs: Math.min(1600, sectionBudget()) }).catch((err) =>
+          insufficientDeployer(`Deployer history was not checked: ${String(err?.message || err)}.`)
+        ),
+        Math.min(1600, sectionBudget()),
+        insufficientDeployer("Deployer history was not checked: timed out.")
       );
-      const launchpadPromise = inspectLaunchpad({ chain, address: token }).catch((err) =>
+      const launchpadPromise = withDeadline(
+        inspectLaunchpad({ chain, address: token }).catch((err) =>
+          launchpadPublicFields({
+            detected: false,
+            name: null,
+            version: null,
+            venue: null,
+            uniswap_v4_hook: null,
+            lp_locked_via_launchpad: null,
+            status: "insufficient_data",
+            note: `Launchpad inspection was not checked: ${String(err?.message || err)}.`,
+          })
+        ),
+        Math.min(1600, sectionBudget()),
         launchpadPublicFields({
           detected: false,
           name: null,
@@ -480,32 +522,44 @@ export async function preTradeCheck(query) {
           uniswap_v4_hook: null,
           lp_locked_via_launchpad: null,
           status: "insufficient_data",
-          note: `Launchpad inspection was not checked: ${String(err?.message || err)}.`,
+          note: "Launchpad inspection was not checked: timed out.",
         })
       );
       const [price, safety, gas, deployer, launchpadRaw] = await Promise.all([
-        settleSection("price", () => loadPrice(chain, token)),
-        settleSection("safety", () => loadSafety(chain, token)),
-        settleSection("gas", () => loadGas(chain)),
+        settleSection("price", () => loadPrice(chain, token), sectionBudget()),
+        settleSection("safety", () => loadSafety(chain, token), sectionBudget()),
+        settleSection("gas", () => loadGas(chain), sectionBudget()),
         deployerPromise,
         launchpadPromise,
       ]);
       let launchpad = launchpadRaw;
-      if (chain === "robinhood" && !launchpad?.detected && deployer?.address) {
-        launchpad = await inspectLaunchpad({ chain, address: token, deployer: deployer.address }).catch(() => launchpad);
+      if (chain === "robinhood" && !launchpad?.detected && deployer?.address && remainingMs(deadlineMs) > 200) {
+        launchpad = await withDeadline(
+          inspectLaunchpad({ chain, address: token, deployer: deployer.address }).catch(() => launchpad),
+          remainingMs(deadlineMs),
+          launchpad
+        );
       }
       const extraV4Keys = launchpad?.poolKey ? [launchpad.poolKey] : [];
-      const liquidity = await settleSection("liquidity", () => loadLiquidity(chain, token, extraV4Keys));
+      const liquidity = await settleSection("liquidity", () => loadLiquidity(chain, token, extraV4Keys), sectionBudget());
       const pairAddress = liquidity?.ok ? liquidity.topPools?.[0]?.pairAddress || null : null;
-      const lpPromise = inspectLpLockedOrBurned({ chain, pairAddress, timeoutMs: 2500 }).catch(() => null);
+      const lpPromise = withDeadline(
+        inspectLpLockedOrBurned({ chain, pairAddress, timeoutMs: Math.min(1200, sectionBudget()) }).catch(() => null),
+        Math.min(1200, sectionBudget()),
+        null
+      );
       let simulation;
       try {
-        simulation = await simulateTokenTrade({
-          chain,
-          address: token,
-          pool: liquidity?.ok ? liquidity.topPools?.[0] || null : null,
-          timeoutMs: 5500,
-        });
+        simulation = await withDeadline(
+          simulateTokenTrade({
+            chain,
+            address: token,
+            pool: liquidity?.ok ? liquidity.topPools?.[0] || null : null,
+            timeoutMs: Math.min(1600, sectionBudget()),
+          }),
+          Math.min(1600, Math.max(200, remainingMs(deadlineMs))),
+          notCheckedSimulation("Buy/sell simulation was not checked: timed out.")
+        );
       } catch (err) {
         simulation = notCheckedSimulation(`Buy/sell simulation was not checked: ${String(err?.message || err)}.`);
       }

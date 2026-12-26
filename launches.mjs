@@ -13,6 +13,8 @@ export function normalizeLaunchChain(raw) {
   if (key === "all") return "all";
   if (key === "base") return "base";
   if (key === "solana" || key === "sol") return "solana";
+  if (key === "robinhood" || key === "robinhood-chain" || key === "4663") return "robinhood";
+  if (key === "ink" || key === "inkonchain" || key === "57073") return "ink";
   return null;
 }
 
@@ -75,7 +77,7 @@ export function mapLaunch(pair, candidate = {}) {
 export async function listLaunches(query = {}) {
   const chain = normalizeLaunchChain(query.chain);
   if (!chain) {
-    return { status: 400, body: { error: "Unknown chain", supportedChains: ["base", "solana", "all"] } };
+    return { status: 400, body: { error: "Unknown chain", supportedChains: ["base", "solana", "robinhood", "ink", "all"] } };
   }
   const minLiquidity = parseMinLiquidity(query.minLiquidity);
   if (minLiquidity === null) {
@@ -87,10 +89,12 @@ export async function listLaunches(query = {}) {
       `launches:${chain}:${minLiquidity}`,
       async () => {
         const launches = [];
-        if (chain === "base" || chain === "all") {
-          const scanned = await scanNewPools("base", { blocks: 1500 });
+        const scanChains =
+          chain === "all" ? ["base", "robinhood", "ink"] : chain === "solana" ? [] : [chain];
+        for (const scanChain of scanChains) {
+          const scanned = await scanNewPools(scanChain, { blocks: scanChain === "base" ? 1500 : 2000 });
           for (const pool of scanned.pools) {
-            const mapped = mapLaunch(pool, { chain: "base", tokenAddress: pool.token0, recent: true });
+            const mapped = mapLaunch(pool, { chain: scanChain, tokenAddress: pool.token0, recent: true });
             if ((mapped.liquidityUsd || 0) < minLiquidity) continue;
             launches.push(mapped);
           }
@@ -104,7 +108,7 @@ export async function listLaunches(query = {}) {
           launches: launches.slice(0, 25),
           source: "On-chain PairCreated/PoolCreated logs + ERC-20 metadata",
           checkedAt: new Date().toISOString(),
-          note: "Newly created Base DEX pools from a bounded recent block window. Solana new-pool discovery is not available from public mint RPC alone. Not financial advice.",
+          note: "Newly created DEX pools from a bounded recent block window on Base, Robinhood Chain, and Ink. Solana new-pool discovery is not available from public mint RPC alone. Not financial advice.",
         };
       },
       { ttlMs: CACHE_TTLS.launches }

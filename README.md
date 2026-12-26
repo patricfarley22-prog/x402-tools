@@ -1,5 +1,22 @@
 # Patric's x402 Tools
 
+## Quick start in 60 seconds
+
+`GET /pre-trade` returns `verdict_rating` (`LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`) and `can_sell`. A trading bot can skip a buy when the rating is `HIGH_RISK` or `can_sell` is `false`.
+
+Copy-paste examples:
+
+- Coinbase AgentKit: [`examples/agentkit.mjs`](./examples/agentkit.mjs)
+- JavaScript with `@x402/fetch`: [`examples/javascript.mjs`](./examples/javascript.mjs)
+- Python with the official `x402` client: [`examples/python.py`](./examples/python.py)
+- Claude Desktop MCP: [`examples/mcp-claude-desktop.json`](./examples/mcp-claude-desktop.json)
+- Cursor MCP: [`examples/mcp-cursor.json`](./examples/mcp-cursor.json)
+- Other MCP apps: [`examples/mcp-remote.json`](./examples/mcp-remote.json)
+- Vercel AI SDK: [`examples/ai-sdk.mjs`](./examples/ai-sdk.mjs)
+
+Live service status: [https://x402-tools.onrender.com/status](https://x402-tools.onrender.com/status)
+Live accuracy metrics: [https://x402-tools.onrender.com/metrics](https://x402-tools.onrender.com/metrics)
+
 [![x402-tools MCP server](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools/badges/card.svg)](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools)
 
 Paid crypto data APIs for AI agents. Each paid request costs a few cents of native USDC on Base mainnet. Unpaid calls return HTTP 402 with x402 v2 payment instructions. Paid retries accept `PAYMENT-SIGNATURE` (x402 v2) or `X-PAYMENT` (x402 v1).
@@ -22,6 +39,8 @@ Agent discovery:
 - [https://x402-tools.onrender.com/.well-known/agent.json](https://x402-tools.onrender.com/.well-known/agent.json)
 - [https://x402-tools.onrender.com/mcp](https://x402-tools.onrender.com/mcp)
 - [https://x402-tools.onrender.com/health](https://x402-tools.onrender.com/health)
+- [https://x402-tools.onrender.com/status](https://x402-tools.onrender.com/status)
+- [https://x402-tools.onrender.com/status.json](https://x402-tools.onrender.com/status.json)
 - [https://x402-tools.onrender.com/stats](https://x402-tools.onrender.com/stats)
 - [https://x402-tools.onrender.com/metrics](https://x402-tools.onrender.com/metrics)
 - [https://x402-tools.onrender.com/metrics.json](https://x402-tools.onrender.com/metrics.json)
@@ -111,7 +130,7 @@ Free remote tools: `list_routes`, `check_health`, `pre_trade_trial`. Paid catalo
 
 ### Free `/pre-trade` trial
 
-`GET /pre-trade?trial=true` (or header `X-Trial: true`) returns the same JSON payload as paid `/pre-trade`, including `verdict.rating` of `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. Limit: 3 calls per client IP per UTC day. Client IPs are stored only as salted SHA-256 hashes in an ephemeral in-memory map. Trial responses include `trial: { remaining, limit: 3, resetUtc }`. After the quota is exhausted the route returns standard HTTP 402 with `trialExhausted: true`. Default unpaid `GET /pre-trade` without `trial=true` stays HTTP 402 so x402 clients and CDP Bazaar validation keep working.
+`GET /pre-trade?trial=true` (or header `X-Trial: true`) returns the same JSON payload as paid `/pre-trade`, including `verdict.rating` of `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. Limit: 3 calls per client IP per UTC day. Client IPs are stored only as salted SHA-256 hashes in an ephemeral in-memory map. Trial responses include `trial: { remaining, limit: 3, resetUtc }` and `paid_check_includes`. Free `GET /preview` also returns `paid_check_includes`. After the quota is exhausted the route returns standard HTTP 402 with `trialExhausted: true`. Default unpaid `GET /pre-trade` without `trial=true` stays HTTP 402 so x402 clients and CDP Bazaar validation keep working. Trial quota tracking does not apply to paying calls. `GET /stats` includes a `funnel` with `last_7d` and `last_30d` counts split into `outside` and `self_test`.
 
 ### Node.js paid call with `@x402/fetch`
 
@@ -170,7 +189,7 @@ Each paid route declares `extensions.bazaar` metadata: HTTP method, path, query 
 
 All market and safety data comes from public blockchain JSON-RPC, Chainlink price feeds, and on-chain DEX factory/pool reads. No paid API keys are required. Every supported chain (`ethereum`, `base`, `bsc`, `arbitrum`, `polygon`, `solana`, `robinhood`, `ink`) has a primary free public RPC and at least one fallback RPC, with short TTL response caching. When every RPC for a chain fails or returns 429/5xx, `GET /pre-trade` returns HTTP 200 with `verdict_rating: "INSUFFICIENT_DATA"` and a populated `not_checked` list.
 
-Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries with LRU eviction, in-flight request deduplication, and stale fallback on later upstream errors. Every upstream TTL is in the 60–300 second range. Live price, gas, DEX, trending, and new-pair data stay cached for 60 seconds. Token safety, liquidity, audit, wallet, and launch data stay cached for 180–300 seconds. Error responses, timeouts, and 4xx/5xx upstreams are never stored. Cached JSON responses include `X-Cache: HIT` or `X-Cache: MISS`. `GET /stats` reports cache hit/miss counters. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller.
+Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries with LRU eviction, in-flight request deduplication, and stale fallback on later upstream errors. Live price, gas, DEX, trending, and new-pair data stay cached for 60 seconds. Token safety, liquidity, audit, wallet, and launch data stay cached for 180 seconds. Token metadata, bytecode, decimals, and symbol stay cached for 15 minutes. Deployer history stays cached for 10 minutes. LP lock status stays cached for 5 minutes. Independent RPC reads run in parallel. Each public RPC call has a timeout, and fallback RPCs are hedged so one slow endpoint does not stall the response. Error responses, timeouts, and 4xx/5xx upstreams are never stored. Cached JSON responses include `X-Cache: HIT` or `X-Cache: MISS`. `GET /stats` reports cache hit/miss counters. `/preview` and paid endpoints are bounded to 12 seconds so a slow API cannot hang the caller. If a `/pre-trade` sub-check cannot finish in time, the response keeps the completed fields and lists the missing ones in `not_checked`.
 
 ## Paid endpoints
 
@@ -187,7 +206,7 @@ Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries w
 | `GET /dex/new-pairs` | `$0.02` | optional `chain=base\|solana\|ethereum\|all` (default `all`), `minLiquidityUsd=5000`, `limit=10` (max `25`) |
 | `GET /bundle` | `$0.03` | `address=<tokenAddress>`, optional `chain=base` (default `base`) |
 | `GET /audit` | `$0.03` | `token=<address>`, optional `chain=base\|solana` (auto-detects `0x` vs Solana mint) |
-| `GET /launches` | `$0.02` | optional `chain=base\|solana\|all`, `minLiquidity=10000` |
+| `GET /launches` | `$0.02` | optional `chain=base\|solana\|robinhood\|ink\|all`, `minLiquidity=10000` |
 | `GET /deep-audit` | `$0.05` | `token=<address>` (or `address=`), optional `chain=base\|solana\|ethereum\|bsc\|arbitrum\|polygon` |
 | `GET /pre-trade` | `$0.01` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana\|robinhood\|ink`, `address=<token or mint>` |
 | `GET /tx` | `$0.005` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana\|robinhood\|ink`, `hash=<tx hash or Solana signature>` |
@@ -238,7 +257,7 @@ One-shot Solana + Base token safety audit. Base uses bytecode, proxy, owner, ERC
 
 ### `/launches`
 
-Fresh Base DEX pools from on-chain creation logs. Returns token metadata, liquidity, block number, and quick safety flags.
+Fresh DEX pools from on-chain creation logs on Base, Robinhood Chain, and Ink. Returns token metadata, liquidity, block number, and quick safety flags.
 
 ### `/deep-audit`
 
@@ -296,6 +315,8 @@ Schema v2 (`schema_version`: `"2.0"`) top-level fields:
 | `PRICE_UNAVAILABLE` | On-chain USD price read failed or returned no price |
 | `SAFETY_CHECK_FAILED` | Contract or mint inspection failed |
 | `LIQUIDITY_CHECK_FAILED` | EVM DEX pool read failed |
+| `impersonates_official_token` | Robinhood Chain token name or symbol matches an official tokenized stock at a different contract address |
+| `suspicious_text` | Token name or symbol contains instruction-like text |
 
 `max_trade_size_usd` uses the deepest verified pool `liquidityUsd`. Quote-side reserve USD is `liquidityUsd / 2`. Trade size for impact `i` is `quoteReserveUsd * i / (1 - i)`, rounded to 2 decimals.
 
@@ -310,17 +331,19 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
 | `GET /preview` | Top 3 Chainlink USD asset prices from the on-chain report |
 | `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 15`, facilitator names, and in-memory cache status. Does not call upstream APIs and does not include secrets |
+| `GET /status` | Free HTML status page: uptime, version, rolling 24h `p50`/`p95` latency, and per-chain RPC health |
+| `GET /status.json` | Free JSON status payload with the same fields as `/status` |
 | `GET /check` | Self-test that all 15 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.9.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
+| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.10.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
 | `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
 | `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
-| `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
-| `GET /metrics` | Free HTML `/pre-trade` accuracy page: verdict counts by chain, `HIGH_RISK` rug rate, `LOW_RISK` misses, sample size, small-sample note, and methodology |
-| `GET /metrics.json` | Free JSON accuracy metrics (`schema_version` `1.0`) merging committed `data/verdicts.jsonl` with newer runtime verdicts |
+| `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, rolling request plus paid-call latency `p50Ms` / `p95Ms`, and `funnel.last_7d` / `funnel.last_30d` split into `outside` and `self_test`. Trial users are counted from salted SHA-256 hashes. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
+| `GET /metrics` | Free HTML `/pre-trade` accuracy page: example cases with explorer links, per-chain and per-launchpad `HIGH_RISK` flags, rugged/unsellable counts, `LOW_RISK` misses, dates covered, sample size, and methodology |
+| `GET /metrics.json` | Free JSON accuracy metrics (`schema_version` `1.0`) with `by_chain`, `by_launchpad`, `dates_covered`, `example_cases`, and misses, merging committed `data/verdicts.jsonl` with newer runtime verdicts |
 | `GET /metrics/verdicts.jsonl` | Free runtime verdict JSONL snapshot for the scheduled GitHub Action. Rows omit IP addresses, payer wallets, auth headers, and secrets |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |

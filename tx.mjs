@@ -30,18 +30,40 @@ export async function txCheck(query) {
   }
 
   const hash = chain === "solana" ? hashRaw : hashRaw.toLowerCase();
-  const body = await cachedCompute(
-    `tx:${chain}:${hash}`,
-    async () => {
-      const result = chain === "solana" ? await lookupSolanaTransaction(hash) : await lookupEvmTransaction(chain, hash);
-      return {
+  try {
+    const body = await cachedCompute(
+      `tx:${chain}:${hash}`,
+      async () => {
+        let result;
+        try {
+          result = chain === "solana" ? await lookupSolanaTransaction(hash) : await lookupEvmTransaction(chain, hash);
+        } catch {
+          result = chain === "solana" ? await lookupSolanaTransaction(hash) : await lookupEvmTransaction(chain, hash);
+        }
+        return {
+          tool: "Transaction lookup",
+          ...result,
+          checkedAt: new Date().toISOString(),
+          note: "On-chain transaction data only, not financial advice.",
+        };
+      },
+      { ttlMs: CACHE_TTLS.tx }
+    );
+    return { status: 200, body };
+  } catch (err) {
+    return {
+      status: 200,
+      body: {
         tool: "Transaction lookup",
-        ...result,
+        chain,
+        hash,
+        found: false,
+        status: "not_checked",
+        error: String(err?.message || err || "RPC unavailable"),
+        not_checked: ["transaction"],
         checkedAt: new Date().toISOString(),
         note: "On-chain transaction data only, not financial advice.",
-      };
-    },
-    { ttlMs: CACHE_TTLS.tx }
-  );
-  return { status: 200, body };
+      },
+    };
+  }
 }

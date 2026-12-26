@@ -196,12 +196,21 @@ describe("in-memory TTL cache", () => {
     assert.equal(ttlForUrl("https://api.mainnet-beta.solana.com"), 180_000);
   });
 
-  it("keeps every production TTL inside the 60-300s range", () => {
+  it("keeps live market TTLs short and metadata TTLs longer", () => {
     assert.equal(CACHE_TTL_MIN_MS, 60_000);
-    assert.equal(CACHE_TTL_MAX_MS, 300_000);
+    assert.equal(CACHE_TTL_MAX_MS, 900_000);
+    assert.equal(CACHE_TTLS.price, 60_000);
+    assert.equal(CACHE_TTLS.gas, 60_000);
+    assert.equal(CACHE_TTLS.metadata, 900_000);
+    assert.equal(CACHE_TTLS.deployer, 600_000);
+    assert.equal(CACHE_TTLS.lpLock, 300_000);
     for (const [name, ttlMs] of Object.entries({ ...CACHE_TTLS, default: CACHE_TTL_MS })) {
+      if (name === "rpcHealth") {
+        assert.ok(ttlMs > 0 && ttlMs <= 60_000, `${name} probe TTL ${ttlMs}`);
+        continue;
+      }
       assert.ok(ttlMs >= CACHE_TTL_MIN_MS, `${name} TTL ${ttlMs} below 60s`);
-      assert.ok(ttlMs <= CACHE_TTL_MAX_MS, `${name} TTL ${ttlMs} above 300s`);
+      assert.ok(ttlMs <= CACHE_TTL_MAX_MS, `${name} TTL ${ttlMs} above 900s`);
     }
     const urls = [
       "https://mainnet.base.org",

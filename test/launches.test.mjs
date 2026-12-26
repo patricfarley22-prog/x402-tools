@@ -14,6 +14,8 @@ describe("launches handler logic", () => {
     assert.equal(normalizeLaunchChain("SOL"), "solana");
     assert.equal(normalizeLaunchChain(""), "all");
     assert.equal(normalizeLaunchChain("eth"), null);
+    assert.equal(normalizeLaunchChain("robinhood-chain"), "robinhood");
+    assert.equal(normalizeLaunchChain("57073"), "ink");
     assert.equal(parseMinLiquidity(undefined), 10000);
     assert.equal(parseMinLiquidity("25000"), 25000);
     assert.equal(parseMinLiquidity("-1"), null);

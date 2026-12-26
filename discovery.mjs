@@ -1115,13 +1115,13 @@ export const PAID_ROUTES = [
     atomic: "20000",
     summary: "Fresh Base and Solana launches",
     description:
-      "Returns fresh Base DEX pools from PairCreated/PoolCreated logs: count and launches with chain, tokenAddress, name, symbol, pairAddress, dexId, priceUsd, liquidityUsd, blockNumber, and safetyFlags. Optional query: chain defaults to all; minLiquidity defaults to 10000. Supported chains: base, solana, sol, or all. Solana new-pool listing is not available from public mint RPC alone. Cost: $0.02 (20000 atomic USDC on Base).",
-    supportedChains: ["base", "solana", "sol", "all"],
+      "Returns fresh DEX pools from PairCreated/PoolCreated logs on Base, Robinhood Chain, and Ink: count and launches with chain, tokenAddress, name, symbol, pairAddress, dexId, priceUsd, liquidityUsd, blockNumber, and safetyFlags. Optional query: chain defaults to all; minLiquidity defaults to 10000. Supported chains: base, solana, sol, robinhood, ink, or all. Solana new-pool listing is not available from public mint RPC alone. Cost: $0.02 (20000 atomic USDC on Base).",
+    supportedChains: ["base", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073", "all"],
     inputExample: { chain: "all", minLiquidity: 10000 },
     inputSchema: obj(
       {
-        chain: str("base, solana, or all. Defaults to all.", {
-          enum: ["base", "solana", "sol", "all"],
+        chain: str("base, solana, robinhood, ink, or all. Defaults to all.", {
+          enum: ["base", "solana", "sol", "robinhood", "ink", "all"],
           default: "all",
           example: "all",
         }),
@@ -1299,7 +1299,7 @@ export const PAID_ROUTES = [
         verdict_rating: str("Same as verdict.rating", {
           enum: ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"],
         }),
-        reason_codes: arr(str("Closed-set uppercase snake_case code"), "Machine-readable reason codes"),
+        reason_codes: arr(str("Closed-set reason code"), "Machine-readable reason codes"),
         buy_tax: nullable(num("Buy tax percent, or null")),
         sell_tax: nullable(num("Sell tax percent, or null")),
         can_sell: nullable(bool("Simulated sell result, or null")),
@@ -1540,7 +1540,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.9.0",
+      version: "1.10.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2 PAYMENT-SIGNATURE or x402 v1 X-PAYMENT. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1568,7 +1568,19 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       }),
       "/preview": freeGet({
         summary: "Free top-3 Chainlink asset preview",
-        responses: { 200: { description: "Top 3 Chainlink USD asset prices" } },
+        responses: { 200: { description: "Top 3 Chainlink USD asset prices plus paid_check_includes for GET /pre-trade" } },
+      }),
+      "/status": freeGet({
+        summary: "HTML service status",
+        description:
+          "Free HTML status page with uptime, version, rolling 24h p50/p95 latency, and per-chain RPC health. Cached RPC probes keep this page fast.",
+        responses: { 200: { description: "HTML status page" } },
+      }),
+      "/status.json": freeGet({
+        summary: "JSON service status",
+        description:
+          "Free JSON status with uptimeSeconds, uptimeHuman, version, latency24h p50/p95 overall and by endpoint, and per-chain RPC health.",
+        responses: { 200: { description: "JSON status payload with Cache-Control: no-store" } },
       }),
       "/health": freeGet({
         summary: "Liveness and process health",
@@ -1597,7 +1609,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.9.0", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.10.0", paidRoutes: 15 },
               },
             },
           },
@@ -1627,7 +1639,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.9.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.10.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {
@@ -1655,19 +1667,19 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/stats": freeGet({
         summary: "Unpaid-vs-paid funnel counters",
         description:
-          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, unique and repeat payer wallets, paid calls per route, cache hit/miss counters, uptimeSeconds, and rolling request plus paid-call latency p50/p95. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down. Does not affect paywall behavior.",
+          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, unique and repeat payer wallets, paid calls per route, cache hit/miss counters, uptimeSeconds, rolling request plus paid-call latency p50/p95, and a funnel with last_7d and last_30d outside vs self_test counts. Trial users are counted from salted SHA-256 hashes. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down. Does not affect paywall behavior.",
         responses: { 200: { description: "JSON funnel counters with Cache-Control: no-store" } },
       }),
       "/metrics": freeGet({
         summary: "Public /pre-trade accuracy page",
         description:
-          "Free HTML accuracy proof page. Shows total verdicts by chain, HIGH_RISK rug rate, LOW_RISK misses, sample size, small-sample note, and methodology. Ratings stay LOW_RISK, ELEVATED_RISK, HIGH_RISK, or INSUFFICIENT_DATA.",
+          "Free HTML accuracy proof page. Shows logged example cases with explorer links, per-chain and per-launchpad HIGH_RISK flags, rugged or unsellable counts, LOW_RISK misses, dates covered, sample size, and methodology. Ratings stay LOW_RISK, ELEVATED_RISK, HIGH_RISK, or INSUFFICIENT_DATA.",
         responses: { 200: { description: "HTML accuracy metrics page" } },
       }),
       "/metrics.json": freeGet({
         summary: "Machine-readable /pre-trade accuracy metrics",
         description:
-          "Free JSON metrics with schema_version 1.0, generated_at, total_verdicts, by_chain, by_verdict, outcomes_24h, outcomes_7d, sample_size, and small_sample_note. Merges committed data/verdicts.jsonl with newer runtime verdicts.",
+          "Free JSON metrics with schema_version 1.0, generated_at, total_verdicts, by_chain, by_launchpad, dates_covered, example_cases, misses, by_verdict, outcomes_24h, outcomes_7d, sample_size, and small_sample_note. Merges committed data/verdicts.jsonl with newer runtime verdicts.",
         responses: { 200: { description: "JSON accuracy metrics with Cache-Control: no-store" } },
       }),
       "/metrics/verdicts.jsonl": freeGet({

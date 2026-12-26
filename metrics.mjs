@@ -7,11 +7,13 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeTradeChain } from "./onchain.mjs";
+import { EVM_CHAINS, normalizeTradeChain } from "./onchain.mjs";
 
 export const METRICS_SCHEMA_VERSION = "1.0";
 export const VERDICT_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
 export const OUTCOME_VALUES = ["RUGGED", "OK", "UNKNOWN"];
+export const VERDICT_SOURCES = ["self_sampled", "trial", "paid"];
+export const EXAMPLE_CASE_LIMIT = 5;
 export const SMALL_SAMPLE_THRESHOLD = 30;
 export const METRICS_DISCLAIMER =
   "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety.";
@@ -29,6 +31,10 @@ const ALLOWED_RECORD_KEYS = new Set([
   "baseline_can_sell",
   "outcome_24h",
   "outcome_7d",
+  "source",
+  "launchpad",
+  "name",
+  "symbol",
 ]);
 
 const FORBIDDEN_RECORD_KEYS = [
@@ -160,6 +166,10 @@ export function sanitizeVerdictRecord(input) {
     baseline_can_sell: boolOrNull(src.baseline_can_sell),
     outcome_24h: OUTCOME_VALUES.includes(src.outcome_24h) ? src.outcome_24h : null,
     outcome_7d: OUTCOME_VALUES.includes(src.outcome_7d) ? src.outcome_7d : null,
+    source: VERDICT_SOURCES.includes(src.source) ? src.source : null,
+    launchpad: typeof src.launchpad === "string" && src.launchpad.trim() ? src.launchpad.trim().toLowerCase() : null,
+    name: typeof src.name === "string" && src.name.trim() ? src.name.trim() : null,
+    symbol: typeof src.symbol === "string" && src.symbol.trim() ? src.symbol.trim() : null,
   };
 
   for (const key of Object.keys(record)) {
@@ -186,9 +196,17 @@ function baselineLiquidityUsd(liquidity) {
   return total;
 }
 
-export function buildVerdictRecord(body, { id, timestamp } = {}) {
+export function inferVerdictSource(body, fallback = null) {
+  if (VERDICT_SOURCES.includes(body?.source)) return body.source;
+  if (body?.trial) return "trial";
+  if (fallback && VERDICT_SOURCES.includes(fallback)) return fallback;
+  return "paid";
+}
+
+export function buildVerdictRecord(body, { id, timestamp, source } = {}) {
   const chain = String(body?.chain || "").trim().toLowerCase();
   const rating = body?.verdict_rating || body?.verdict?.rating;
+  const launchpadName = body?.launchpad?.detected ? body.launchpad.name : body?.launchpad;
   return sanitizeVerdictRecord({
     id,
     chain,
@@ -199,6 +217,10 @@ export function buildVerdictRecord(body, { id, timestamp } = {}) {
     baseline_price_usd: body?.price?.ok ? body.price.priceUsd : null,
     baseline_liquidity_usd: baselineLiquidityUsd(body?.liquidity),
     baseline_can_sell: boolOrNull(body?.can_sell),
+    source: source || inferVerdictSource(body),
+    launchpad: typeof launchpadName === "string" ? launchpadName : null,
+    name: body?.safety?.name || body?.name || null,
+    symbol: body?.safety?.symbol || body?.price?.symbol || body?.symbol || null,
   });
 }
 
@@ -212,11 +234,11 @@ export function appendVerdictRecord(record, filePath = runtimeVerdictsPath()) {
   return clean;
 }
 
-export function appendPreTradeVerdict(body) {
+export function appendPreTradeVerdict(body, { source } = {}) {
   if (!body || typeof body !== "object") return null;
   if (!body.chain || !body.address) return null;
   if (!body.verdict && !body.verdict_rating) return null;
-  return appendVerdictRecord(buildVerdictRecord(body));
+  return appendVerdictRecord(buildVerdictRecord(body, { source: source || inferVerdictSource(body) }));
 }
 
 export function loadCommittedVerdicts() {
@@ -250,13 +272,119 @@ export function mergeVerdicts(committed, runtime) {
       ...existing,
       outcome_24h: existing.outcome_24h || clean.outcome_24h,
       outcome_7d: existing.outcome_7d || clean.outcome_7d,
+      source: existing.source || clean.source,
+      launchpad: existing.launchpad || clean.launchpad,
+      name: existing.name || clean.name,
+      symbol: existing.symbol || clean.symbol,
     });
   }
   return [...byId.values()].sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
 }
 
 function emptyChainBucket() {
-  return { total: 0, low_risk: 0, elevated_risk: 0, high_risk: 0, insufficient_data: 0 };
+  return {
+    total: 0,
+    low_risk: 0,
+    elevated_risk: 0,
+    high_risk: 0,
+    insufficient_data: 0,
+    high_risk_flagged: 0,
+    high_risk_rugged_or_unsellable: 0,
+    low_risk_misses: 0,
+    self_sampled: 0,
+    dates_covered: { from: null, to: null },
+  };
+}
+
+function emptyLaunchpadBucket() {
+  return {
+    total: 0,
+    high_risk_flagged: 0,
+    high_risk_rugged_or_unsellable: 0,
+    low_risk_misses: 0,
+    dates_covered: { from: null, to: null },
+  };
+}
+
+function noteDate(bucket, timestamp) {
+  if (!timestamp) return;
+  if (!bucket.dates_covered.from || timestamp < bucket.dates_covered.from) bucket.dates_covered.from = timestamp;
+  if (!bucket.dates_covered.to || timestamp > bucket.dates_covered.to) bucket.dates_covered.to = timestamp;
+}
+
+function resolvedOutcome(record) {
+  if (OUTCOME_VALUES.includes(record.outcome_7d)) return record.outcome_7d;
+  if (OUTCOME_VALUES.includes(record.outcome_24h)) return record.outcome_24h;
+  return null;
+}
+
+function launchpadKey(record) {
+  return record.launchpad || "none";
+}
+
+export function explorerTokenUrl(chain, address) {
+  const token = String(address || "").trim();
+  if (!token) return null;
+  const key = String(chain || "").toLowerCase();
+  if (key === "solana") return `https://solscan.io/token/${token}`;
+  const explorers = {
+    base: "https://basescan.org",
+    ethereum: "https://etherscan.io",
+    bsc: "https://bscscan.com",
+    arbitrum: "https://arbiscan.io",
+    polygon: "https://polygonscan.com",
+    robinhood: EVM_CHAINS.robinhood?.explorer || "https://robinhoodchain.blockscout.com",
+    ink: EVM_CHAINS.ink?.explorer || "https://explorer.inkonchain.com",
+  };
+  const base = explorers[key];
+  if (!base) return null;
+  return `${base.replace(/\/$/, "")}/token/${token}`;
+}
+
+function outcomeLabel(record, now = new Date()) {
+  const resolved = resolvedOutcome(record);
+  if (resolved) return resolved;
+  const ts = Date.parse(record.timestamp);
+  if (!Number.isNaN(ts) && now.getTime() - ts < 24 * 60 * 60 * 1000) return "Pending 24h check";
+  return "Pending outcome check";
+}
+
+export function selectExampleCases(records, { now = new Date(), limit = EXAMPLE_CASE_LIMIT } = {}) {
+  const rows = (records || []).map((row) => sanitizeVerdictRecord(row));
+  const ranked = rows.slice().sort((a, b) => {
+    const aResolved = resolvedOutcome(a) ? 1 : 0;
+    const bResolved = resolvedOutcome(b) ? 1 : 0;
+    if (aResolved !== bResolved) return bResolved - aResolved;
+    const rank = { HIGH_RISK: 3, ELEVATED_RISK: 2, LOW_RISK: 1, INSUFFICIENT_DATA: 0 };
+    if ((rank[b.verdict] || 0) !== (rank[a.verdict] || 0)) return (rank[b.verdict] || 0) - (rank[a.verdict] || 0);
+    return String(b.timestamp).localeCompare(String(a.timestamp));
+  });
+  const picked = [];
+  const seen = new Set();
+  for (const record of ranked) {
+    const key = `${record.chain}:${record.address}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    picked.push({
+      id: record.id,
+      chain: record.chain,
+      address: record.address,
+      name: record.name,
+      symbol: record.symbol,
+      launchpad: record.launchpad,
+      verdict: record.verdict,
+      reason_codes: record.reason_codes,
+      timestamp: record.timestamp,
+      source: record.source,
+      outcome_24h: record.outcome_24h,
+      outcome_7d: record.outcome_7d,
+      what_happened_next: outcomeLabel(record, now),
+      explorer_url: explorerTokenUrl(record.chain, record.address),
+    });
+    if (picked.length >= Math.max(3, Math.min(limit, 5)) && picked.length >= Math.min(limit, rows.length)) break;
+    if (picked.length >= limit) break;
+  }
+  return picked;
 }
 
 function emptyOutcomeBucket() {
@@ -305,6 +433,7 @@ export function smallSampleNote(sampleSize) {
 
 export function aggregateMetrics(records, { now = new Date() } = {}) {
   const by_chain = {};
+  const by_launchpad = {};
   const by_verdict = {
     LOW_RISK: 0,
     ELEVATED_RISK: 0,
@@ -314,17 +443,46 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
   const outcomes_24h = emptyOutcomeBucket();
   const outcomes_7d = emptyOutcomeBucket();
   const resolvedIds = new Set();
+  const dates_covered = { from: null, to: null };
+  let self_sampled = 0;
+  let misses = 0;
 
   for (const raw of records || []) {
     const record = sanitizeVerdictRecord(raw);
     const chain = record.chain || "unknown";
     if (!by_chain[chain]) by_chain[chain] = emptyChainBucket();
+    const launchpad = launchpadKey(record);
+    if (!by_launchpad[launchpad]) by_launchpad[launchpad] = emptyLaunchpadBucket();
+
     by_chain[chain].total += 1;
+    by_launchpad[launchpad].total += 1;
     if (record.verdict === "LOW_RISK") by_chain[chain].low_risk += 1;
     else if (record.verdict === "ELEVATED_RISK") by_chain[chain].elevated_risk += 1;
-    else if (record.verdict === "HIGH_RISK") by_chain[chain].high_risk += 1;
-    else by_chain[chain].insufficient_data += 1;
+    else if (record.verdict === "HIGH_RISK") {
+      by_chain[chain].high_risk += 1;
+      by_chain[chain].high_risk_flagged += 1;
+      by_launchpad[launchpad].high_risk_flagged += 1;
+    } else by_chain[chain].insufficient_data += 1;
+    if (record.source === "self_sampled") {
+      by_chain[chain].self_sampled += 1;
+      self_sampled += 1;
+    }
+    noteDate(by_chain[chain], record.timestamp);
+    noteDate(by_launchpad[launchpad], record.timestamp);
+    if (!dates_covered.from || record.timestamp < dates_covered.from) dates_covered.from = record.timestamp;
+    if (!dates_covered.to || record.timestamp > dates_covered.to) dates_covered.to = record.timestamp;
     by_verdict[record.verdict] += 1;
+
+    const later = resolvedOutcome(record);
+    if (record.verdict === "HIGH_RISK" && later === "RUGGED") {
+      by_chain[chain].high_risk_rugged_or_unsellable += 1;
+      by_launchpad[launchpad].high_risk_rugged_or_unsellable += 1;
+    }
+    if (record.verdict === "LOW_RISK" && later === "RUGGED") {
+      by_chain[chain].low_risk_misses += 1;
+      by_launchpad[launchpad].low_risk_misses += 1;
+      misses += 1;
+    }
 
     const resolved24 = applyOutcome(outcomes_24h, record, "outcome_24h");
     const resolved7 = applyOutcome(outcomes_7d, record, "outcome_7d");
@@ -337,14 +495,23 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
   outcomes_7d.low_risk_miss_rate = rateOrNull(outcomes_7d.low_risk_misses, outcomes_7d.low_risk_checked);
 
   const sample_size = resolvedIds.size;
+  const cleanRecords = (records || []).map((row) => sanitizeVerdictRecord(row));
   return {
     schema_version: METRICS_SCHEMA_VERSION,
     generated_at: isoUtc(now) || new Date().toISOString(),
     total_verdicts: (records || []).length,
+    self_sampled_verdicts: self_sampled,
+    dates_covered,
     by_chain,
+    by_launchpad,
     by_verdict,
     outcomes_24h,
     outcomes_7d,
+    misses: {
+      low_risk_later_rugged: misses,
+      note: "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUGGED.",
+    },
+    example_cases: selectExampleCases(cleanRecords, { now }),
     sample_size,
     small_sample_note: smallSampleNote(sample_size),
   };
@@ -404,6 +571,23 @@ function outcomeTable(title, bucket) {
 export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
   const data = metrics || aggregateMetrics([]);
   const base = String(publicBaseUrl || "").replace(/\/$/, "");
+  const exampleCards = (data.example_cases || [])
+    .map((row) => {
+      const title = [row.symbol || row.name || "token", row.chain].filter(Boolean).join(" · ");
+      const explorer = row.explorer_url
+        ? `<a href="${escapeHtml(row.explorer_url)}">${escapeHtml(row.explorer_url)}</a>`
+        : "explorer unavailable";
+      return `<article class="note">
+        <p><strong>${escapeHtml(title)}</strong> · <code>${escapeHtml(row.verdict)}</code></p>
+        <p>Contract: <code>${escapeHtml(row.address)}</code>${row.launchpad ? ` · launchpad <code>${escapeHtml(row.launchpad)}</code>` : ""}</p>
+        <p>Reasons: <code>${escapeHtml((row.reason_codes || []).join(", ") || "none logged")}</code></p>
+        <p>What happened next: <strong>${escapeHtml(row.what_happened_next)}</strong></p>
+        <p>Logged at <code>${escapeHtml(row.timestamp)}</code>${row.source ? ` · source <code>${escapeHtml(row.source)}</code>` : ""}</p>
+        <p>Verify: ${explorer}</p>
+      </article>`;
+    })
+    .join("");
+
   const chainRows = Object.keys(data.by_chain || {})
     .sort()
     .map((chain) => {
@@ -411,10 +595,27 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
       return `<tr>
         <td>${escapeHtml(chain)}</td>
         <td>${row.total}</td>
-        <td>${row.low_risk}</td>
-        <td>${row.elevated_risk}</td>
-        <td>${row.high_risk}</td>
-        <td>${row.insufficient_data}</td>
+        <td>${row.high_risk_flagged ?? row.high_risk}</td>
+        <td>${row.high_risk_rugged_or_unsellable ?? 0}</td>
+        <td>${row.low_risk_misses ?? 0}</td>
+        <td>${escapeHtml(row.dates_covered?.from || "n/a")}</td>
+        <td>${escapeHtml(row.dates_covered?.to || "n/a")}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const launchpadRows = Object.keys(data.by_launchpad || {})
+    .sort()
+    .map((launchpad) => {
+      const row = data.by_launchpad[launchpad];
+      return `<tr>
+        <td>${escapeHtml(launchpad)}</td>
+        <td>${row.total}</td>
+        <td>${row.high_risk_flagged}</td>
+        <td>${row.high_risk_rugged_or_unsellable}</td>
+        <td>${row.low_risk_misses}</td>
+        <td>${escapeHtml(row.dates_covered?.from || "n/a")}</td>
+        <td>${escapeHtml(row.dates_covered?.to || "n/a")}</td>
       </tr>`;
     })
     .join("");
@@ -446,12 +647,16 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
   <main>
     <p class="muted"><a href="/">Storefront</a> · <a href="/metrics.json">/metrics.json</a> · <a href="/metrics/verdicts.jsonl">/metrics/verdicts.jsonl</a></p>
     <h1>/pre-trade accuracy metrics</h1>
-    <p>This page reports logged <code>GET /pre-trade</code> verdict counts and later on-chain outcomes. Ratings stay <code>LOW_RISK</code>, <code>ELEVATED_RISK</code>, <code>HIGH_RISK</code>, or <code>INSUFFICIENT_DATA</code>.</p>
+    <p>This page reports logged <code>GET /pre-trade</code> verdict counts and later on-chain outcomes. Ratings stay <code>LOW_RISK</code>, <code>ELEVATED_RISK</code>, <code>HIGH_RISK</code>, or <code>INSUFFICIENT_DATA</code>. Every number comes from logged verdict rows.</p>
     <p class="muted">${escapeHtml(METRICS_DISCLAIMER)}</p>
-    <p>Generated at <code>${escapeHtml(data.generated_at)}</code>. Schema <code>${escapeHtml(data.schema_version)}</code>.</p>
+    <p>Generated at <code>${escapeHtml(data.generated_at)}</code>. Schema <code>${escapeHtml(data.schema_version)}</code>. Dates covered: <code>${escapeHtml(data.dates_covered?.from || "n/a")}</code> through <code>${escapeHtml(data.dates_covered?.to || "n/a")}</code>.</p>
+
+    <h2>Example cases</h2>
+    <p>These rows are copied from logged checks so a developer can open the explorer and verify the token, verdict, and later outcome.</p>
+    ${exampleCards || `<p class="note">No logged example cases yet.</p>`}
 
     <h2>Sample</h2>
-    <p>Total verdicts: <strong>${data.total_verdicts}</strong>. Resolved sample size: <strong>${data.sample_size}</strong>.</p>
+    <p>Total verdicts: <strong>${data.total_verdicts}</strong>. Self-sampled Launch Watch rows: <strong>${data.self_sampled_verdicts ?? 0}</strong>. Resolved sample size: <strong>${data.sample_size}</strong>. LOW_RISK misses: <strong>${data.misses?.low_risk_later_rugged ?? 0}</strong>.</p>
     ${note}
 
     <h2>Verdicts by rating</h2>
@@ -464,11 +669,19 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
       </tbody>
     </table>
 
-    <h2>Verdicts by chain</h2>
+    <h2>By chain</h2>
     <table>
-      <thead><tr><th>Chain</th><th>Total</th><th>LOW_RISK</th><th>ELEVATED_RISK</th><th>HIGH_RISK</th><th>INSUFFICIENT_DATA</th></tr></thead>
+      <thead><tr><th>Chain</th><th>Total</th><th>HIGH_RISK flagged</th><th>HIGH_RISK rugged or unsellable</th><th>LOW_RISK misses</th><th>From</th><th>To</th></tr></thead>
       <tbody>
-        ${chainRows || `<tr><td colspan="6">No logged verdicts yet.</td></tr>`}
+        ${chainRows || `<tr><td colspan="7">No logged verdicts yet.</td></tr>`}
+      </tbody>
+    </table>
+
+    <h2>By launchpad</h2>
+    <table>
+      <thead><tr><th>Launchpad</th><th>Total</th><th>HIGH_RISK flagged</th><th>HIGH_RISK rugged or unsellable</th><th>LOW_RISK misses</th><th>From</th><th>To</th></tr></thead>
+      <tbody>
+        ${launchpadRows || `<tr><td colspan="7">No logged launchpad rows yet.</td></tr>`}
       </tbody>
     </table>
 
@@ -480,6 +693,7 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
     <h2>Methodology</h2>
     <ul>
       <li>Every paid or trial <code>GET /pre-trade</code> verdict appends a JSONL row with chain, token address, rating, reason_codes, UTC timestamp, and on-chain baselines.</li>
+      <li>Launch Watch self-samples recent Base, Robinhood Chain, and Ink tokens once a day. Those rows are tagged <code>source: self_sampled</code> and are never counted as sales or paying calls.</li>
       <li>Logs omit IP addresses, payer wallets, auth headers, and secrets.</li>
       <li>A scheduled GitHub Action snapshots runtime rows into <code>data/verdicts.jsonl</code> because Render free-tier disk is ephemeral.</li>
       <li>After 24 hours and 7 days, the checker re-reads public JSON-RPC, Chainlink feeds, and DEX pool contracts, including Robinhood Chain and Ink.</li>

@@ -62,6 +62,8 @@ describe("HTTP discovery, paywalls, and free routes", () => {
       ["/?format=json", "application/json"],
       ["/preview", "application/json"],
       ["/health", "application/json"],
+      ["/status", "text/html"],
+      ["/status.json", "application/json"],
       ["/llms.txt", "text/plain"],
       ["/openapi.json", "application/json"],
       ["/.well-known/x402", "application/json"],
@@ -111,6 +113,8 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.ok(catalog.free.includes("/.well-known/x402.json"));
     assert.ok(catalog.free.includes("/stats"));
     assert.ok(catalog.free.includes("/health"));
+    assert.ok(catalog.free.includes("/status"));
+    assert.ok(catalog.free.includes("/status.json"));
   });
 
   it("OpenAPI and well-known documents cover all 15 paid routes", async () => {
@@ -228,7 +232,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
   it("lists /stats as a free OpenAPI route with contact email and empty security", async () => {
     const spec = await (await fetch(BASE + "/openapi.json")).json();
     assert.equal(spec.info.contact.email, "patric-farley22-enf7tt@mail.grokbot.com");
-    for (const path of ["/", "/preview", "/health", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/bazaar-status", "/stats", "/logo.png", "/favicon.ico"]) {
+    for (const path of ["/", "/preview", "/health", "/status", "/status.json", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/bazaar-status", "/stats", "/logo.png", "/favicon.ico"]) {
       assert.ok(spec.paths[path], path);
       assert.deepEqual(spec.paths[path].get.security, [], `${path} security`);
     }
@@ -308,7 +312,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(body.ok, true);
     assert.equal(typeof body.uptimeSeconds, "number");
     assert.ok(body.uptimeSeconds >= 0);
-    assert.equal(body.version, "1.9.0");
+    assert.equal(body.version, "1.10.0");
     assert.equal(body.facilitators.cdpConfigured, false);
     assert.deepEqual(body.facilitators.facilitators, ["payai"]);
     assert.equal(JSON.stringify(body).includes("CDP_API_KEY"), false);

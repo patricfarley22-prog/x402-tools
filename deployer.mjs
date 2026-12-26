@@ -2,6 +2,7 @@
 // Binary-searches eth_getCode to find the creation block, then reads the
 // creation transaction. Never guesses when a free RPC cannot serve history.
 
+import { CACHE_TTLS, cachedCompute, peekCache, setCache } from "./cache.mjs";
 import { EVM_CHAINS, isEvmAddress } from "./onchain.mjs";
 import { createChainRpc } from "./trade-sim.mjs";
 
@@ -501,15 +502,26 @@ export async function inspectDeployerHistory({
   timeoutMs = DEFAULT_DEPLOYER_TIMEOUT_MS,
 } = {}) {
   const budget = Math.max(400, Number(timeoutMs) || DEFAULT_DEPLOYER_TIMEOUT_MS);
-  try {
-    return await withTimeout(
-      inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs: budget }),
-      budget,
-      "deployer history"
-    );
-  } catch (err) {
-    return insufficientDeployer(
-      `Deployer history was not checked: ${String(err?.message || err || "unavailable")}. Free public RPC limits can prevent historical eth_getCode and log queries.`
-    );
-  }
+  const run = async () => {
+    try {
+      return await withTimeout(
+        inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs: budget }),
+        budget,
+        "deployer history"
+      );
+    } catch (err) {
+      return insufficientDeployer(
+        `Deployer history was not checked: ${String(err?.message || err || "unavailable")}. Free public RPC limits can prevent historical eth_getCode and log queries.`
+      );
+    }
+  };
+  if (typeof rpcCall === "function") return run();
+  const chainKey = String(chain || "").toLowerCase();
+  const token = String(address || "").toLowerCase();
+  const key = `deployer:${chainKey}:${token}`;
+  const cached = peekCache(key);
+  if (cached && Date.now() - cached.at < CACHE_TTLS.deployer) return cached.data;
+  const result = await run();
+  if (result?.status !== "insufficient_data") setCache(key, result);
+  return result;
 }

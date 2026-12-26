@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "x402-tools": {
+      "command": "npx",
+      "args": ["-y", "x402-tools"]
+    }
+  }
+}

@@ -38,6 +38,8 @@ What that does to the baseline:
 - In-memory `/stats` counters reset, so a later snapshot can look quieter than the previous one even if buyers kept calling.
 - Paid-call `p50Ms` / `p95Ms` include that cold-start tax whenever a buyer is the first request after idle.
 
+Render documents that a Free web service stays running when it receives inbound traffic at least every 15 minutes. A scheduled GitHub Action that requests `GET /health` every 10 minutes is inbound traffic, and Render's free-tier docs do not prohibit that ping. One always-awake Free service uses 24 × 31 = 744 hours in a 31-day month, which fits inside the 750 Free instance hours. A second Free web service would exceed the monthly allowance. `/robots.txt` must not be used for this ping: while a Free service is spun down, Render answers that path without waking the instance.
+
 A practical baseline on the free tier:
 
 1. Hit `GET /health` and note `uptimeSeconds` and `version`.
@@ -57,6 +59,10 @@ Suggested trigger:
 - Organic outside revenue means settled paid calls from wallets that are not the operator indexing Bazaar or running local tests.
 - Use `totals.estimatedRevenueUsd` only as a since-boot hint. Because free-tier stats reset, confirm monthly revenue from the Base `payTo` wallet history: `0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb`.
 - After that revenue holds for a full month, upgrade to an always-on Render instance at about **$7 per month**. That removes free-tier spin-down and the cold-start delay on the first paid call after idle.
+
+## What the $7/month always-on plan would change
+
+Render's paid Starter compute plan (`0.5c-512mb`, legacy name Starter) is listed at **$7 per month**. Paid compute plans do not spin down after 15 minutes of idle time. The shop would stay warm, so the first bot call after a quiet period would not wait for the documented ~1 minute Free-tier spin-up. In-memory `/stats`, `/status`, cache, and trial counters would also survive idle gaps, though they would still reset on deploy or restart. The $7 plan is optional and is not required to keep using the current $0 Free tier.
 
 Do not upgrade on unpaid 402 volume alone. Unpaid challenges are useful discovery signals, but they do not pay the always-on bill.
 

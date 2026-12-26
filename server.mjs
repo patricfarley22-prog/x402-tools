@@ -4,6 +4,8 @@
 //   GET /          -> HTML storefront for browsers, JSON catalog for machines
 //   GET /preview   -> top Chainlink asset prices (checks the data works)
 //   GET /health    -> local liveness: uptime, version, paid route count, cache status
+//   GET /status    -> HTML uptime, version, 24h latency, and per-chain RPC health
+//   GET /status.json -> same status payload as JSON
 //   GET /check     -> self-test: confirms all paywalls are working
 //   GET /llms.txt  -> machine-readable agent discovery file
 //   GET /openapi.json -> OpenAPI 3.1 spec
@@ -64,7 +66,9 @@ import { auditToken, judgeBaseAudit } from "./audit.mjs";
 import { preTradeCheck } from "./pretrade.mjs";
 import { appendPreTradeVerdict, loadLiveMetrics, readRuntimeJsonl, renderMetricsHtml } from "./metrics.mjs";
 import { clientIp, createTrialLimiter, wantsTrial } from "./trial.mjs";
+import { PAID_CHECK_INCLUDES } from "./paid-check.mjs";
 import { agentCard } from "./agent-card.mjs";
+import { preTradeToolManifest } from "./ai-tool-manifest.mjs";
 import { createRemoteMcp } from "./mcp/http.mjs";
 import { txCheck } from "./tx.mjs";
 import { deepAudit } from "./deep-audit.mjs";
@@ -86,7 +90,8 @@ import {
   snapshotGasOnChain,
 } from "./onchain.mjs";
 import { bazaarDiscoveryConfig, openApiSpec, paidRouteByPath, wellKnownX402 } from "./discovery.mjs";
-import { createFunnelStats, funnelStatsMiddleware, snapshotFunnelStats } from "./stats.mjs";
+import { createFunnelStats, funnelStatsMiddleware, recordTrialUser, snapshotFunnelStats } from "./stats.mjs";
+import { buildStatusSnapshot, renderStatusHtml } from "./status.mjs";
 import {
   PAYAI_FACILITATOR_URL,
   buildFacilitatorClients,
@@ -96,6 +101,8 @@ import {
   createFallbackFacilitator,
   createV1PaymentMiddleware,
   payment402MessageMiddleware,
+  readPaymentSignatureHeader,
+  readXPaymentHeader,
 } from "./payment-compat.mjs";
 import { insufficientPreTradeBody } from "./pretrade.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
@@ -662,10 +669,12 @@ Base URL: ${PUBLIC_BASE_URL}
 - Well-known: ${PUBLIC_BASE_URL}/.well-known/x402
 - Well-known JSON alias: ${PUBLIC_BASE_URL}/.well-known/x402.json
 - Health: ${PUBLIC_BASE_URL}/health
+- Status: ${PUBLIC_BASE_URL}/status
+- Status JSON: ${PUBLIC_BASE_URL}/status.json
 - Funnel stats: ${PUBLIC_BASE_URL}/stats
 - Accuracy metrics: ${PUBLIC_BASE_URL}/metrics
 - Upstreams: public blockchain JSON-RPC, Chainlink price feeds, and on-chain DEX factory/pool reads. No paid API keys.
-- Caching: bounded in-memory TTL of 60-300 seconds (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
+- Caching: bounded in-memory TTL (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback. Live price and gas stay cached for 60 seconds. Token metadata, bytecode, decimals, and symbol stay cached for 15 minutes. Deployer history stays cached for 10 minutes. LP lock status stays cached for 5 minutes. Requests are bounded to 12 seconds; unfinished /pre-trade checks return not_checked instead of hanging. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
 
 Unpaid GET requests to paid routes return HTTP 402. The payment-required header lists the x402 v2 exact USDC payment on Base. The JSON body includes a one-line message. A retry of the same GET with PAYMENT-SIGNATURE (x402 v2) or X-PAYMENT (x402 v1) returns the JSON payload.
 
@@ -685,7 +694,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /launches](${PUBLIC_BASE_URL}/launches): $0.02 (20000 atomic USDC). Fresh Base DEX pools from on-chain creation logs. Optional query: chain=base|solana|all and minLiquidity=10000.
 - [GET /deep-audit](${PUBLIC_BASE_URL}/deep-audit): $0.05 (50000 atomic USDC). Composite on-chain audit: token safety, DEX pool health, live price, and holder/launch signals. Query: token=<address> (or address=) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint.
 - [GET /pre-trade](${PUBLIC_BASE_URL}/pre-trade): $0.01 (10000 atomic USDC). One-call pre-trade combo with Schema v2: schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, lp_locked_or_burned, owner_powers, deployer, launchpad, data_timestamp, confidence, not_checked, plus nested price, liquidity, safety, gas, simulation, and screenSummary. verdict.rating is LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana|robinhood|ink and address=<token or mint>. Robinhood Chain (4663) inspects Pons V1/V2/V3 and Uniswap v3/v4 hooks. Ink (57073) inspects Sentry V5, Hookit, and Uniswap v3/v4 hooks. Default unpaid GET /pre-trade returns HTTP 402.
-- Schema v2 reason_codes closed set: CANNOT_BUY, HONEYPOT_SELL_FAILED, HIGH_BUY_TAX, HIGH_SELL_TAX, HIGH_COMBINED_TAX, ELEVATED_TAX, NO_LIQUIDITY, LOW_LIQUIDITY, MINT_AUTHORITY_ACTIVE, FREEZE_AUTHORITY_ACTIVE, OWNER_CAN_MINT, OWNER_CAN_PAUSE, OWNER_CAN_BLACKLIST, OWNER_NOT_RENOUNCED, PROXY_CONTRACT, NO_CONTRACT_BYTECODE, LP_NOT_LOCKED_OR_BURNED, DEPLOYER_PRIOR_RUGS, SIMULATION_NOT_CHECKED, DEPLOYER_INSUFFICIENT_DATA, RPC_PARTIAL_DATA, PRICE_UNAVAILABLE, SAFETY_CHECK_FAILED, LIQUIDITY_CHECK_FAILED. buy_tax, sell_tax, and can_sell are null when simulation is not_checked. max_trade_size_usd uses constant-product impact math on verified pool liquidityUsd. lp_locked_or_burned is true when V2 LP burn is verified or a launchpad LP lock is verified on-chain; otherwise null and listed in not_checked.
+- Schema v2 reason_codes closed set: CANNOT_BUY, HONEYPOT_SELL_FAILED, HIGH_BUY_TAX, HIGH_SELL_TAX, HIGH_COMBINED_TAX, ELEVATED_TAX, NO_LIQUIDITY, LOW_LIQUIDITY, MINT_AUTHORITY_ACTIVE, FREEZE_AUTHORITY_ACTIVE, OWNER_CAN_MINT, OWNER_CAN_PAUSE, OWNER_CAN_BLACKLIST, OWNER_NOT_RENOUNCED, PROXY_CONTRACT, NO_CONTRACT_BYTECODE, LP_NOT_LOCKED_OR_BURNED, DEPLOYER_PRIOR_RUGS, SIMULATION_NOT_CHECKED, DEPLOYER_INSUFFICIENT_DATA, RPC_PARTIAL_DATA, PRICE_UNAVAILABLE, SAFETY_CHECK_FAILED, LIQUIDITY_CHECK_FAILED, impersonates_official_token, suspicious_text. buy_tax, sell_tax, and can_sell are null when simulation is not_checked. max_trade_size_usd uses constant-product impact math on verified pool liquidityUsd. lp_locked_or_burned is true when V2 LP burn is verified or a launchpad LP lock is verified on-chain; otherwise null and listed in not_checked.
 - [GET /pre-trade?trial=true](${PUBLIC_BASE_URL}/pre-trade?trial=true): free trial of the same JSON payload, 3 calls per client IP per UTC day. Header X-Trial: true is also accepted. Exhausted quota returns HTTP 402 with trialExhausted: true.
 - [GET /tx](${PUBLIC_BASE_URL}/tx): $0.005 (5000 atomic USDC). On-chain transaction lookup: status, block or slot, from/to, native value, fee in native units and USD, and ERC-20 Transfer logs. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana|robinhood|ink and hash=<tx hash or Solana signature>.
 
@@ -694,12 +703,14 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /](${PUBLIC_BASE_URL}/): HTML storefront for browsers; JSON catalog when Accept: application/json or ?format=json
 - [GET /preview](${PUBLIC_BASE_URL}/preview): free preview of the top on-chain Chainlink asset prices
 - [GET /health](${PUBLIC_BASE_URL}/health): local liveness JSON with uptimeSeconds, version, paidRoutes, and cache status
+- [GET /status](${PUBLIC_BASE_URL}/status): free HTML status page with uptime, version, 24h p50/p95 latency, and per-chain RPC health
+- [GET /status.json](${PUBLIC_BASE_URL}/status.json): free JSON status payload with the same fields as /status
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.9.0
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.10.0
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /metrics](${PUBLIC_BASE_URL}/metrics): free public /pre-trade accuracy page with verdict counts by chain, HIGH_RISK rug rate, LOW_RISK misses, sample size, and methodology. Ratings stay LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA.
@@ -900,6 +911,18 @@ app.get("/.well-known/agent.json", (_req, res) => {
   res.json(agentCard({ publicBaseUrl: PUBLIC_BASE_URL, version: PACKAGE_JSON.version }));
 });
 
+app.get("/.well-known/ai-tool/pre-trade.json", (_req, res) => {
+  res.set("Access-Control-Allow-Origin", "*");
+  res.set("Cache-Control", "public, max-age=300");
+  res.json(
+    preTradeToolManifest({
+      publicBaseUrl: PUBLIC_BASE_URL,
+      version: PACKAGE_JSON.version,
+      creatorAddress: payTo,
+    })
+  );
+});
+
 app.options("/mcp", (req, res) => remoteMcp.handleOptions(req, res));
 app.get("/mcp", (req, res) => remoteMcp.handleGet(req, res));
 app.post("/mcp", (req, res) => remoteMcp.handlePost(req, res));
@@ -930,10 +953,39 @@ app.get("/stats", (_req, res) => {
   res.json({ ...snapshotFunnelStats(funnelStats), cache: cacheStats() });
 });
 
+async function sendStatusJson(_req, res) {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json(
+    await buildStatusSnapshot({
+      stats: funnelStats,
+      version: PACKAGE_JSON.version,
+    })
+  );
+}
+
+app.get("/status.json", sendStatusJson);
+
+app.get("/status", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  const snapshot = await buildStatusSnapshot({
+    stats: funnelStats,
+    version: PACKAGE_JSON.version,
+  });
+  const accept = String(req.headers.accept || "").toLowerCase();
+  if (String(req.query?.format || "").toLowerCase() === "json" || /(?:^|,)\s*application\/json\s*(?:;|,|$)/.test(accept)) {
+    res.json(snapshot);
+    return;
+  }
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(renderStatusHtml(snapshot, { publicBaseUrl: PUBLIC_BASE_URL }));
+});
+
 function sendPreTradeResult(res, status, body) {
   if (status === 200 && body && typeof body === "object") {
     try {
-      appendPreTradeVerdict(body);
+      appendPreTradeVerdict(body, { source: body.trial ? "trial" : "paid" });
     } catch {
       // Verdict logging must never fail the paid or trial response.
     }
@@ -974,7 +1026,11 @@ app.get("/favicon.ico", (_req, res) => {
 app.get("/preview", async (_req, res) => {
   try {
     const r = await withBudget(() => getReport());
-    res.json({ preview: (r.assets || []).slice(0, 3), fullReport: `/report costs ${REPORT_PRICE}` });
+    res.json({
+      preview: (r.assets || []).slice(0, 3),
+      fullReport: `/report costs ${REPORT_PRICE}`,
+      paid_check_includes: PAID_CHECK_INCLUDES,
+    });
   } catch (e) {
     const timedOut = e && e.code === "BUDGET";
     res.status(timedOut ? 504 : 502).json({
@@ -1062,22 +1118,31 @@ function stampTrialExhausted(res, quota) {
   res.send = (body) => originalSend(stamp(body));
 }
 
+function hasPaymentHeader(req) {
+  return Boolean(readPaymentSignatureHeader(req) || readXPaymentHeader(req));
+}
+
 app.use(async (req, res, next) => {
-  if (req.method !== "GET" || req.path !== "/pre-trade" || !wantsTrial(req)) {
+  // Trial quota applies only to unpaid GET /pre-trade?trial=true.
+  // Paying calls skip this limiter entirely, even if trial=true is present.
+  if (req.method !== "GET" || req.path !== "/pre-trade" || !wantsTrial(req) || hasPaymentHeader(req)) {
     next();
     return;
   }
-  const quota = trialLimiter.consume(clientIp(req));
+  const ip = clientIp(req);
+  const quota = trialLimiter.consume(ip);
   if (!quota.allowed) {
     stampTrialExhausted(res, quota);
     next();
     return;
   }
+  recordTrialUser(funnelStats, ip);
   try {
     const { status, body } = await withBudget(() => preTradeCheck(req.query));
     sendPreTradeResult(res, status, {
       ...body,
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
+      paid_check_includes: PAID_CHECK_INCLUDES,
     });
   } catch (e) {
     sendPreTradeResult(res, 200, {
@@ -1087,6 +1152,7 @@ app.use(async (req, res, next) => {
         error: e?.message || e,
       }),
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
+      paid_check_includes: PAID_CHECK_INCLUDES,
     });
   }
 });

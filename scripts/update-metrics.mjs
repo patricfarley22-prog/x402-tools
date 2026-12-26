@@ -8,9 +8,9 @@ import {
   classifyOutcome,
   committedMetricsPath,
   committedVerdictsPath,
-  loadCommittedVerdicts,
   mergeVerdicts,
   parseJsonl,
+  readTextFile,
   sanitizeVerdictRecord,
   serializeJsonl,
   writeFileAtomic,
@@ -175,7 +175,7 @@ export async function runUpdateMetrics({
   maxChecks = MAX_OUTCOME_CHECKS_PER_RUN,
   deps = {},
 } = {}) {
-  const committed = loadCommittedVerdicts();
+  const committed = parseJsonl(readTextFile(verdictsPath)).map((row) => sanitizeVerdictRecord(row));
   const runtime = await fetchRuntimeVerdicts(sourceUrl, fetchImpl);
   const merged = mergeVerdicts(committed, runtime);
 

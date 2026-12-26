@@ -1,11 +1,17 @@
 // In-memory unpaid-vs-paid funnel counters. No PII, IPs, or secrets.
 // Payer wallets from settled x402 payments are stored only as lowercase
 // addresses plus UTC day stamps; GET /stats returns counts, never addresses.
+// Trial users are stored only as salted SHA-256 hashes.
+
+import { createHash, randomBytes } from "node:crypto";
+import { isSelfTestWallet, loadSelfTestWallets, normalizeWallet } from "./self-test-wallets.mjs";
 
 export const DISCOVERY_PATHS = [
   "/",
   "/preview",
   "/health",
+  "/status",
+  "/status.json",
   "/llms.txt",
   "/openapi.json",
   "/.well-known/x402",
@@ -40,12 +46,17 @@ export const PAID_ROUTE_PRICES = {
 export const LATENCY_WINDOW_SIZE = 256;
 export const PAID_LATENCY_WINDOW_SIZE = 256;
 export const PAID_LATENCY_ROUTE_WINDOW_SIZE = 64;
+export const LATENCY_24H_MS = 24 * 60 * 60 * 1000;
+export const LATENCY_24H_MAX_SAMPLES = 8_000;
 export const MAX_UNIQUE_PAYERS = 10_000;
 export const LAST_7D_MS = 7 * 24 * 60 * 60 * 1000;
+export const LAST_30D_MS = 30 * 24 * 60 * 60 * 1000;
+export const MAX_TRIAL_USERS = 10_000;
+export const TRIAL_HASH_PREFIX = "x402-tools-trial-v1";
 export const PERSISTENCE_NOTE =
   "On Render free tier, stats are stored in memory and reset when the instance restarts or spins down.";
 
-const EVM_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const FUNNEL_SALT = randomBytes(32);
 
 function emptyPaidRoute(priceUsd) {
   return { unpaid402: 0, paid200: 0, otherErrors: 0, priceUsd };
@@ -77,9 +88,120 @@ export function createFunnelStats(now = Date.now()) {
     paidRoutes,
     latencySamples: [],
     paidLatencySamples: [],
+    latency24h: [],
     paidLatencyByRoute: emptyPaidLatencyByRoute(),
     paidCallsByRoute: emptyPaidCallsByRoute(),
     payers: new Map(),
+    trialUsers: new Map(),
+    selfTestWallets: loadSelfTestWallets(),
+  };
+}
+
+export function hashTrialUser(value, salt = FUNNEL_SALT) {
+  return createHash("sha256")
+    .update(TRIAL_HASH_PREFIX)
+    .update("|")
+    .update(salt)
+    .update("|")
+    .update(String(value || "unknown"))
+    .digest("hex");
+}
+
+function pruneEvents(events, now, windowMs = LAST_30D_MS) {
+  const cutoff = now - windowMs;
+  return (Array.isArray(events) ? events : []).filter((row) => row && row.atMs >= cutoff);
+}
+
+function evictOldestMapEntry(map, maxSize, timeKey) {
+  if (!(map instanceof Map) || map.size <= maxSize) return;
+  let oldestKey = null;
+  let oldestAt = Infinity;
+  for (const [key, row] of map) {
+    const at = row?.[timeKey] ?? 0;
+    if (at < oldestAt) {
+      oldestAt = at;
+      oldestKey = key;
+    }
+  }
+  if (oldestKey) map.delete(oldestKey);
+}
+
+export function recordTrialUser(stats, rawId, now = Date.now()) {
+  if (!stats) return;
+  if (!(stats.trialUsers instanceof Map)) stats.trialUsers = new Map();
+  const hash = hashTrialUser(rawId);
+  const day = utcDayStamp(now);
+  const existing = stats.trialUsers.get(hash);
+  if (existing) {
+    existing.lastSeenAtMs = now;
+    existing.events = pruneEvents([...(existing.events || []), { atMs: now, day }], now);
+    stats.trialUsers.delete(hash);
+    stats.trialUsers.set(hash, existing);
+    return;
+  }
+  stats.trialUsers.set(hash, {
+    lastSeenAtMs: now,
+    events: [{ atMs: now, day }],
+  });
+  evictOldestMapEntry(stats.trialUsers, MAX_TRIAL_USERS, "lastSeenAtMs");
+}
+
+function emptyFunnelBucket() {
+  return {
+    trial_users: 0,
+    paying_wallets: 0,
+    repeat_wallets_2plus: 0,
+    repeat_wallets_2plus_days: 0,
+  };
+}
+
+function countWindowEvents(events, cutoff, now) {
+  const rows = (Array.isArray(events) ? events : []).filter(
+    (row) => row && row.atMs >= cutoff && row.atMs <= now
+  );
+  const days = new Set(rows.map((row) => row.day).filter(Boolean));
+  return { calls: rows.length, days: days.size };
+}
+
+export function snapshotConversionFunnel(stats, now = Date.now()) {
+  const selfTestWallets = stats?.selfTestWallets instanceof Set ? stats.selfTestWallets : loadSelfTestWallets();
+  const windows = {
+    last_7d: { outside: emptyFunnelBucket(), self_test: emptyFunnelBucket() },
+    last_30d: { outside: emptyFunnelBucket(), self_test: emptyFunnelBucket() },
+  };
+
+  const trialUsers = stats?.trialUsers instanceof Map ? stats.trialUsers : new Map();
+  for (const row of trialUsers.values()) {
+    row.events = pruneEvents(row.events, now);
+    for (const [windowName, windowMs] of [
+      ["last_7d", LAST_7D_MS],
+      ["last_30d", LAST_30D_MS],
+    ]) {
+      if (countWindowEvents(row.events, now - windowMs, now).calls > 0) {
+        windows[windowName].outside.trial_users += 1;
+      }
+    }
+  }
+
+  const payers = stats?.payers instanceof Map ? stats.payers : new Map();
+  for (const [address, row] of payers) {
+    row.events = pruneEvents(row.events, now);
+    const bucketName = isSelfTestWallet(address, selfTestWallets) ? "self_test" : "outside";
+    for (const [windowName, windowMs] of [
+      ["last_7d", LAST_7D_MS],
+      ["last_30d", LAST_30D_MS],
+    ]) {
+      const counted = countWindowEvents(row.events, now - windowMs, now);
+      if (counted.calls >= 1) windows[windowName][bucketName].paying_wallets += 1;
+      if (counted.calls >= 2) windows[windowName][bucketName].repeat_wallets_2plus += 1;
+      if (counted.days >= 2) windows[windowName][bucketName].repeat_wallets_2plus_days += 1;
+    }
+  }
+
+  return {
+    last_7d: windows.last_7d,
+    last_30d: windows.last_30d,
+    persistenceNote: PERSISTENCE_NOTE,
   };
 }
 
@@ -111,9 +233,22 @@ function roundedMs(durationMs) {
   return Math.round(ms * 10) / 10;
 }
 
-export function recordLatency(stats, durationMs) {
+function pruneLatency24h(stats, now = Date.now()) {
+  if (!stats || !Array.isArray(stats.latency24h)) return;
+  const cutoff = now - LATENCY_24H_MS;
+  stats.latency24h = stats.latency24h.filter((row) => row && row.at >= cutoff);
+  if (stats.latency24h.length > LATENCY_24H_MAX_SAMPLES) {
+    stats.latency24h.splice(0, stats.latency24h.length - LATENCY_24H_MAX_SAMPLES);
+  }
+}
+
+export function recordLatency(stats, durationMs, path = null, now = Date.now()) {
   if (!stats || !Array.isArray(stats.latencySamples)) return;
-  pushBounded(stats.latencySamples, roundedMs(durationMs), LATENCY_WINDOW_SIZE);
+  const ms = roundedMs(durationMs);
+  pushBounded(stats.latencySamples, ms, LATENCY_WINDOW_SIZE);
+  if (!Array.isArray(stats.latency24h)) stats.latency24h = [];
+  stats.latency24h.push({ at: now, ms, path: path || null });
+  pruneLatency24h(stats, now);
 }
 
 export function recordPaidLatency(stats, path, durationMs) {
@@ -146,6 +281,30 @@ export function snapshotLatency(stats) {
   return snapshotSamples(stats.latencySamples, LATENCY_WINDOW_SIZE);
 }
 
+export function snapshotLatency24h(stats, now = Date.now()) {
+  pruneLatency24h(stats, now);
+  const rows = Array.isArray(stats?.latency24h) ? stats.latency24h : [];
+  const overall = snapshotSamples(
+    rows.map((row) => row.ms),
+    LATENCY_24H_MAX_SAMPLES
+  );
+  const byEndpoint = {};
+  const grouped = new Map();
+  for (const row of rows) {
+    const path = row.path || "unknown";
+    if (!grouped.has(path)) grouped.set(path, []);
+    grouped.get(path).push(row.ms);
+  }
+  for (const [path, samples] of grouped) {
+    byEndpoint[path] = snapshotSamples(samples, LATENCY_24H_MAX_SAMPLES);
+  }
+  return {
+    windowHours: 24,
+    ...overall,
+    byEndpoint,
+  };
+}
+
 export function snapshotPaidLatency(stats) {
   const overall = snapshotSamples(stats.paidLatencySamples, PAID_LATENCY_WINDOW_SIZE);
   const byRoute = {};
@@ -168,9 +327,7 @@ export function utcDayStamp(now = Date.now()) {
 }
 
 export function normalizePayerAddress(value) {
-  const raw = String(value || "").trim();
-  if (!EVM_ADDRESS_RE.test(raw)) return null;
-  return raw.toLowerCase();
+  return normalizeWallet(value);
 }
 
 function decodeBase64Json(header) {
@@ -240,6 +397,8 @@ export function recordSettledPayer(stats, payer, now = Date.now()) {
   const existing = stats.payers.get(address);
   if (existing) {
     existing.lastPaidAtMs = now;
+    existing.paidCalls = (existing.paidCalls || 0) + 1;
+    existing.events = pruneEvents([...(existing.events || []), { atMs: now, day }], now);
     if (existing.lastUtcDay !== day) {
       existing.distinctUtcDays += 1;
       existing.lastUtcDay = day;
@@ -252,6 +411,8 @@ export function recordSettledPayer(stats, payer, now = Date.now()) {
     lastPaidAtMs: now,
     lastUtcDay: day,
     distinctUtcDays: 1,
+    paidCalls: 1,
+    events: [{ atMs: now, day }],
   });
   evictOldestPayer(stats);
 }
@@ -303,6 +464,7 @@ export function snapshotFunnelStats(stats, now = Date.now()) {
     paidCallsByRoute,
     uniquePayers: payerSnap.uniquePayers,
     repeatPayers: payerSnap.repeatPayers,
+    funnel: snapshotConversionFunnel(stats, now),
     persistenceNote: PERSISTENCE_NOTE,
     totals: {
       discoveryHits,
@@ -320,7 +482,7 @@ export function funnelStatsMiddleware(stats) {
     res.on("finish", () => {
       recordFunnelHit(stats, req.path, res.statusCode);
       const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
-      recordLatency(stats, durationMs);
+      recordLatency(stats, durationMs, req.path);
       if (stats.paidRoutes[req.path] && res.statusCode === 200) {
         recordPaidLatency(stats, req.path, durationMs);
         const payer = extractSettledPayer(req, res);

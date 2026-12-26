@@ -1,7 +1,11 @@
 // Public JSON-RPC + on-chain contract reads. No third-party market or safety APIs.
 
 import { encodeAbiParameters, keccak256 } from "viem";
-import { CACHE_TTLS, cachedJson } from "./cache.mjs";
+import { CACHE_TTLS, cachedCompute, cachedJson } from "./cache.mjs";
+
+export const RPC_TIMEOUT_MS = 4_000;
+export const RPC_HEDGE_MS = 450;
+export const SOLANA_RPC_TIMEOUT_MS = 4_000;
 
 export const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 export const SOLANA_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -159,6 +163,7 @@ export const EVM_CHAINS = {
     usdc: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
     stableSymbol: "USDG",
     factories: [
+      { dex: "uniswap-v2", kind: "v2", address: "0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f" },
       { dex: "uniswap-v3", kind: "v3", address: "0x1f7d7550B1b028f7571E69A784071F0205FD2EfA" },
     ],
     v4: {
@@ -187,6 +192,7 @@ export const EVM_CHAINS = {
     usdc: "0x2D270e6886d130D724215A266106e6832161EAEd",
     stableSymbol: "USDC",
     factories: [
+      { dex: "uniswap-v2", kind: "v2", address: "0xfe57A6BA1951F69aE2Ed4abe23e0f095DF500C04" },
       { dex: "uniswap-v3", kind: "v3", address: "0x640887A9ba3A9C53Ed27D0F7e8246A4F933f3424" },
     ],
     v4: {
@@ -394,31 +400,95 @@ function decodeString(data) {
   }
 }
 
-async function rpcCall(url, method, params, { ttlMs = CACHE_TTLS.gas, timeoutMs = 8000 } = {}) {
-  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
-  const data = await cachedJson(url, {
-    method: "POST",
-    body,
-    timeoutMs,
-    ttlMs,
-    headers: { "content-type": "application/json" },
-    key: `rpc:${url}:${method}:${body}`,
+const rpcHealthByUrl = new Map();
+
+function noteRpcHealth(url, { ok, latencyMs, error = null }) {
+  rpcHealthByUrl.set(String(url), {
+    url: String(url),
+    ok: Boolean(ok),
+    latencyMs: Math.round(Number(latencyMs) || 0),
+    error: error ? String(error) : null,
+    checkedAt: new Date().toISOString(),
+    checkedAtMs: Date.now(),
   });
-  if (data?.error) throw new Error(data.error.message || "RPC error");
-  return data.result;
 }
 
-async function rpcCallWithFallback(urls, method, params, options) {
-  const unique = [...new Set(urls.filter(Boolean))];
-  let lastError = null;
-  for (const url of unique) {
-    try {
-      return await rpcCall(url, method, params, options);
-    } catch (err) {
-      lastError = err;
-    }
+async function rpcCall(url, method, params, { ttlMs = CACHE_TTLS.gas, timeoutMs = RPC_TIMEOUT_MS } = {}) {
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
+  const started = Date.now();
+  try {
+    const data = await cachedJson(url, {
+      method: "POST",
+      body,
+      timeoutMs,
+      ttlMs,
+      headers: { "content-type": "application/json" },
+      key: `rpc:${url}:${method}:${body}`,
+    });
+    if (data?.error) throw new Error(data.error.message || "RPC error");
+    noteRpcHealth(url, { ok: true, latencyMs: Date.now() - started });
+    return data.result;
+  } catch (err) {
+    noteRpcHealth(url, { ok: false, latencyMs: Date.now() - started, error: err?.message || err });
+    throw err;
   }
-  throw lastError || new Error("RPC unavailable");
+}
+
+export async function rpcCallWithFallback(urls, method, params, options = {}) {
+  const unique = [...new Set((urls || []).filter(Boolean))];
+  if (!unique.length) throw new Error("RPC unavailable");
+  const timeoutMs = options.timeoutMs ?? RPC_TIMEOUT_MS;
+  const hedgeMs = Math.max(50, Math.min(options.hedgeMs ?? RPC_HEDGE_MS, timeoutMs));
+
+  if (unique.length === 1) {
+    return rpcCall(unique[0], method, params, { ...options, timeoutMs });
+  }
+
+  return await new Promise((resolve, reject) => {
+    let settled = false;
+    let startedCount = 0;
+    let failures = 0;
+    let lastError = null;
+    const timers = [];
+
+    const clearTimers = () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+
+    const succeed = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimers();
+      resolve(value);
+    };
+
+    const failOne = (err) => {
+      failures += 1;
+      lastError = err;
+      if (settled) return;
+      if (startedCount < unique.length) {
+        startNext();
+        return;
+      }
+      if (failures >= unique.length) {
+        settled = true;
+        clearTimers();
+        reject(lastError || new Error("RPC unavailable"));
+      }
+    };
+
+    const startNext = () => {
+      if (settled || startedCount >= unique.length) return;
+      const url = unique[startedCount];
+      startedCount += 1;
+      rpcCall(url, method, params, { ...options, timeoutMs }).then(succeed).catch(failOne);
+    };
+
+    startNext();
+    for (let i = 1; i < unique.length; i += 1) {
+      timers.push(setTimeout(() => startNext(), hedgeMs * i));
+    }
+  });
 }
 
 export async function evmRpc(chain, method, params, options) {
@@ -430,9 +500,59 @@ export async function evmRpc(chain, method, params, options) {
 export async function solanaRpc(method, params, options) {
   return rpcCallWithFallback(solanaRpcUrls(), method, params, {
     ttlMs: CACHE_TTLS.safety,
-    timeoutMs: 8000,
+    timeoutMs: SOLANA_RPC_TIMEOUT_MS,
     ...options,
   });
+}
+
+function chainHealthFromUrls(chain, urls) {
+  const rows = urls.map((url) => rpcHealthByUrl.get(url)).filter(Boolean);
+  const healthy = rows.find((row) => row.ok);
+  const latest = rows.slice().sort((a, b) => b.checkedAtMs - a.checkedAtMs)[0] || null;
+  const active = healthy || latest;
+  return {
+    chain,
+    status: healthy ? "ok" : rows.length ? "degraded" : "unknown",
+    latencyMs: active?.latencyMs ?? null,
+    activeRpc: healthy?.url || urls[0] || null,
+    fallbackRpc: urls.find((url) => url !== (healthy?.url || urls[0])) || null,
+    checkedAt: active?.checkedAt || null,
+  };
+}
+
+export function snapshotRpcHealth() {
+  const chains = {};
+  for (const chain of Object.keys(EVM_CHAINS)) {
+    chains[chain] = chainHealthFromUrls(chain, chainRpcUrls(chain));
+  }
+  chains.solana = chainHealthFromUrls("solana", solanaRpcUrls());
+  return chains;
+}
+
+async function probeOneChain(chain, timeoutMs) {
+  const started = Date.now();
+  try {
+    if (chain === "solana") {
+      await solanaRpc("getSlot", [], { ttlMs: CACHE_TTLS.rpcHealth, timeoutMs, hedgeMs: 250 });
+    } else {
+      await evmRpc(chain, "eth_blockNumber", [], { ttlMs: CACHE_TTLS.rpcHealth, timeoutMs, hedgeMs: 250 });
+    }
+    return { chain, ok: true, latencyMs: Date.now() - started };
+  } catch (err) {
+    return { chain, ok: false, latencyMs: Date.now() - started, error: String(err?.message || err) };
+  }
+}
+
+export async function probeRpcHealth({ timeoutMs = 1500 } = {}) {
+  return cachedCompute(
+    "rpc-health:probe",
+    async () => {
+      const chains = [...Object.keys(EVM_CHAINS), "solana"];
+      await Promise.allSettled(chains.map((chain) => probeOneChain(chain, timeoutMs)));
+      return snapshotRpcHealth();
+    },
+    { ttlMs: CACHE_TTLS.rpcHealth, staleTtlMs: 60_000, swr: true }
+  );
 }
 
 export async function ethCall(chain, to, data, ttlMs = CACHE_TTLS.price) {
@@ -450,7 +570,7 @@ export async function readChainlinkUsd(symbol, preferredChain = "ethereum") {
     try {
       const [roundData, decimalsHex] = await Promise.all([
         ethCall(chain, feed, SELECTORS.latestRoundData, CACHE_TTLS.price),
-        ethCall(chain, feed, SELECTORS.decimals, CACHE_TTLS.price),
+        ethCall(chain, feed, SELECTORS.decimals, CACHE_TTLS.metadata),
       ]);
       const answer = decodeInt(roundData, 1);
       const decimals = Number(decodeUint(decimalsHex, 0) || 8n);
@@ -478,9 +598,9 @@ export async function readNativeUsd(chain) {
 
 async function readErc20Meta(chain, address) {
   const [nameHex, symbolHex, decimalsHex, supplyHex] = await Promise.all([
-    ethCall(chain, address, SELECTORS.name, CACHE_TTLS.safety).catch(() => "0x"),
-    ethCall(chain, address, SELECTORS.symbol, CACHE_TTLS.safety).catch(() => "0x"),
-    ethCall(chain, address, SELECTORS.decimals, CACHE_TTLS.safety).catch(() => "0x"),
+    ethCall(chain, address, SELECTORS.name, CACHE_TTLS.metadata).catch(() => "0x"),
+    ethCall(chain, address, SELECTORS.symbol, CACHE_TTLS.metadata).catch(() => "0x"),
+    ethCall(chain, address, SELECTORS.decimals, CACHE_TTLS.metadata).catch(() => "0x"),
     ethCall(chain, address, SELECTORS.totalSupply, CACHE_TTLS.safety).catch(() => "0x"),
   ]);
   const decimals = decimalsHex && decimalsHex !== "0x" ? Number(decodeUint(decimalsHex, 0)) : null;
@@ -495,7 +615,7 @@ async function readErc20Meta(chain, address) {
 async function readOwner(chain, address) {
   for (const selector of [SELECTORS.owner, SELECTORS.getOwner]) {
     try {
-      const raw = await ethCall(chain, address, selector, CACHE_TTLS.safety);
+      const raw = await ethCall(chain, address, selector, CACHE_TTLS.metadata);
       if (raw && raw !== "0x") return decodeAddress(raw, 0);
     } catch {
       // try next selector
@@ -534,9 +654,9 @@ function bytecodeFlags(code) {
 export async function inspectEvmToken(chain, address) {
   const token = String(address).toLowerCase();
   const [code, implSlot, adminSlot] = await Promise.all([
-    evmRpc(chain, "eth_getCode", [token, "latest"], { ttlMs: CACHE_TTLS.safety }),
-    evmRpc(chain, "eth_getStorageAt", [token, EIP1967_IMPLEMENTATION_SLOT, "latest"], { ttlMs: CACHE_TTLS.safety }).catch(() => "0x"),
-    evmRpc(chain, "eth_getStorageAt", [token, EIP1967_ADMIN_SLOT, "latest"], { ttlMs: CACHE_TTLS.safety }).catch(() => "0x"),
+    evmRpc(chain, "eth_getCode", [token, "latest"], { ttlMs: CACHE_TTLS.metadata }),
+    evmRpc(chain, "eth_getStorageAt", [token, EIP1967_IMPLEMENTATION_SLOT, "latest"], { ttlMs: CACHE_TTLS.metadata }).catch(() => "0x"),
+    evmRpc(chain, "eth_getStorageAt", [token, EIP1967_ADMIN_SLOT, "latest"], { ttlMs: CACHE_TTLS.metadata }).catch(() => "0x"),
   ]);
   if (!code || code === "0x" || code === "0x0") {
     const err = new Error("No contract bytecode at this address.");
@@ -546,9 +666,11 @@ export async function inspectEvmToken(chain, address) {
   const flags = bytecodeFlags(code);
   const implementation = decodeAddress(implSlot || "0x", 0);
   const admin = decodeAddress(adminSlot || "0x", 0);
-  const meta = await readErc20Meta(chain, token);
-  const owner = await readOwner(chain, token);
-  const pools = await findTokenPools(chain, token);
+  const [meta, owner, pools] = await Promise.all([
+    readErc20Meta(chain, token),
+    readOwner(chain, token),
+    findTokenPools(chain, token),
+  ]);
   return {
     chain,
     address: token,
@@ -825,23 +947,26 @@ export async function findTokenPools(chain, token, { extraV4Keys = [] } = {}) {
   const cfg = EVM_CHAINS[chain];
   if (!cfg) return [];
   const quotes = [...new Set([cfg.wrapped, cfg.usdc].map((v) => v.toLowerCase()))];
-  const found = [];
-  let attempts = 0;
-  let failures = 0;
-  let lastError = null;
+  const lookups = [];
   for (const factory of cfg.factories) {
     for (const quote of quotes) {
       if (quote === token.toLowerCase()) continue;
-      attempts += 1;
-      try {
-        const pool = await lookupFactoryPool(chain, factory, token, quote);
-        if (pool) found.push(pool);
-      } catch (err) {
-        failures += 1;
-        lastError = err;
-      }
+      lookups.push(lookupFactoryPool(chain, factory, token, quote));
     }
   }
+  const settled = await Promise.allSettled(lookups);
+  const found = [];
+  let failures = 0;
+  let lastError = null;
+  for (const item of settled) {
+    if (item.status === "fulfilled") {
+      if (item.value) found.push(item.value);
+    } else {
+      failures += 1;
+      lastError = item.reason;
+    }
+  }
+  const attempts = lookups.length;
   try {
     const v4Pools = await findV4Pools(chain, token, extraV4Keys);
     found.push(...v4Pools);
@@ -854,17 +979,14 @@ export async function findTokenPools(chain, token, { extraV4Keys = [] } = {}) {
   if (!found.length && attempts > 0 && failures === attempts) {
     throw lastError || new Error("Public RPC unavailable for DEX pool reads");
   }
-  const priced = [];
-  for (const pool of found) {
-    priced.push(await enrichPool(chain, pool, token));
-  }
+  const priced = await Promise.all(found.map((pool) => enrichPool(chain, pool, token)));
   priced.sort((a, b) => (b.liquidityUsd || 0) - (a.liquidityUsd || 0));
   return priced;
 }
 
 async function tokenDecimals(chain, address) {
   try {
-    const raw = await ethCall(chain, address, SELECTORS.decimals, CACHE_TTLS.safety);
+    const raw = await ethCall(chain, address, SELECTORS.decimals, CACHE_TTLS.metadata);
     return Number(decodeUint(raw, 0));
   } catch {
     return 18;
@@ -905,23 +1027,20 @@ async function enrichPool(chain, pool, queriedToken) {
     const r0 = Number(pool.reserve0) / 10 ** dec0;
     const r1 = Number(pool.reserve1) / 10 ** dec1;
     priceToken1PerToken0 = r0 > 0 ? r1 / r0 : null;
-    const usd0 = await quoteUsd(chain, pool.token0);
-    const usd1 = await quoteUsd(chain, pool.token1);
+    const [usd0, usd1] = await Promise.all([quoteUsd(chain, pool.token0), quoteUsd(chain, pool.token1)]);
     if (usd0 != null) liquidityUsd = r0 * usd0 * 2;
     else if (usd1 != null) liquidityUsd = r1 * usd1 * 2;
   } else if ((pool.kind === "v3" || pool.kind === "v4") && pool.sqrtPriceX96 > 0n) {
     const ratio = Number(pool.sqrtPriceX96) / 2 ** 96;
     priceToken1PerToken0 = ratio * ratio * 10 ** (dec0 - dec1);
-    const usd0 = await quoteUsd(chain, pool.token0);
-    const usd1 = await quoteUsd(chain, pool.token1);
+    const [usd0, usd1] = await Promise.all([quoteUsd(chain, pool.token0), quoteUsd(chain, pool.token1)]);
     if (usd0 != null && usd1 != null && pool.liquidity > 0n) {
       liquidityUsd = null;
     }
   }
 
   const tokenIs0 = queriedToken && queriedToken.toLowerCase() === pool.token0;
-  const price0Usd = await quoteUsd(chain, pool.token0);
-  const price1Usd = await quoteUsd(chain, pool.token1);
+  const [price0Usd, price1Usd] = await Promise.all([quoteUsd(chain, pool.token0), quoteUsd(chain, pool.token1)]);
   let queriedPriceUsd = null;
   if (queriedToken) {
     if (tokenIs0 && priceToken1PerToken0 != null && price1Usd != null) queriedPriceUsd = priceToken1PerToken0 * price1Usd;
@@ -1027,7 +1146,7 @@ async function getLogs(chain, filter, ttlMs) {
   let lastError = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const logs = await evmRpc(chain, "eth_getLogs", [filter], { ttlMs, timeoutMs: 9000 });
+      const logs = await evmRpc(chain, "eth_getLogs", [filter], { ttlMs, timeoutMs: RPC_TIMEOUT_MS });
       return Array.isArray(logs) ? logs : [];
     } catch (err) {
       lastError = err;
