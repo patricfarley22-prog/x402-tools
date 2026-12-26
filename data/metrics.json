@@ -1,10 +1,18 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-26T00:00:00.000Z",
-  "total_verdicts": 0,
-  "by_chain": {},
+  "generated_at": "2026-12-26T13:05:34.279Z",
+  "total_verdicts": 6,
+  "by_chain": {
+    "base": {
+      "total": 6,
+      "low_risk": 6,
+      "elevated_risk": 0,
+      "high_risk": 0,
+      "insufficient_data": 0
+    }
+  },
   "by_verdict": {
-    "LOW_RISK": 0,
+    "LOW_RISK": 6,
     "ELEVATED_RISK": 0,
     "HIGH_RISK": 0,
     "INSUFFICIENT_DATA": 0
