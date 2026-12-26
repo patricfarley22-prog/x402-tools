@@ -31,6 +31,8 @@ const RUNTIME_FILES = [
   "trade-sim.mjs",
   "deployer.mjs",
   "schema-v2.mjs",
+  "metrics.mjs",
+  "scripts/update-metrics.mjs",
   "stats.mjs",
   "trial.mjs",
   "affiliation.mjs",

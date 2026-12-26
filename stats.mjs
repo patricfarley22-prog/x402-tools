@@ -14,6 +14,9 @@ export const DISCOVERY_PATHS = [
   "/mcp",
   "/check",
   "/bazaar-status",
+  "/metrics",
+  "/metrics.json",
+  "/metrics/verdicts.jsonl",
 ];
 
 export const PAID_ROUTE_PRICES = {

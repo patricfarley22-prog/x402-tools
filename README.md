@@ -23,6 +23,8 @@ Agent discovery:
 - [https://x402-tools.onrender.com/mcp](https://x402-tools.onrender.com/mcp)
 - [https://x402-tools.onrender.com/health](https://x402-tools.onrender.com/health)
 - [https://x402-tools.onrender.com/stats](https://x402-tools.onrender.com/stats)
+- [https://x402-tools.onrender.com/metrics](https://x402-tools.onrender.com/metrics)
+- [https://x402-tools.onrender.com/metrics.json](https://x402-tools.onrender.com/metrics.json)
 
 ## 30-second install
 
@@ -312,10 +314,13 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.6.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
+| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.7.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
 | `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
 | `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
+| `GET /metrics` | Free HTML `/pre-trade` accuracy page: verdict counts by chain, `HIGH_RISK` rug rate, `LOW_RISK` misses, sample size, small-sample note, and methodology |
+| `GET /metrics.json` | Free JSON accuracy metrics (`schema_version` `1.0`) merging committed `data/verdicts.jsonl` with newer runtime verdicts |
+| `GET /metrics/verdicts.jsonl` | Free runtime verdict JSONL snapshot for the scheduled GitHub Action. Rows omit IP addresses, payer wallets, auth headers, and secrets |
 | `GET /logo.png` | 512×512 service logo |
 | `GET /favicon.ico` | Favicon |
 | `GET /bazaar-status` | Coinbase CDP Bazaar listing count for this service's `payTo` address, from the public merchant discovery endpoint |
@@ -360,6 +365,9 @@ curl -s "https://x402-tools.onrender.com/.well-known/agent.json"
 curl -s "https://x402-tools.onrender.com/mcp"
 curl -s "https://x402-tools.onrender.com/pre-trade?trial=true&chain=base&address=0x4200000000000000000000000000000000000006"
 curl -s "https://x402-tools.onrender.com/stats"
+curl -s "https://x402-tools.onrender.com/metrics"
+curl -s "https://x402-tools.onrender.com/metrics.json"
+curl -s "https://x402-tools.onrender.com/metrics/verdicts.jsonl"
 curl -s "https://x402-tools.onrender.com/bazaar-status"
 ```
 
