@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { listMcpTools } from "./catalog.mjs";
 import { callTool } from "./client.mjs";
 
-const SERVER_INFO = { name: "x402-tools", version: "1.7.0" };
+const SERVER_INFO = { name: "x402-tools", version: "1.8.0" };
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 function negotiateProtocol(requested) {

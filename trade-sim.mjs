@@ -39,6 +39,16 @@ const ROUTERS = {
     v3: { "uniswap-v3": "0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45" },
     quoter: "0x61fFE014bA17989E743c5F6cB21bF9697530B21e",
   },
+  robinhood: {
+    v2: {},
+    v3: { "uniswap-v3": "0xcaf681a66d020601342297493863e78c959e5cb2" },
+    quoter: "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7",
+  },
+  ink: {
+    v2: {},
+    v3: { "uniswap-v3": "0x177778f19e89dd1012bdbe603f144088a95c4b53" },
+    quoter: "0x96b572d2d880cf2fa2563651bd23ade6f5516652",
+  },
 };
 
 const HELPER_ABI = parseAbi([
@@ -191,6 +201,11 @@ export function createChainRpc(chain, { timeoutMs = 4000 } = {}) {
     };
   }
   const urls = [...new Set([cfg.rpc, ...(cfg.rpcFallbacks || [])].filter(Boolean))];
+  if (!urls.length) {
+    return async () => {
+      throw new Error(`No public RPC configured for ${chain}`);
+    };
+  }
   return async (method, params) => {
     let lastError = null;
     for (const url of urls) {

@@ -271,14 +271,14 @@ export const TOOLS = [
     price: "$0.01",
     atomic: "10000",
     description:
-      "$0.01 USDC. Returns Schema v2 JSON with schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, owner_powers, deployer, and not_checked. Required inputs: chain and address. Chains: base, ethereum, bsc, arbitrum, polygon, solana. Optional trial=true uses 3 free calls per IP per UTC day.",
+      "$0.01 USDC. Returns Schema v2 JSON with schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, owner_powers, deployer, launchpad, and not_checked. Required inputs: chain and address. Chains: base, ethereum, bsc, arbitrum, polygon, solana, robinhood, ink. Optional trial=true uses 3 free calls per IP per UTC day.",
     inputSchema: {
       type: "object",
       properties: {
         chain: {
           type: "string",
           description: "Chain name",
-          enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana"],
+          enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana", "robinhood", "ink"],
         },
         address: { type: "string", description: "Token contract or Solana mint address" },
       },
@@ -293,14 +293,14 @@ export const TOOLS = [
     price: "$0.005",
     atomic: "5000",
     description:
-      "$0.005 USDC. Returns transaction status confirmed, failed, or pending, plus block or slot, from, to, native value, fee in native units and USD, and decoded ERC-20 Transfer logs when present. Required inputs: chain and hash. Hash is an EVM transaction hash or a Solana signature. Supported chains: base, ethereum, bsc, arbitrum, polygon, solana.",
+      "$0.005 USDC. Returns transaction status confirmed, failed, or pending, plus block or slot, from, to, native value, fee in native units and USD, and decoded ERC-20 Transfer logs when present. Required inputs: chain and hash. Hash is an EVM transaction hash or a Solana signature. Supported chains: base, ethereum, bsc, arbitrum, polygon, solana, robinhood, ink.",
     inputSchema: {
       type: "object",
       properties: {
         chain: {
           type: "string",
           description: "Chain name",
-          enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana"],
+          enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana", "robinhood", "ink"],
         },
         hash: { type: "string", description: "EVM transaction hash or Solana signature" },
       },
