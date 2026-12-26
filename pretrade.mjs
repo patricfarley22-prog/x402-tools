@@ -18,6 +18,7 @@ import {
 } from "./onchain.mjs";
 import { notCheckedSimulation, simulateTokenTrade } from "./trade-sim.mjs";
 import { inspectDeployerHistory, insufficientDeployer } from "./deployer.mjs";
+import { attachSchemaV2, inspectLpLockedOrBurned } from "./schema-v2.mjs";
 
 export const SCREEN_NOTE = "Market data and automated on-chain screen only, not financial advice";
 export const VERDICT_DISCLAIMER =
@@ -417,6 +418,8 @@ export async function preTradeCheck(query) {
         settleSection("safety", () => loadSafety(chain, token)),
         settleSection("gas", () => loadGas(chain)),
       ]);
+      const pairAddress = liquidity?.ok ? liquidity.topPools?.[0]?.pairAddress || null : null;
+      const lpPromise = inspectLpLockedOrBurned({ chain, pairAddress, timeoutMs: 2500 }).catch(() => null);
       let simulation;
       try {
         simulation = await simulateTokenTrade({
@@ -429,22 +432,28 @@ export async function preTradeCheck(query) {
         simulation = notCheckedSimulation(`Buy/sell simulation was not checked: ${String(err?.message || err)}.`);
       }
       const deployer = await deployerPromise;
-      return {
-        tool: "Pre-trade combo",
-        chain,
-        address: token,
-        checkedAt: new Date().toISOString(),
-        price,
-        liquidity,
-        safety,
-        gas,
-        simulation,
-        deployer,
-        screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer }),
-        verdict: applyDeployerToVerdict(buildVerdict({ chain, price, liquidity, safety, gas, simulation }), deployer),
-        sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
-        note: SCREEN_NOTE,
-      };
+      const lpLockedOrBurned = await lpPromise;
+      const checkedAt = new Date().toISOString();
+      const verdict = applyDeployerToVerdict(buildVerdict({ chain, price, liquidity, safety, gas, simulation }), deployer);
+      return attachSchemaV2(
+        {
+          tool: "Pre-trade combo",
+          chain,
+          address: token,
+          checkedAt,
+          price,
+          liquidity,
+          safety,
+          gas,
+          simulation,
+          deployer,
+          screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer }),
+          verdict,
+          sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
+          note: SCREEN_NOTE,
+        },
+        { lpLockedOrBurned }
+      );
     },
     { ttlMs: CACHE_TTLS.price }
   );

@@ -1,0 +1,409 @@
+// Frozen GET /pre-trade Schema v2 field assembly.
+// Derives machine-readable top-level fields from sections already computed by
+// pretrade.mjs, trade-sim.mjs, deployer.mjs, and audit.mjs. Does not guess.
+
+import { DEAD_ADDRESSES, EVM_CHAINS, ethCall } from "./onchain.mjs";
+
+export const SCHEMA_VERSION = "2.0";
+export const SCHEMA_V2_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
+export const SCHEMA_V2_CONFIDENCE = ["high", "medium", "low"];
+
+export const REASON_CODES = Object.freeze([
+  "CANNOT_BUY",
+  "HONEYPOT_SELL_FAILED",
+  "HIGH_BUY_TAX",
+  "HIGH_SELL_TAX",
+  "HIGH_COMBINED_TAX",
+  "ELEVATED_TAX",
+  "NO_LIQUIDITY",
+  "LOW_LIQUIDITY",
+  "MINT_AUTHORITY_ACTIVE",
+  "FREEZE_AUTHORITY_ACTIVE",
+  "OWNER_CAN_MINT",
+  "OWNER_CAN_PAUSE",
+  "OWNER_CAN_BLACKLIST",
+  "OWNER_NOT_RENOUNCED",
+  "PROXY_CONTRACT",
+  "NO_CONTRACT_BYTECODE",
+  "LP_NOT_LOCKED_OR_BURNED",
+  "DEPLOYER_PRIOR_RUGS",
+  "SIMULATION_NOT_CHECKED",
+  "DEPLOYER_INSUFFICIENT_DATA",
+  "RPC_PARTIAL_DATA",
+  "PRICE_UNAVAILABLE",
+  "SAFETY_CHECK_FAILED",
+  "LIQUIDITY_CHECK_FAILED",
+]);
+
+export const REASON_CODE_SET = new Set(REASON_CODES);
+
+const LOW_LIQUIDITY_USD = 10_000;
+const HIGH_TAX_PCT = 25;
+const ELEVATED_TAX_PCT = 10;
+const HIGH_COMBINED_TAX_PCT = 30;
+const LP_BURN_THRESHOLD = 0.9;
+const TOTAL_SUPPLY = "0x18160ddd";
+const BALANCE_OF = "0x70a08231";
+const LP_TIMEOUT_MS = 2500;
+
+function round2(n) {
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  return Math.round(n * 100) / 100;
+}
+
+function numericTax(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function boolOrNull(value) {
+  return typeof value === "boolean" ? value : null;
+}
+
+function pad32(hex) {
+  return String(hex || "")
+    .replace(/^0x/, "")
+    .toLowerCase()
+    .padStart(64, "0");
+}
+
+function decodeUint(data) {
+  const hex = String(data || "0x").replace(/^0x/, "");
+  if (!hex) return 0n;
+  try {
+    return BigInt("0x" + hex.slice(0, 64));
+  } catch {
+    return null;
+  }
+}
+
+function encodeBalanceOf(holder) {
+  return BALANCE_OF + pad32(holder);
+}
+
+function withTimeout(promise, timeoutMs, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+export function computeMaxTradeSizeUsd(liquidityUsd) {
+  const liq = typeof liquidityUsd === "number" ? liquidityUsd : Number(liquidityUsd);
+  if (!Number.isFinite(liq) || liq <= 0) {
+    return { impact_2pct: null, impact_5pct: null };
+  }
+  const quoteReserveUsd = liq / 2;
+  const sizeFor = (impact) => round2((quoteReserveUsd * impact) / (1 - impact));
+  return {
+    impact_2pct: sizeFor(0.02),
+    impact_5pct: sizeFor(0.05),
+  };
+}
+
+export function deepestPoolLiquidityUsd(liquidity) {
+  if (!liquidity?.ok) return null;
+  const top = Number(liquidity.topPools?.[0]?.liquidityUsd);
+  if (Number.isFinite(top) && top > 0) return top;
+  const total = Number(liquidity.totalLiquidityUsd);
+  if (Number.isFinite(total) && total > 0) return total;
+  return null;
+}
+
+export function deriveOwnerPowers({ chain, safety }) {
+  if (!safety?.ok) {
+    return { can_mint: null, can_pause: null, can_blacklist: null, owner_renounced: null };
+  }
+  if (chain === "solana") {
+    const mintActive = safety.mintAuthority != null && safety.mintAuthority !== "";
+    const freezeActive = safety.freezeAuthority != null && safety.freezeAuthority !== "";
+    return {
+      can_mint: mintActive,
+      can_pause: null,
+      can_blacklist: null,
+      owner_renounced: !mintActive && !freezeActive,
+    };
+  }
+  const mintSelector = Boolean(safety.mintSelector);
+  const pauseSelector = Boolean(safety.pauseSelector);
+  const blacklistSelector = Boolean(safety.blacklistSelector);
+  const ownerRenounced = typeof safety.ownerRenounced === "boolean" ? safety.ownerRenounced : null;
+  const ownerCan = (selectorPresent) => {
+    if (!selectorPresent) return false;
+    if (ownerRenounced === true) return false;
+    if (ownerRenounced === false) return true;
+    return true;
+  };
+  return {
+    can_mint: ownerCan(mintSelector),
+    can_pause: ownerCan(pauseSelector),
+    can_blacklist: ownerCan(blacklistSelector),
+    owner_renounced: ownerRenounced,
+  };
+}
+
+export function simulationTaxAndSell(simulation) {
+  if (!simulation || simulation.status !== "checked") {
+    return { buy_tax: null, sell_tax: null, can_sell: null };
+  }
+  return {
+    buy_tax: numericTax(simulation.buy_tax),
+    sell_tax: numericTax(simulation.sell_tax),
+    can_sell: boolOrNull(simulation.can_sell),
+  };
+}
+
+async function defaultPairCall(chain, pair, data) {
+  return ethCall(chain, pair, data);
+}
+
+export async function inspectLpLockedOrBurned({
+  chain,
+  pairAddress,
+  rpcCall,
+  timeoutMs = LP_TIMEOUT_MS,
+} = {}) {
+  const chainKey = String(chain || "").toLowerCase();
+  const pair = String(pairAddress || "").toLowerCase();
+  if (chainKey === "solana" || !EVM_CHAINS[chainKey] || !/^0x[a-f0-9]{40}$/.test(pair)) {
+    return null;
+  }
+  const wrapped = String(EVM_CHAINS[chainKey].wrapped || "").toLowerCase();
+  if (pair === wrapped) return null;
+
+  const call =
+    typeof rpcCall === "function"
+      ? async (data) => rpcCall("eth_call", [{ to: pair, data }, "latest"])
+      : async (data) => defaultPairCall(chainKey, pair, data);
+
+  try {
+    return await withTimeout(
+      (async () => {
+        const supply = decodeUint(await call(TOTAL_SUPPLY));
+        if (supply == null || supply <= 0n) return null;
+        let burned = 0n;
+        for (const holder of DEAD_ADDRESSES) {
+          const bal = decodeUint(await call(encodeBalanceOf(holder)));
+          if (bal == null) return null;
+          burned += bal;
+        }
+        const ratio = Number(burned) / Number(supply);
+        if (!Number.isFinite(ratio)) return null;
+        if (ratio >= LP_BURN_THRESHOLD) return true;
+        return null;
+      })(),
+      Math.max(400, Number(timeoutMs) || LP_TIMEOUT_MS),
+      "LP lock/burn check"
+    );
+  } catch {
+    return null;
+  }
+}
+
+function pushCode(codes, code) {
+  if (REASON_CODE_SET.has(code) && !codes.includes(code)) codes.push(code);
+}
+
+export function buildReasonCodes({
+  chain,
+  price,
+  liquidity,
+  safety,
+  simulation,
+  deployer,
+  ownerPowers,
+  lpLockedOrBurned,
+}) {
+  const codes = [];
+
+  if (!price?.ok || price.priceUsd == null) pushCode(codes, "PRICE_UNAVAILABLE");
+  if (!safety?.ok) pushCode(codes, "SAFETY_CHECK_FAILED");
+  if (chain !== "solana" && !liquidity?.ok) pushCode(codes, "LIQUIDITY_CHECK_FAILED");
+  if (!price?.ok || !liquidity?.ok || !safety?.ok) pushCode(codes, "RPC_PARTIAL_DATA");
+
+  if (chain !== "solana" && liquidity?.ok) {
+    if (!liquidity.poolCount) pushCode(codes, "NO_LIQUIDITY");
+    else if (Number(liquidity.totalLiquidityUsd) > 0 && Number(liquidity.totalLiquidityUsd) < LOW_LIQUIDITY_USD) {
+      pushCode(codes, "LOW_LIQUIDITY");
+    }
+  }
+
+  if (safety?.ok) {
+    if (chain === "solana") {
+      if (safety.mintAuthority) pushCode(codes, "MINT_AUTHORITY_ACTIVE");
+      if (safety.freezeAuthority) pushCode(codes, "FREEZE_AUTHORITY_ACTIVE");
+    } else {
+      if (!safety.bytecodeSize) pushCode(codes, "NO_CONTRACT_BYTECODE");
+      if (safety.proxy) pushCode(codes, "PROXY_CONTRACT");
+      if (ownerPowers?.can_mint === true) pushCode(codes, "OWNER_CAN_MINT");
+      if (ownerPowers?.can_pause === true) pushCode(codes, "OWNER_CAN_PAUSE");
+      if (ownerPowers?.can_blacklist === true) pushCode(codes, "OWNER_CAN_BLACKLIST");
+      if (safety.owner && safety.ownerRenounced === false) pushCode(codes, "OWNER_NOT_RENOUNCED");
+    }
+  }
+
+  if (!simulation || simulation.status !== "checked") {
+    pushCode(codes, "SIMULATION_NOT_CHECKED");
+  } else {
+    if (simulation.can_buy === false) pushCode(codes, "CANNOT_BUY");
+    if (simulation.can_sell === false) pushCode(codes, "HONEYPOT_SELL_FAILED");
+    const buyTax = numericTax(simulation.buy_tax);
+    const sellTax = numericTax(simulation.sell_tax);
+    if (buyTax != null && buyTax >= HIGH_TAX_PCT) pushCode(codes, "HIGH_BUY_TAX");
+    if (sellTax != null && sellTax >= HIGH_TAX_PCT) pushCode(codes, "HIGH_SELL_TAX");
+    if (buyTax != null && sellTax != null && buyTax + sellTax >= HIGH_COMBINED_TAX_PCT) {
+      pushCode(codes, "HIGH_COMBINED_TAX");
+    }
+    const elevatedBuy = buyTax != null && buyTax >= ELEVATED_TAX_PCT && buyTax < HIGH_TAX_PCT;
+    const elevatedSell = sellTax != null && sellTax >= ELEVATED_TAX_PCT && sellTax < HIGH_TAX_PCT;
+    if (elevatedBuy || elevatedSell) pushCode(codes, "ELEVATED_TAX");
+  }
+
+  if (lpLockedOrBurned === false) pushCode(codes, "LP_NOT_LOCKED_OR_BURNED");
+
+  const rugs = deployer?.prior_rugs_found;
+  if (typeof rugs === "number" && rugs > 0) pushCode(codes, "DEPLOYER_PRIOR_RUGS");
+  if (
+    !deployer ||
+    deployer.status === "insufficient_data" ||
+    deployer.prior_rugs_found === "insufficient_data" ||
+    deployer.prior_tokens_found === "insufficient_data"
+  ) {
+    pushCode(codes, "DEPLOYER_INSUFFICIENT_DATA");
+  }
+
+  return codes.filter((code) => code !== "SAFE" && REASON_CODE_SET.has(code));
+}
+
+export function buildNotChecked({
+  chain,
+  price,
+  liquidity,
+  safety,
+  gas,
+  simulation,
+  deployer,
+  ownerPowers,
+  maxTradeSizeUsd,
+  lpLockedOrBurned,
+  buyTax,
+  sellTax,
+  canSell,
+}) {
+  const skipped = [];
+  const add = (name) => {
+    if (name && !skipped.includes(name)) skipped.push(name);
+  };
+
+  if (!price?.ok) add("price");
+  if (!liquidity?.ok) add("liquidity");
+  if (!safety?.ok) add("safety");
+  if (!gas?.ok) add("gas");
+
+  if (!simulation || simulation.status !== "checked") add("simulation");
+  if (buyTax == null) add("buy_tax");
+  if (sellTax == null) add("sell_tax");
+  if (canSell == null) add("can_sell");
+
+  if (maxTradeSizeUsd?.impact_2pct == null && maxTradeSizeUsd?.impact_5pct == null) add("max_trade_size_usd");
+  if (lpLockedOrBurned == null) add("lp_locked_or_burned");
+
+  if (!deployer || deployer.status === "insufficient_data") add("deployer");
+  if (deployer?.prior_tokens_found === "insufficient_data") add("prior_tokens_found");
+  if (deployer?.prior_rugs_found === "insufficient_data") add("prior_rugs_found");
+
+  if (ownerPowers?.can_mint == null) add("owner_powers.can_mint");
+  if (ownerPowers?.can_pause == null) add("owner_powers.can_pause");
+  if (ownerPowers?.can_blacklist == null) add("owner_powers.can_blacklist");
+  if (ownerPowers?.owner_renounced == null) add("owner_powers.owner_renounced");
+
+  if (chain === "solana") {
+    add("simulation");
+    add("buy_tax");
+    add("sell_tax");
+    add("can_sell");
+    add("max_trade_size_usd");
+    add("lp_locked_or_burned");
+    add("deployer");
+  }
+
+  return skipped;
+}
+
+export function attachSchemaV2(body, { lpLockedOrBurned = null } = {}) {
+  const chain = body?.chain;
+  const price = body?.price;
+  const liquidity = body?.liquidity;
+  const safety = body?.safety;
+  const gas = body?.gas;
+  const simulation = body?.simulation;
+  const deployer = body?.deployer;
+  const verdict = body?.verdict || {
+    rating: "INSUFFICIENT_DATA",
+    confidence: "low",
+    reasons: [],
+    disclaimer: "",
+  };
+
+  const { buy_tax, sell_tax, can_sell } = simulationTaxAndSell(simulation);
+  const owner_powers = deriveOwnerPowers({ chain, safety });
+  const poolLiquidityUsd = chain === "solana" ? null : deepestPoolLiquidityUsd(liquidity);
+  const computedSize = computeMaxTradeSizeUsd(poolLiquidityUsd);
+  const max_trade_size_usd =
+    computedSize.impact_2pct == null && computedSize.impact_5pct == null
+      ? { impact_2pct: null, impact_5pct: null }
+      : computedSize;
+  const lp_locked_or_burned = typeof lpLockedOrBurned === "boolean" ? lpLockedOrBurned : null;
+  const rating = SCHEMA_V2_RATINGS.includes(verdict.rating) ? verdict.rating : "INSUFFICIENT_DATA";
+  const confidence = SCHEMA_V2_CONFIDENCE.includes(verdict.confidence) ? verdict.confidence : "low";
+  const data_timestamp = body?.checkedAt || new Date().toISOString();
+
+  const reason_codes = buildReasonCodes({
+    chain,
+    price,
+    liquidity,
+    safety,
+    simulation,
+    deployer,
+    ownerPowers: owner_powers,
+    lpLockedOrBurned: lp_locked_or_burned,
+  });
+  const not_checked = buildNotChecked({
+    chain,
+    price,
+    liquidity,
+    safety,
+    gas,
+    simulation,
+    deployer,
+    ownerPowers: owner_powers,
+    maxTradeSizeUsd: max_trade_size_usd,
+    lpLockedOrBurned: lp_locked_or_burned,
+    buyTax: buy_tax,
+    sellTax: sell_tax,
+    canSell: can_sell,
+  });
+
+  return {
+    ...body,
+    schema_version: SCHEMA_VERSION,
+    verdict: {
+      rating,
+      confidence,
+      reasons: Array.isArray(verdict.reasons) ? verdict.reasons : [],
+      disclaimer: verdict.disclaimer,
+    },
+    verdict_rating: rating,
+    reason_codes,
+    buy_tax,
+    sell_tax,
+    can_sell,
+    max_trade_size_usd,
+    lp_locked_or_burned,
+    owner_powers,
+    deployer,
+    data_timestamp,
+    confidence,
+    not_checked,
+  };
+}

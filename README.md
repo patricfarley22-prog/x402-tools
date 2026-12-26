@@ -244,7 +244,57 @@ Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair he
 
 ### `/pre-trade`
 
-One-call combo for trading bots. Required query: `chain` and `address`. Runs on-chain USD price, DEX pool/reserve liquidity, safety screen, chain gas or Solana priority fee, a read-only buy/sell simulation, and read-only deployer history in parallel. Returns `price`, `liquidity`, `safety`, `gas`, `simulation`, `deployer`, `screenSummary`, and `verdict` (`rating`, `confidence`, `reasons`, `disclaimer`). `verdict.rating` is `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. `verdict.disclaimer` is "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety." Optional `trial=true` uses the 3/day/IP free quota.
+One-call combo for trading bots. Required query: `chain` and `address`. Runs on-chain USD price, DEX pool/reserve liquidity, safety screen, chain gas or Solana priority fee, a read-only buy/sell simulation, and read-only deployer history in parallel. Returns the v1.3–v1.5 nested objects `price`, `liquidity`, `safety`, `gas`, `simulation`, `deployer`, `screenSummary`, and `verdict` (`rating`, `confidence`, `reasons`, `disclaimer`), plus frozen Schema v2 top-level fields. `verdict.rating` is `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. `verdict.disclaimer` is "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety." Optional `trial=true` uses the 3/day/IP free quota.
+
+Schema v2 (`schema_version`: `"2.0"`) top-level fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | `"2.0"` | Frozen Schema v2 identifier |
+| `verdict` | object | Unchanged `{ rating, confidence, reasons, disclaimer }` |
+| `verdict_rating` | string | Same value as `verdict.rating` |
+| `reason_codes` | `string[]` | Deterministic codes from the closed set below |
+| `buy_tax` | number or `null` | Simulated buy tax percent; `null` when simulation was not checked |
+| `sell_tax` | number or `null` | Simulated sell tax percent; `null` when simulation was not checked |
+| `can_sell` | boolean or `null` | Simulated sell result; `null` when simulation was not checked |
+| `max_trade_size_usd` | `{ impact_2pct, impact_5pct }` | USD sizes for 2% and 5% constant-product impact from verified pool liquidity; both `null` when liquidity is unverified |
+| `lp_locked_or_burned` | boolean or `null` | `true` when at least 90% of V2 LP `totalSupply` sits at `0x0` or `0xdead`; otherwise `null` |
+| `owner_powers` | object | `{ can_mint, can_pause, can_blacklist, owner_renounced }`; each value is boolean or `null` |
+| `deployer` | object | Phase 2 deployer history object |
+| `data_timestamp` | string | ISO-8601 UTC timestamp |
+| `confidence` | `"high"` \| `"medium"` \| `"low"` | Same value as `verdict.confidence` |
+| `not_checked` | `string[]` | Skipped, unsupported, or insufficient checks; `[]` when every listed check completed |
+
+`reason_codes` closed set:
+
+| Code | Condition |
+| --- | --- |
+| `CANNOT_BUY` | Simulated buy reverted or received 0 tokens |
+| `HONEYPOT_SELL_FAILED` | Simulated sell reverted after a successful buy |
+| `HIGH_BUY_TAX` | Simulated buy tax `>= 25` |
+| `HIGH_SELL_TAX` | Simulated sell tax `>= 25` |
+| `HIGH_COMBINED_TAX` | Simulated buy tax + sell tax `>= 30` |
+| `ELEVATED_TAX` | Simulated buy or sell tax `>= 10` and `< 25` |
+| `NO_LIQUIDITY` | EVM pool reads returned 0 pools |
+| `LOW_LIQUIDITY` | Observed pool liquidity USD is below 10000 |
+| `MINT_AUTHORITY_ACTIVE` | Solana mint authority is set |
+| `FREEZE_AUTHORITY_ACTIVE` | Solana freeze authority is set |
+| `OWNER_CAN_MINT` | EVM mint selector present and owner not renounced |
+| `OWNER_CAN_PAUSE` | EVM pause selector present and owner not renounced |
+| `OWNER_CAN_BLACKLIST` | EVM blacklist selector present and owner not renounced |
+| `OWNER_NOT_RENOUNCED` | EVM `owner()` is set and not a dead address |
+| `PROXY_CONTRACT` | EIP-1967 or EIP-1167 proxy pattern detected |
+| `NO_CONTRACT_BYTECODE` | `eth_getCode` returned empty bytecode |
+| `LP_NOT_LOCKED_OR_BURNED` | LP lock/burn status verified as false |
+| `DEPLOYER_PRIOR_RUGS` | Verified `prior_rugs_found > 0` |
+| `SIMULATION_NOT_CHECKED` | Buy/sell simulation status is `not_checked` |
+| `DEPLOYER_INSUFFICIENT_DATA` | Deployer history or prior-token scan is `insufficient_data` |
+| `RPC_PARTIAL_DATA` | Price, liquidity, or safety section failed |
+| `PRICE_UNAVAILABLE` | On-chain USD price read failed or returned no price |
+| `SAFETY_CHECK_FAILED` | Contract or mint inspection failed |
+| `LIQUIDITY_CHECK_FAILED` | EVM DEX pool read failed |
+
+`max_trade_size_usd` uses the deepest verified pool `liquidityUsd`. Quote-side reserve USD is `liquidityUsd / 2`. Trade size for impact `i` is `quoteReserveUsd * i / (1 - i)`, rounded to 2 decimals.
 
 ### `/tx`
 
@@ -262,7 +312,7 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.5.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
+| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.6.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
 | `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
 | `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |
