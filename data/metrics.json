@@ -1,17 +1,17 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-26T17:16:20.848Z",
-  "total_verdicts": 21,
+  "generated_at": "2026-12-26T21:51:32.754Z",
+  "total_verdicts": 22,
   "self_sampled_verdicts": 15,
   "dates_covered": {
     "from": "2026-12-26T01:43:37.876Z",
-    "to": "2026-12-26T17:16:20.848Z"
+    "to": "2026-12-26T19:21:10.580Z"
   },
   "by_chain": {
     "base": {
-      "total": 10,
+      "total": 11,
       "low_risk": 8,
-      "elevated_risk": 0,
+      "elevated_risk": 1,
       "high_risk": 2,
       "insufficient_data": 0,
       "high_risk_flagged": 2,
@@ -20,7 +20,7 @@
       "self_sampled": 4,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2026-12-26T17:16:20.848Z"
+        "to": "2026-12-26T19:21:10.580Z"
       }
     },
     "robinhood": {
@@ -56,13 +56,13 @@
   },
   "by_launchpad": {
     "none": {
-      "total": 20,
+      "total": 21,
       "high_risk_flagged": 8,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2026-12-26T17:16:20.848Z"
+        "to": "2026-12-26T19:21:10.580Z"
       }
     },
     "pons": {
@@ -78,7 +78,7 @@
   },
   "by_verdict": {
     "LOW_RISK": 8,
-    "ELEVATED_RISK": 1,
+    "ELEVATED_RISK": 2,
     "HIGH_RISK": 9,
     "INSUFFICIENT_DATA": 3
   },
