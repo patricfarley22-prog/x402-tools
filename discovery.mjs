@@ -1444,7 +1444,7 @@ export function bazaarDiscoveryConfig(path) {
 
 function paymentRequiredResponse() {
   return {
-    description: "HTTP 402. The payment-required header contains x402 v2 exact-scheme payment requirements for native USDC on Base mainnet. A retry of the same GET with the x402 payment header returns the JSON payload.",
+    description: "HTTP 402. The payment-required header contains x402 v2 exact-scheme payment requirements for native USDC on Base mainnet. The JSON body includes error and a one-line message naming the USDC price, PAYMENT-SIGNATURE (x402 v2), and X-PAYMENT (x402 v1). A retry of the same GET with either payment header returns the JSON payload.",
     headers: {
       "payment-required": {
         description: "Base64-encoded x402 v2 PaymentRequired payload with accepts[], resource URL, and extensions.bazaar metadata.",
@@ -1457,6 +1457,7 @@ function paymentRequiredResponse() {
           type: "object",
           properties: {
             error: { type: "string" },
+            message: { type: "string", description: "One-line factual payment explanation, including trial exhaustion guidance on GET /pre-trade?trial=true." },
           },
         },
       },
@@ -1539,9 +1540,9 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.8.0",
+      version: "1.9.0",
       description:
-        "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
+        "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2 PAYMENT-SIGNATURE or x402 v1 X-PAYMENT. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
         name: "Patric's x402 Tools",
         email: "patric-farley22-enf7tt@mail.grokbot.com",
@@ -1596,7 +1597,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.8.0", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.9.0", paidRoutes: 15 },
               },
             },
           },
@@ -1626,7 +1627,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.8.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.9.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {
@@ -1691,7 +1692,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
           type: "apiKey",
           in: "header",
           name: "PAYMENT-SIGNATURE",
-          description: "x402 v2 payment header. Obtain payment requirements from the 402 payment-required header.",
+          description: "x402 v2 payment header. x402 v1 clients may send X-PAYMENT instead. Obtain payment requirements from the 402 payment-required header.",
         },
       },
     },

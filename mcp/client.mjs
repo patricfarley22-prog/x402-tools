@@ -97,11 +97,22 @@ async function getPaidFetch(env = process.env) {
   return paidFetchPromise;
 }
 
+function paymentHeadersFromEnv(env = process.env) {
+  const headers = {};
+  const paymentSignature =
+    env.X402_PAYMENT_SIGNATURE || env.PAYMENT_SIGNATURE || env.PAYMENT_SIGNATURE_HEADER || "";
+  const xPayment = env.X402_X_PAYMENT || env.X_PAYMENT || env.X_PAYMENT_HEADER || "";
+  if (String(paymentSignature).trim()) headers["PAYMENT-SIGNATURE"] = String(paymentSignature).trim();
+  if (String(xPayment).trim()) headers["X-PAYMENT"] = String(xPayment).trim();
+  return headers;
+}
+
 async function fetchJson(url, { paid = false, env = process.env } = {}) {
-  const fetchImpl = paid ? await getPaidFetch(env) : fetch;
+  const forwarded = paymentHeadersFromEnv(env);
+  const fetchImpl = paid && !forwarded["PAYMENT-SIGNATURE"] && !forwarded["X-PAYMENT"] ? await getPaidFetch(env) : fetch;
   const res = await fetchImpl(url, {
     method: "GET",
-    headers: { accept: "application/json" },
+    headers: { accept: "application/json", ...forwarded },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   const body = await readBody(res);
@@ -143,7 +154,8 @@ export async function callTool(name, args = {}, env = process.env) {
     }
 
     const key = buyerPrivateKey(env);
-    if (!key) {
+    const forwardedPayment = paymentHeadersFromEnv(env);
+    if (!key && !forwardedPayment["PAYMENT-SIGNATURE"] && !forwardedPayment["X-PAYMENT"]) {
       const { res, body } = await fetchJson(url, { env });
       const paymentRequired = decodePaymentRequired(res.headers.get("payment-required"));
       return jsonResult(
@@ -153,6 +165,36 @@ export async function callTool(name, args = {}, env = process.env) {
           paymentRequired: paymentRequired || body,
         })
       );
+    }
+
+    if (!key && (forwardedPayment["PAYMENT-SIGNATURE"] || forwardedPayment["X-PAYMENT"])) {
+      const { res, body } = await fetchJson(url, { paid: true, env });
+      if (res.status === 402) {
+        return jsonResult(
+          paymentSetupMessage({
+            tool,
+            url,
+            paymentRequired: decodePaymentRequired(res.headers.get("payment-required")) || body,
+            reason:
+              "The paid request still returned HTTP 402 after forwarding PAYMENT-SIGNATURE or X-PAYMENT. Check the payment payload and retry.",
+          }),
+          true
+        );
+      }
+      if (!res.ok) {
+        return jsonResult(
+          { ok: false, tool: tool.name, endpoint: url, status: res.status, body },
+          true
+        );
+      }
+      return jsonResult({
+        ok: true,
+        paid: true,
+        tool: tool.name,
+        endpoint: url,
+        price: tool.price,
+        result: body,
+      });
     }
 
     if (!KEY_RE.test(key)) {

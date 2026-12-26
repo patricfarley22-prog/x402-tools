@@ -367,7 +367,7 @@ export function buildVerdict({ chain, price, liquidity, safety, gas, simulation 
       Boolean(safety.mintSelector) ||
       (safety.owner && safety.ownerRenounced === false));
 
-  if (!safety?.ok && !liquidity?.ok && !price?.ok) {
+  if ((!safety?.ok && !price?.ok) || (!safety?.ok && !liquidity?.ok && !price?.ok)) {
     rating = "INSUFFICIENT_DATA";
   } else if (highRisk || noPools) {
     rating = "HIGH_RISK";
@@ -396,6 +396,52 @@ export function buildVerdict({ chain, price, liquidity, safety, gas, simulation 
   );
 }
 
+export function insufficientPreTradeBody({ chain, address, error }) {
+  const note = `Public JSON-RPC reads failed or were throttled: ${String(error || "RPC unavailable")}.`;
+  const price = { ok: false, error: note };
+  const liquidity = { ok: false, error: note };
+  const safety = { ok: false, error: note };
+  const gas = { ok: false, error: note };
+  const simulation = notCheckedSimulation(note);
+  const deployer = insufficientDeployer(note);
+  const launchpad = launchpadPublicFields({
+    detected: false,
+    name: null,
+    version: null,
+    venue: null,
+    uniswap_v4_hook: null,
+    lp_locked_via_launchpad: null,
+    status: "insufficient_data",
+    note,
+  });
+  const verdict = {
+    rating: "INSUFFICIENT_DATA",
+    confidence: "low",
+    reasons: [note],
+    disclaimer: VERDICT_DISCLAIMER,
+  };
+  return attachSchemaV2(
+    {
+      tool: "Pre-trade combo",
+      chain,
+      address,
+      checkedAt: new Date().toISOString(),
+      price,
+      liquidity,
+      safety,
+      gas,
+      simulation,
+      deployer,
+      launchpad,
+      screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer, launchpad }),
+      verdict,
+      sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
+      note: SCREEN_NOTE,
+    },
+    { lpLockedOrBurned: null }
+  );
+}
+
 export async function preTradeCheck(query) {
   const chainRaw = String(query.chain || "").trim();
   const addressRaw = String(query.address || "").trim();
@@ -417,7 +463,9 @@ export async function preTradeCheck(query) {
 
   const token = chain === "solana" ? addressRaw : addressRaw.toLowerCase();
   const cacheKey = `pretrade:${chain}:${token}`;
-  const body = await cachedCompute(
+  let body;
+  try {
+    body = await cachedCompute(
     cacheKey,
     async () => {
       const deployerPromise = inspectDeployerHistory({ chain, address: token, timeoutMs: 4500 }).catch((err) =>
@@ -488,6 +536,12 @@ export async function preTradeCheck(query) {
       );
     },
     { ttlMs: CACHE_TTLS.price }
-  );
+    );
+  } catch (err) {
+    body = insufficientPreTradeBody({ chain, address: token, error: err?.message || err });
+  }
+  if (!body || body.verdict_rating == null) {
+    body = insufficientPreTradeBody({ chain, address: token, error: "pre-trade payload was incomplete" });
+  }
   return { status: 200, body };
 }

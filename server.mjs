@@ -92,6 +92,12 @@ import {
   buildFacilitatorClients,
   facilitatorStatus,
 } from "./facilitator.mjs";
+import {
+  createFallbackFacilitator,
+  createV1PaymentMiddleware,
+  payment402MessageMiddleware,
+} from "./payment-compat.mjs";
+import { insufficientPreTradeBody } from "./pretrade.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
@@ -635,7 +641,7 @@ export async function bundleCheck(query) {
 function llmsTxt() {
   return `# Patric's x402 Tools
 
-> Paid crypto data APIs for AI agents. Each paid GET returns HTTP 402 until the caller pays native USDC on Base mainnet with x402 v2.
+> Paid crypto data APIs for AI agents. Each paid GET returns HTTP 402 until the caller pays native USDC on Base mainnet with x402 v2 PAYMENT-SIGNATURE or x402 v1 X-PAYMENT.
 
 Base URL: ${PUBLIC_BASE_URL}
 
@@ -646,9 +652,12 @@ Base URL: ${PUBLIC_BASE_URL}
 - Scheme: exact
 - Facilitator: Coinbase CDP Facilitator on Base mainnet when CDP_API_KEY_ID and CDP_API_KEY_SECRET are set; otherwise ${FACILITATOR_URL}
 - Fallback facilitator: ${FACILITATOR_URL}
-- Protocol: x402 v2
+- Protocol: x402 v2 PAYMENT-SIGNATURE is accepted on every paid route. x402 v1 X-PAYMENT is also accepted when the payload is exact on base or eip155:8453.
 - Discovery catalogs: PayAI Bazaar, Coinbase CDP Bazaar, and Agentic.Market after a settled payment that carries extensions.bazaar metadata
 - Discovery: unpaid paid-route responses include a payment-required header with an https:// resource URL and extensions.bazaar metadata
+- 402 JSON body: error plus a one-line message naming the USDC price on Base, both payment headers, and on /pre-trade the ?trial=true quota. Exhausted trial quota returns a distinct one-line reset and payment message.
+- RPC: every supported chain uses a primary free public JSON-RPC plus at least one fallback, with short TTL caching. If every RPC for a chain fails or returns 429/5xx, GET /pre-trade returns HTTP 200 with verdict_rating INSUFFICIENT_DATA.
+- Hosting: the live storefront runs on Render free tier. After about 15 minutes of idle time the instance can spin down, and the next request cold-starts the Node process.
 - OpenAPI: ${PUBLIC_BASE_URL}/openapi.json
 - Well-known: ${PUBLIC_BASE_URL}/.well-known/x402
 - Well-known JSON alias: ${PUBLIC_BASE_URL}/.well-known/x402.json
@@ -658,7 +667,7 @@ Base URL: ${PUBLIC_BASE_URL}
 - Upstreams: public blockchain JSON-RPC, Chainlink price feeds, and on-chain DEX factory/pool reads. No paid API keys.
 - Caching: bounded in-memory TTL of 60-300 seconds (max 750 entries, LRU) with per-type TTLs, in-flight dedup, and stale fallback; requests are bounded to 12 seconds. Cache hit/miss counters are on GET /stats. Cached JSON responses include X-Cache: HIT or MISS.
 
-Unpaid GET requests to paid routes return HTTP 402. The payment-required header lists the x402 v2 exact USDC payment on Base. A retry of the same GET with the x402 payment header returns the JSON payload.
+Unpaid GET requests to paid routes return HTTP 402. The payment-required header lists the x402 v2 exact USDC payment on Base. The JSON body includes a one-line message. A retry of the same GET with PAYMENT-SIGNATURE (x402 v2) or X-PAYMENT (x402 v1) returns the JSON payload.
 
 ## Paid routes
 
@@ -690,7 +699,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.8.0
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.9.0
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /metrics](${PUBLIC_BASE_URL}/metrics): free public /pre-trade accuracy page with verdict counts by chain, HIGH_RISK rug rate, LOW_RISK misses, sample size, and methodology. Ratings stay LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA.
@@ -790,6 +799,7 @@ if (major < 18) {
 
 const payTo = await getPayToAddress();
 const facilitatorClients = await buildFacilitatorClients();
+const settlingFacilitator = createFallbackFacilitator(facilitatorClients);
 const app = express();
 app.set("trust proxy", 1);
 const funnelStats = createFunnelStats();
@@ -803,6 +813,7 @@ app.use(requestBudgetMiddleware(REQUEST_BUDGET_MS));
 app.use("/mcp", express.json({ limit: "1mb" }));
 app.use(funnelStatsMiddleware(funnelStats));
 app.use(cacheHeaderMiddleware());
+app.use(payment402MessageMiddleware());
 
 const catalogPrices = {
   report: REPORT_PRICE,
@@ -1069,12 +1080,26 @@ app.use(async (req, res, next) => {
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
     });
   } catch (e) {
-    sendHandlerError(res, e, "Could not build the pre-trade combo right now");
+    sendPreTradeResult(res, 200, {
+      ...insufficientPreTradeBody({
+        chain: String(req.query.chain || ""),
+        address: String(req.query.address || ""),
+        error: e?.message || e,
+      }),
+      trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
+    });
   }
 });
 
 app.use(
-  paymentMiddleware(
+  createV1PaymentMiddleware({
+    getClients: () => facilitatorClients,
+    payTo,
+    publicBaseUrl: PUBLIC_BASE_URL,
+  })
+);
+
+const x402Paywall = paymentMiddleware(
     {
       "GET /report": paidRoutePayment("/report", REPORT_PRICE, ["crypto", "chainlink", "price", "onchain"]),
       "GET /safety": paidRoutePayment("/safety", SAFETY_PRICE, ["crypto", "token safety", "bytecode", "rpc", "onchain"]),
@@ -1092,12 +1117,19 @@ app.use(
       "GET /pre-trade": paidRoutePayment("/pre-trade", PRE_TRADE_PRICE, ["crypto", "pretrade", "price", "liquidity", "safety", "gas"]),
       "GET /tx": paidRoutePayment("/tx", TX_PRICE, ["crypto", "transaction", "receipt", "rpc", "onchain"]),
     },
-    new x402ResourceServer(facilitatorClients).register(
+    new x402ResourceServer([settlingFacilitator]).register(
       NETWORK,
       new ExactEvmScheme()
     )
-  )
-);
+  );
+
+app.use((req, res, next) => {
+  if (req.x402V1Settled) {
+    next();
+    return;
+  }
+  return x402Paywall(req, res, next);
+});
 
 function sendHandlerError(res, e, fallback) {
   const timedOut = e && (e.code === "BUDGET" || e.name === "TimeoutError" || e.name === "AbortError");
@@ -1228,7 +1260,15 @@ app.get("/pre-trade", async (req, res) => {
     const { status, body } = await withBudget(() => preTradeCheck(req.query));
     sendPreTradeResult(res, status, body);
   } catch (e) {
-    sendHandlerError(res, e, "Could not build the pre-trade combo right now");
+    sendPreTradeResult(
+      res,
+      200,
+      insufficientPreTradeBody({
+        chain: String(req.query.chain || ""),
+        address: String(req.query.address || ""),
+        error: e?.message || e,
+      })
+    );
   }
 });
 
