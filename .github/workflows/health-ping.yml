@@ -14,4 +14,7 @@ jobs:
     steps:
       - name: Ping live /health
         run: |
+          # /health stays a free liveness check. The server refreshes the
+          # well-known /pre-trade cache in the background and does not count
+          # those warmups as trial users or paid calls.
           curl -fsS --max-time 60 "https://x402-tools.onrender.com/health"

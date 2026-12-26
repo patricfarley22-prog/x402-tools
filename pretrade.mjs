@@ -129,25 +129,8 @@ async function loadLiquidity(chain, address, extraV4Keys = []) {
   };
 }
 
-async function loadSafety(chain, address) {
-  if (chain === "solana") {
-    const mint = await inspectSolanaMint(address);
-    const judged = judgeSolanaAudit(mint);
-    return {
-      verdict: judged.riskLevel === "LOW" ? "PASS" : judged.riskLevel === "MEDIUM" ? "CAUTION" : "SKIP",
-      riskLevel: judged.riskLevel,
-      mintAuthority: mint.mintAuthority,
-      freezeAuthority: mint.freezeAuthority,
-      top10HoldersPct: mint.top10HoldersPct,
-      holders: mint.holders,
-      redFlags: judged.redFlags,
-      warnings: judged.warnings,
-      goodSigns: judged.goodSigns,
-      source: "Solana JSON-RPC getAccountInfo + getTokenLargestAccounts",
-    };
-  }
-  const inspection = await inspectEvmToken(chain, address);
-  const judged = judgeBaseAudit(inspection, inspection.pools?.[0] || null);
+function safetyFromInspection(inspection, pool) {
+  const judged = judgeBaseAudit(inspection, pool);
   return {
     verdict: judged.riskLevel === "LOW" ? "PASS" : judged.riskLevel === "MEDIUM" ? "CAUTION" : "SKIP",
     riskLevel: judged.riskLevel,
@@ -166,6 +149,38 @@ async function loadSafety(chain, address) {
     goodSigns: judged.goodSigns,
     source: "public JSON-RPC eth_getCode/eth_getStorageAt/eth_call + DEX pool reads",
   };
+}
+
+async function loadSafety(chain, address) {
+  if (chain === "solana") {
+    const mint = await inspectSolanaMint(address);
+    const judged = judgeSolanaAudit(mint);
+    return {
+      verdict: judged.riskLevel === "LOW" ? "PASS" : judged.riskLevel === "MEDIUM" ? "CAUTION" : "SKIP",
+      riskLevel: judged.riskLevel,
+      mintAuthority: mint.mintAuthority,
+      freezeAuthority: mint.freezeAuthority,
+      top10HoldersPct: mint.top10HoldersPct,
+      holders: mint.holders,
+      redFlags: judged.redFlags,
+      warnings: judged.warnings,
+      goodSigns: judged.goodSigns,
+      source: "Solana JSON-RPC getAccountInfo + getTokenLargestAccounts",
+    };
+  }
+  const inspection = await inspectEvmToken(chain, address, { includePools: false });
+  return {
+    ...safetyFromInspection(inspection, null),
+    inspection,
+  };
+}
+
+export function preTradeResultCacheable(body) {
+  if (!body || typeof body !== "object") return false;
+  if (body.verdict_rating === "INSUFFICIENT_DATA") return false;
+  if (body.liquidity && body.liquidity.ok === false) return false;
+  if (body.safety && body.safety.ok === false) return false;
+  return true;
 }
 
 async function loadGas(chain) {
@@ -525,12 +540,14 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
           note: "Launchpad inspection was not checked: timed out.",
         })
       );
-      const [price, safety, gas, deployer, launchpadRaw] = await Promise.all([
+      const liquidityPromise = settleSection("liquidity", () => loadLiquidity(chain, token), sectionBudget());
+      const [price, safetyRaw, gas, deployer, launchpadRaw, liquidityRaw] = await Promise.all([
         settleSection("price", () => loadPrice(chain, token), sectionBudget()),
         settleSection("safety", () => loadSafety(chain, token), sectionBudget()),
         settleSection("gas", () => loadGas(chain), sectionBudget()),
         deployerPromise,
         launchpadPromise,
+        liquidityPromise,
       ]);
       let launchpad = launchpadRaw;
       if (chain === "robinhood" && !launchpad?.detected && deployer?.address && remainingMs(deadlineMs) > 200) {
@@ -541,7 +558,23 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
         );
       }
       const extraV4Keys = launchpad?.poolKey ? [launchpad.poolKey] : [];
-      const liquidity = await settleSection("liquidity", () => loadLiquidity(chain, token, extraV4Keys), sectionBudget());
+      let liquidity = liquidityRaw;
+      if (extraV4Keys.length && remainingMs(deadlineMs) > 200) {
+        const refreshed = await settleSection(
+          "liquidity",
+          () => loadLiquidity(chain, token, extraV4Keys),
+          Math.min(1200, sectionBudget())
+        );
+        if (refreshed?.ok) liquidity = refreshed;
+      }
+      let safety = safetyRaw;
+      if (safety?.ok && safety.inspection) {
+        const pool = liquidity?.ok ? liquidity.topPools?.[0] || null : null;
+        safety = { ok: true, ...safetyFromInspection(safety.inspection, pool) };
+      } else if (safety?.inspection) {
+        const { inspection, ...rest } = safety;
+        safety = rest;
+      }
       const pairAddress = liquidity?.ok ? liquidity.topPools?.[0]?.pairAddress || null : null;
       const lpPromise = withDeadline(
         inspectLpLockedOrBurned({ chain, pairAddress, timeoutMs: Math.min(1200, sectionBudget()) }).catch(() => null),
@@ -589,7 +622,7 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
         { lpLockedOrBurned }
       );
     },
-    { ttlMs: CACHE_TTLS.price }
+    { ttlMs: CACHE_TTLS.price, cacheIf: preTradeResultCacheable }
     );
   } catch (err) {
     body = insufficientPreTradeBody({ chain, address: token, error: err?.message || err });

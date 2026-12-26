@@ -29,6 +29,7 @@ const RUNTIME_FILES = [
   "launches.mjs",
   "onchain.mjs",
   "pretrade.mjs",
+  "prewarm.mjs",
   "trade-sim.mjs",
   "deployer.mjs",
   "launchpads.mjs",

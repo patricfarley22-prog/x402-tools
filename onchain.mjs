@@ -651,7 +651,7 @@ function bytecodeFlags(code) {
   };
 }
 
-export async function inspectEvmToken(chain, address) {
+export async function inspectEvmToken(chain, address, { includePools = true } = {}) {
   const token = String(address).toLowerCase();
   const [code, implSlot, adminSlot] = await Promise.all([
     evmRpc(chain, "eth_getCode", [token, "latest"], { ttlMs: CACHE_TTLS.metadata }),
@@ -669,7 +669,7 @@ export async function inspectEvmToken(chain, address) {
   const [meta, owner, pools] = await Promise.all([
     readErc20Meta(chain, token),
     readOwner(chain, token),
-    findTokenPools(chain, token),
+    includePools ? findTokenPools(chain, token) : Promise.resolve([]),
   ]);
   return {
     chain,
@@ -788,43 +788,46 @@ async function lookupFactoryPool(chain, factory, tokenA, tokenB) {
     return readV2Pool(chain, pair, factory);
   }
   if (factory.kind === "v3") {
+    const fees = [500, 3000, 10000];
+    const settled = await Promise.allSettled(
+      fees.map((fee) => ethCall(chain, factory.address, SELECTORS.getPool + a + b + encodeUintArg(fee), CACHE_TTLS.dex))
+    );
     let lastError = null;
     let sawSuccess = false;
-    for (const fee of [500, 3000, 10000]) {
-      try {
-        const raw = await ethCall(chain, factory.address, SELECTORS.getPool + a + b + encodeUintArg(fee), CACHE_TTLS.dex);
-        sawSuccess = true;
-        const pool = decodeAddress(raw, 0);
-        if (pool && pool !== ZERO_ADDRESS) return readV3Pool(chain, pool, factory);
-      } catch (err) {
-        lastError = err;
+    for (const item of settled) {
+      if (item.status !== "fulfilled") {
+        lastError = item.reason;
+        continue;
       }
+      sawSuccess = true;
+      const pool = decodeAddress(item.value, 0);
+      if (pool && pool !== ZERO_ADDRESS) return readV3Pool(chain, pool, factory);
     }
     if (!sawSuccess && lastError) throw lastError;
     return null;
   }
   if (factory.kind === "aero") {
+    const stables = [0, 1];
+    const settled = await Promise.allSettled(
+      stables.map((stable) =>
+        ethCall(chain, factory.address, SELECTORS.getPoolStable + a + b + encodeUintArg(stable), CACHE_TTLS.dex)
+      )
+    );
     let lastError = null;
     let sawSuccess = false;
-    for (const stable of [0, 1]) {
-      try {
-        const raw = await ethCall(
-          chain,
-          factory.address,
-          SELECTORS.getPoolStable + a + b + encodeUintArg(stable),
-          CACHE_TTLS.dex
-        );
-        sawSuccess = true;
-        const pool = decodeAddress(raw, 0);
-        if (pool && pool !== ZERO_ADDRESS) {
-          try {
-            return await readV2Pool(chain, pool, factory);
-          } catch {
-            return await readV3Pool(chain, pool, factory);
-          }
+    for (const item of settled) {
+      if (item.status !== "fulfilled") {
+        lastError = item.reason;
+        continue;
+      }
+      sawSuccess = true;
+      const pool = decodeAddress(item.value, 0);
+      if (pool && pool !== ZERO_ADDRESS) {
+        try {
+          return await readV2Pool(chain, pool, factory);
+        } catch {
+          return await readV3Pool(chain, pool, factory);
         }
-      } catch (err) {
-        lastError = err;
       }
     }
     if (!sawSuccess && lastError) throw lastError;
@@ -897,26 +900,34 @@ export async function readV4Pool(chain, poolKey, { stateView } = {}) {
   }
 }
 
-async function findV4Pools(chain, token, extraKeys = []) {
+async function mapLimit(items, limit, fn) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return [];
+  const out = new Array(list.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, list.length)) }, async () => {
+    while (next < list.length) {
+      const index = next;
+      next += 1;
+      out[index] = await fn(list[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+function v4CandidateKeys(chain, token, extraKeys = []) {
   const cfg = EVM_CHAINS[chain];
-  if (!cfg?.v4?.stateView) return [];
   const quotes = [...new Set([ZERO_ADDRESS, cfg.wrapped, cfg.usdc].map((v) => String(v).toLowerCase()))];
   const hooks = [...new Set([ZERO_ADDRESS, ...(cfg.v4Hooks || [])].map((v) => String(v).toLowerCase()))];
-  const found = [];
-  const seen = new Set();
-  const consider = async (poolKey) => {
-    const pool = await readV4Pool(chain, poolKey);
-    if (!pool || seen.has(pool.poolId)) return;
-    seen.add(pool.poolId);
-    found.push(pool);
-  };
+  const keys = [];
   for (const key of extraKeys) {
-    if (key) await consider(key);
+    if (key) keys.push(key);
   }
   for (const quote of quotes) {
     if (quote === token.toLowerCase()) continue;
     for (const [fee, tickSpacing] of V4_FEE_TICKS) {
-      await consider({
+      keys.push({
         currency0: quote,
         currency1: token,
         fee,
@@ -930,7 +941,7 @@ async function findV4Pools(chain, token, extraKeys = []) {
         [0, 60],
         [8388608, 60],
       ]) {
-        await consider({
+        keys.push({
           currency0: quote,
           currency1: token,
           fee,
@@ -940,10 +951,24 @@ async function findV4Pools(chain, token, extraKeys = []) {
       }
     }
   }
+  return keys;
+}
+
+async function findV4Pools(chain, token, extraKeys = []) {
+  const cfg = EVM_CHAINS[chain];
+  if (!cfg?.v4?.stateView) return [];
+  const found = [];
+  const seen = new Set();
+  const pools = await mapLimit(v4CandidateKeys(chain, token, extraKeys), 8, (poolKey) => readV4Pool(chain, poolKey));
+  for (const pool of pools) {
+    if (!pool || seen.has(pool.poolId)) continue;
+    seen.add(pool.poolId);
+    found.push(pool);
+  }
   return found;
 }
 
-export async function findTokenPools(chain, token, { extraV4Keys = [] } = {}) {
+async function findTokenPoolsUncached(chain, token, extraV4Keys = []) {
   const cfg = EVM_CHAINS[chain];
   if (!cfg) return [];
   const quotes = [...new Set([cfg.wrapped, cfg.usdc].map((v) => v.toLowerCase()))];
@@ -982,6 +1007,17 @@ export async function findTokenPools(chain, token, { extraV4Keys = [] } = {}) {
   const priced = await Promise.all(found.map((pool) => enrichPool(chain, pool, token)));
   priced.sort((a, b) => (b.liquidityUsd || 0) - (a.liquidityUsd || 0));
   return priced;
+}
+
+export async function findTokenPools(chain, token, { extraV4Keys = [] } = {}) {
+  const extraKey = extraV4Keys
+    .map((key) => key?.poolId || `${key?.currency0 || ""}:${key?.currency1 || ""}:${key?.fee || ""}:${key?.hooks || ""}`)
+    .join(",");
+  return cachedCompute(
+    `pools:${chain}:${String(token).toLowerCase()}:${extraKey}`,
+    () => findTokenPoolsUncached(chain, token, extraV4Keys),
+    { ttlMs: CACHE_TTLS.liquidity, cacheIf: (pools) => Array.isArray(pools) }
+  );
 }
 
 async function tokenDecimals(chain, address) {

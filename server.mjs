@@ -105,6 +105,7 @@ import {
   readXPaymentHeader,
 } from "./payment-compat.mjs";
 import { insufficientPreTradeBody } from "./pretrade.mjs";
+import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
@@ -928,6 +929,7 @@ app.get("/mcp", (req, res) => remoteMcp.handleGet(req, res));
 app.post("/mcp", (req, res) => remoteMcp.handlePost(req, res));
 
 app.get("/health", (_req, res) => {
+  maybeRefreshPrewarm();
   const snap = snapshotFunnelStats(funnelStats);
   const cache = cacheStats();
   res.set("Cache-Control", "no-store");
@@ -1358,5 +1360,6 @@ if (isMain) {
     console.log(`  Payments go to: ${payTo} (Base mainnet USDC)`);
     console.log(`  Facilitators: ${facilitators.facilitators.join(" + ")}`);
     console.log("Leave this window open. Press Ctrl+C to stop.\n");
+    schedulePrewarm();
   });
 }
