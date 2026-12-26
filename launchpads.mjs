@@ -6,6 +6,10 @@ import { EVM_CHAINS, ZERO_ADDRESS, evmRpc, readV4Pool, v4PoolId } from "./onchai
 
 export const LAUNCHPAD_CHAINS = ["robinhood", "ink"];
 
+export const SENTRY_V4 = Object.freeze({
+  factory: "0xcf44b151aee1ef69677f24caded4d2d61b0d45bd",
+});
+
 export const SENTRY_V5 = Object.freeze({
   factory: "0x802ee2d4fd825075ca133d406214905033504314",
   poolManager: "0x6e4723a612831afb9f5b2a5ae22723c37aab9560",
@@ -44,6 +48,10 @@ export const PONS = Object.freeze({
     "0x31ca5e101941a93a7dd6d0497928700625cf54b5",
   ],
   v2Factory: "0x7ed598bcef8bd9edd8c97a195c6d13f40801ec7e",
+  v2LegacyFactories: [
+    "0x7e1eabd52ae29598e6483f72dcf1a70b14284db8",
+    "0xd3c2280f23d813be8f9a6b5452753efff7799fd7",
+  ],
   v2Hook: "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
   v2Locker: "0x267444d099b10fb5ed7c3cc7b7c767adca574952",
   v3Factory: "0x134216de473810945cd63d6c874e7a5c42e64ced",
@@ -200,6 +208,25 @@ async function inspectSentry(rpc, token) {
   };
 }
 
+async function inspectSentryV4(rpc, token) {
+  const code = await readCode(rpc, SENTRY_V4.factory);
+  if (!hasCode(code)) return { detected: false };
+  const poolKeyRaw = await tryCall(rpc, SENTRY_V4.factory, SELECTORS.poolKeyOf + pad32(token));
+  const poolKey = decodePoolKey(poolKeyRaw);
+  if (!poolKey) return { detected: false };
+  return {
+    detected: true,
+    name: "sentry",
+    version: "v4",
+    venue: "uniswap-v4",
+    uniswap_v4_hook: Boolean(poolKey.hooks && poolKey.hooks !== ZERO_ADDRESS),
+    lp_locked_via_launchpad: null,
+    status: "checked",
+    note: "Sentry V4 factory poolKeyOf matched this token. LP vault lock was not independently verified on this read.",
+    poolKey,
+  };
+}
+
 async function inspectHookit(rpc, token) {
   let sawFactory = false;
   let rpcFailed = true;
@@ -294,12 +321,14 @@ async function inspectPons(rpc, token, deployer) {
     }
   }
 
-  const v2Code = await readCode(rpc, PONS.v2Factory);
+  const v2Factories = [PONS.v2Factory, ...(PONS.v2LegacyFactories || [])];
+  for (const factory of v2Factories) {
+  const v2Code = await readCode(rpc, factory);
   if (v2Code != null) rpcFailed = false;
   if (hasCode(v2Code)) {
-    const hookRaw = await tryCall(rpc, PONS.v2Factory, SELECTORS.hookOf + pad32(token));
+    const hookRaw = await tryCall(rpc, factory, SELECTORS.hookOf + pad32(token));
     const hook = hookRaw ? decodeAddress(hookRaw, 0) : ZERO_ADDRESS;
-    if ((hook && hook !== ZERO_ADDRESS) || deployerKey === PONS.v2Factory) {
+    if ((hook && hook !== ZERO_ADDRESS) || deployerKey === factory) {
       return {
         detected: true,
         name: "pons",
@@ -331,6 +360,7 @@ async function inspectPons(rpc, token, deployer) {
             : null,
       };
     }
+  }
   }
 
   for (const factory of PONS.v1Factories) {
@@ -391,6 +421,10 @@ export async function inspectLaunchpad({ chain, address, deployer = null, rpcCal
   try {
     if (chainKey === "ink") {
       const sentry = await inspectSentry(rpc, token);
+      if (!sentry?.detected) {
+        const sentryV4 = await inspectSentryV4(rpc, token);
+        if (sentryV4?.detected) return sentryV4;
+      }
       if (sentry?.detected) {
         if (sentry.poolKey) {
           const pool = await readV4Pool(chainKey, sentry.poolKey, { stateView: sentry.stateView }).catch(() => null);

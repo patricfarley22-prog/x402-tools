@@ -1,0 +1,6 @@
+data/*.jsonl
+data/verdicts-runtime.jsonl
+examples/
+test/
+docs/
+.github/

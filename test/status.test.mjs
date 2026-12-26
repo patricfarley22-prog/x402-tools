@@ -52,7 +52,7 @@ describe("status helpers", () => {
 
   it("renders status HTML without secrets", () => {
     const html = renderStatusHtml({
-      version: "1.9.0",
+      version: "1.10.0",
       uptimeSeconds: 12,
       uptimeHuman: "12s",
       generatedAt: "2026-12-26T00:00:00.000Z",
@@ -61,7 +61,7 @@ describe("status helpers", () => {
       rpc: { base: { status: "ok", latencyMs: 40, activeRpc: "https://mainnet.base.org", fallbackRpc: "https://base.drpc.org" } },
     });
     assert.match(html, /Service status/);
-    assert.match(html, /1\.9\.0/);
+    assert.match(html, /1\.10\.0/);
     assert.match(html, /mainnet\.base\.org/);
     assert.equal(html.includes("CDP_API_KEY"), false);
   });
@@ -151,7 +151,7 @@ describe("live /status routes", () => {
     assert.equal(jsonRes.headers.get("cache-control"), "no-store");
     const body = await jsonRes.json();
     assert.equal(body.ok, true);
-    assert.equal(body.version, "1.9.0");
+    assert.equal(body.version, "1.10.0");
     assert.equal(typeof body.uptimeSeconds, "number");
     assert.equal(typeof body.uptimeHuman, "string");
     assert.equal(body.latency24h.windowHours, 24);

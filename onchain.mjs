@@ -163,6 +163,7 @@ export const EVM_CHAINS = {
     usdc: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
     stableSymbol: "USDG",
     factories: [
+      { dex: "uniswap-v2", kind: "v2", address: "0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f" },
       { dex: "uniswap-v3", kind: "v3", address: "0x1f7d7550B1b028f7571E69A784071F0205FD2EfA" },
     ],
     v4: {
@@ -191,6 +192,7 @@ export const EVM_CHAINS = {
     usdc: "0x2D270e6886d130D724215A266106e6832161EAEd",
     stableSymbol: "USDC",
     factories: [
+      { dex: "uniswap-v2", kind: "v2", address: "0xfe57A6BA1951F69aE2Ed4abe23e0f095DF500C04" },
       { dex: "uniswap-v3", kind: "v3", address: "0x640887A9ba3A9C53Ed27D0F7e8246A4F933f3424" },
     ],
     v4: {

@@ -206,7 +206,7 @@ Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries w
 | `GET /dex/new-pairs` | `$0.02` | optional `chain=base\|solana\|ethereum\|all` (default `all`), `minLiquidityUsd=5000`, `limit=10` (max `25`) |
 | `GET /bundle` | `$0.03` | `address=<tokenAddress>`, optional `chain=base` (default `base`) |
 | `GET /audit` | `$0.03` | `token=<address>`, optional `chain=base\|solana` (auto-detects `0x` vs Solana mint) |
-| `GET /launches` | `$0.02` | optional `chain=base\|solana\|all`, `minLiquidity=10000` |
+| `GET /launches` | `$0.02` | optional `chain=base\|solana\|robinhood\|ink\|all`, `minLiquidity=10000` |
 | `GET /deep-audit` | `$0.05` | `token=<address>` (or `address=`), optional `chain=base\|solana\|ethereum\|bsc\|arbitrum\|polygon` |
 | `GET /pre-trade` | `$0.01` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana\|robinhood\|ink`, `address=<token or mint>` |
 | `GET /tx` | `$0.005` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana\|robinhood\|ink`, `hash=<tx hash or Solana signature>` |
@@ -257,7 +257,7 @@ One-shot Solana + Base token safety audit. Base uses bytecode, proxy, owner, ERC
 
 ### `/launches`
 
-Fresh Base DEX pools from on-chain creation logs. Returns token metadata, liquidity, block number, and quick safety flags.
+Fresh DEX pools from on-chain creation logs on Base, Robinhood Chain, and Ink. Returns token metadata, liquidity, block number, and quick safety flags.
 
 ### `/deep-audit`
 
@@ -315,6 +315,8 @@ Schema v2 (`schema_version`: `"2.0"`) top-level fields:
 | `PRICE_UNAVAILABLE` | On-chain USD price read failed or returned no price |
 | `SAFETY_CHECK_FAILED` | Contract or mint inspection failed |
 | `LIQUIDITY_CHECK_FAILED` | EVM DEX pool read failed |
+| `impersonates_official_token` | Robinhood Chain token name or symbol matches an official tokenized stock at a different contract address |
+| `suspicious_text` | Token name or symbol contains instruction-like text |
 
 `max_trade_size_usd` uses the deepest verified pool `liquidityUsd`. Quote-side reserve USD is `liquidityUsd / 2`. Trade size for impact `i` is `quoteReserveUsd * i / (1 - i)`, rounded to 2 decimals.
 
@@ -336,7 +338,7 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.9.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
+| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.10.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
 | `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
 | `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, rolling request plus paid-call latency `p50Ms` / `p95Ms`, and `funnel.last_7d` / `funnel.last_30d` split into `outside` and `self_test`. Trial users are counted from salted SHA-256 hashes. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |

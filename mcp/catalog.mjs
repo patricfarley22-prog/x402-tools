@@ -232,11 +232,11 @@ export const TOOLS = [
     price: "$0.02",
     atomic: "20000",
     description:
-      "$0.02 USDC. Returns fresh Base DEX pools from on-chain creation logs, with liquidity and safety flags. Optional inputs: chain and minLiquidity. Newly created pools are also returned by x402_dex_new_pairs.",
+      "$0.02 USDC. Returns fresh DEX pools from on-chain creation logs on Base, Robinhood Chain, and Ink, with liquidity and safety flags. Optional inputs: chain and minLiquidity. Newly created pools are also returned by x402_dex_new_pairs.",
     inputSchema: {
       type: "object",
       properties: {
-        chain: { type: "string", description: "base, solana, or all", enum: ["base", "solana", "all"] },
+        chain: { type: "string", description: "base, solana, robinhood, ink, or all", enum: ["base", "solana", "robinhood", "ink", "all"] },
         minLiquidity: { type: "number", description: "Minimum USD liquidity, default 10000" },
       },
       additionalProperties: false,

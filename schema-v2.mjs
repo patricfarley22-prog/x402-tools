@@ -4,6 +4,8 @@
 
 import { CACHE_TTLS, cachedCompute } from "./cache.mjs";
 import { DEAD_ADDRESSES, EVM_CHAINS, ethCall } from "./onchain.mjs";
+import { impersonatesOfficialToken, IMPERSONATION_REASON } from "./stock-tokens.mjs";
+import { tokenMetadataLooksSuspicious, SUSPICIOUS_TEXT_REASON } from "./suspicious-text.mjs";
 
 export const SCHEMA_VERSION = "2.0";
 export const SCHEMA_V2_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
@@ -34,6 +36,8 @@ export const REASON_CODES = Object.freeze([
   "PRICE_UNAVAILABLE",
   "SAFETY_CHECK_FAILED",
   "LIQUIDITY_CHECK_FAILED",
+  "impersonates_official_token",
+  "suspicious_text",
 ]);
 
 export const REASON_CODE_SET = new Set(REASON_CODES);
@@ -213,6 +217,7 @@ function pushCode(codes, code) {
 
 export function buildReasonCodes({
   chain,
+  address,
   price,
   liquidity,
   safety,
@@ -279,7 +284,39 @@ export function buildReasonCodes({
     pushCode(codes, "DEPLOYER_INSUFFICIENT_DATA");
   }
 
+  if (
+    impersonatesOfficialToken({
+      chain,
+      address,
+      name: safety?.name,
+      symbol: safety?.symbol,
+    })
+  ) {
+    pushCode(codes, "impersonates_official_token");
+  }
+  if (tokenMetadataLooksSuspicious({ name: safety?.name, symbol: safety?.symbol })) {
+    pushCode(codes, "suspicious_text");
+  }
+
   return codes.filter((code) => code !== "SAFE" && REASON_CODE_SET.has(code));
+}
+
+export function applyMetadataReasonCodes(verdict, reasonCodes) {
+  const next = {
+    rating: verdict?.rating || "INSUFFICIENT_DATA",
+    confidence: verdict?.confidence || "low",
+    reasons: Array.isArray(verdict?.reasons) ? [...verdict.reasons] : [],
+    disclaimer: verdict?.disclaimer || "",
+  };
+  if (reasonCodes.includes("impersonates_official_token")) {
+    if (!next.reasons.includes(IMPERSONATION_REASON)) next.reasons.push(IMPERSONATION_REASON);
+    if (next.rating !== "INSUFFICIENT_DATA") next.rating = "HIGH_RISK";
+  }
+  if (reasonCodes.includes("suspicious_text")) {
+    if (!next.reasons.includes(SUSPICIOUS_TEXT_REASON)) next.reasons.push(SUSPICIOUS_TEXT_REASON);
+    if (next.rating === "LOW_RISK") next.rating = "ELEVATED_RISK";
+  }
+  return next;
 }
 
 export function buildNotChecked({
@@ -361,12 +398,11 @@ export function attachSchemaV2(body, { lpLockedOrBurned = null } = {}) {
       ? { impact_2pct: null, impact_5pct: null }
       : computedSize;
   const lp_locked_or_burned = typeof lpLockedOrBurned === "boolean" ? lpLockedOrBurned : null;
-  const rating = SCHEMA_V2_RATINGS.includes(verdict.rating) ? verdict.rating : "INSUFFICIENT_DATA";
-  const confidence = SCHEMA_V2_CONFIDENCE.includes(verdict.confidence) ? verdict.confidence : "low";
   const data_timestamp = body?.checkedAt || new Date().toISOString();
 
   const reason_codes = buildReasonCodes({
     chain,
+    address: body?.address,
     price,
     liquidity,
     safety,
@@ -375,6 +411,13 @@ export function attachSchemaV2(body, { lpLockedOrBurned = null } = {}) {
     ownerPowers: owner_powers,
     lpLockedOrBurned: lp_locked_or_burned,
   });
+  const rated = applyMetadataReasonCodes(verdict, reason_codes);
+  verdict.rating = rated.rating;
+  verdict.reasons = rated.reasons;
+  verdict.confidence = rated.confidence;
+  verdict.disclaimer = rated.disclaimer;
+  const rating = SCHEMA_V2_RATINGS.includes(verdict.rating) ? verdict.rating : "INSUFFICIENT_DATA";
+  const confidence = SCHEMA_V2_CONFIDENCE.includes(verdict.confidence) ? verdict.confidence : "low";
   const not_checked = buildNotChecked({
     chain,
     price,

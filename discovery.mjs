@@ -1115,13 +1115,13 @@ export const PAID_ROUTES = [
     atomic: "20000",
     summary: "Fresh Base and Solana launches",
     description:
-      "Returns fresh Base DEX pools from PairCreated/PoolCreated logs: count and launches with chain, tokenAddress, name, symbol, pairAddress, dexId, priceUsd, liquidityUsd, blockNumber, and safetyFlags. Optional query: chain defaults to all; minLiquidity defaults to 10000. Supported chains: base, solana, sol, or all. Solana new-pool listing is not available from public mint RPC alone. Cost: $0.02 (20000 atomic USDC on Base).",
-    supportedChains: ["base", "solana", "sol", "all"],
+      "Returns fresh DEX pools from PairCreated/PoolCreated logs on Base, Robinhood Chain, and Ink: count and launches with chain, tokenAddress, name, symbol, pairAddress, dexId, priceUsd, liquidityUsd, blockNumber, and safetyFlags. Optional query: chain defaults to all; minLiquidity defaults to 10000. Supported chains: base, solana, sol, robinhood, ink, or all. Solana new-pool listing is not available from public mint RPC alone. Cost: $0.02 (20000 atomic USDC on Base).",
+    supportedChains: ["base", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073", "all"],
     inputExample: { chain: "all", minLiquidity: 10000 },
     inputSchema: obj(
       {
-        chain: str("base, solana, or all. Defaults to all.", {
-          enum: ["base", "solana", "sol", "all"],
+        chain: str("base, solana, robinhood, ink, or all. Defaults to all.", {
+          enum: ["base", "solana", "sol", "robinhood", "ink", "all"],
           default: "all",
           example: "all",
         }),
@@ -1299,7 +1299,7 @@ export const PAID_ROUTES = [
         verdict_rating: str("Same as verdict.rating", {
           enum: ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"],
         }),
-        reason_codes: arr(str("Closed-set uppercase snake_case code"), "Machine-readable reason codes"),
+        reason_codes: arr(str("Closed-set reason code"), "Machine-readable reason codes"),
         buy_tax: nullable(num("Buy tax percent, or null")),
         sell_tax: nullable(num("Sell tax percent, or null")),
         can_sell: nullable(bool("Simulated sell result, or null")),
@@ -1540,7 +1540,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.9.0",
+      version: "1.10.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2 PAYMENT-SIGNATURE or x402 v1 X-PAYMENT. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1609,7 +1609,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.9.0", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.10.0", paidRoutes: 15 },
               },
             },
           },
@@ -1639,7 +1639,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.9.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.10.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {

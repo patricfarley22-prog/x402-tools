@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.10.0] - 2026-12-26
+
+- Part 1: shorten hot-path timeouts, add bounded metadata/deployer/LP/RPC-health cache tiers, hedge fallback RPCs, and return partial `/pre-trade` JSON with `not_checked` instead of hanging. Add free `GET /status` and `GET /status.json`.
+- Part 2: add daily Launch Watch self-sampling for Base, Robinhood Chain, and Ink. Self-sampled rows use `source: "self_sampled"` and are not counted as sales. `/metrics` and `/metrics.json` report `by_chain`, `by_launchpad`, date ranges, miss counts, and logged example cases with explorer links.
+- Part 3: add copy-paste `examples/` for AgentKit, `@x402/fetch`, the official Python `x402` client, MCP configs, and a Vercel AI SDK tool. Each example calls `/pre-trade` and skips a buy when `verdict_rating` is `HIGH_RISK` or `can_sell` is `false`. README opens with a 60-second quick start.
+- Part 5: free `/preview` and `/pre-trade?trial=true` include `paid_check_includes`. Trial quota stays off the paying path. `/stats` adds a `funnel` with `last_7d` and `last_30d` counts split into `outside` and `self_test`. Trial users are counted from salted SHA-256 hashes.
+- Part 6: add verified Uniswap v2 factories on Robinhood Chain and Ink, extend `/launches` to those chains, and inspect older official Pons v2 factories plus Sentry V4. Add `impersonates_official_token` from the official Robinhood stock-token registry and `suspicious_text` for instruction-like token metadata. Serve `GET /.well-known/ai-tool/pre-trade.json`. Document Robinhood agentic trading readiness in `docs/robinhood-agentic-watch.md`.
+- Keep 15 paid routes and frozen prices. Ratings stay `LOW_RISK | ELEVATED_RISK | HIGH_RISK | INSUFFICIENT_DATA`. Bump the service version to 1.10.0.
+
 ## [1.9.0] - 2026-12-26
 
 - Accept both x402 v2 `PAYMENT-SIGNATURE` and x402 v1 `X-PAYMENT` on paid routes. v2 settlement stays on the CDP Facilitator when CDP credentials are set, with automatic PayAI fallback on CDP network, 5xx, or unavailable errors. v1 payloads are validated for `x402Version === 1`, scheme `exact`, and network `base` or `eip155:8453`, then verified and settled through CDP when CDP accepts v1, otherwise PayAI `exact` on `base`. Successful v1 settlement returns `X-PAYMENT-RESPONSE`.
