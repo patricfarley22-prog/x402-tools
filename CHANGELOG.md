@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.0] - 2026-12-26
+
+- Add Robinhood Chain (`4663`, canonical name `robinhood`, aliases `robinhood-chain` and `4663`) and Ink (`57073`, canonical name `ink`, aliases `inkonchain` and `57073`) to `/pre-trade`, `/tx`, and `/metrics`. Both chains use ETH gas, official public JSON-RPC with fallback, and env overrides `ROBINHOOD_RPC_URL` / `INK_RPC_URL`.
+- Read Robinhood pools from the official Uniswap v3 factory and Uniswap v4 StateView. Read Ink pools from the official Uniswap v3 factory and Uniswap v4 StateView. Native USD still comes from Chainlink ETH/USD feeds.
+- Add `launchpads.mjs` and a `/pre-trade` `launchpad` object. Ink inspection checks Sentry V5 factory, StateView, LP vault, and launch hook from the official Sentry Ink integration page, plus Hookit Factory v3 / MasterLaunchHook / GraduatedFeeHook signals from official Hookit docs. Robinhood inspection checks Pons V1/V2/V3 factory, hook, and deployer signals from official Pons docs.
+- When Sentry LP vault `lockedLiquidity(token)` is greater than zero, set Schema v2 `lp_locked_or_burned` to `true`. Unverified launchpad lock stays `null`.
+- `/metrics`, `/metrics.json`, and `scripts/update-metrics.mjs` record and resolve 24h/7d outcomes for `robinhood` and `ink` in `by_chain`. Ratings stay `LOW_RISK | ELEVATED_RISK | HIGH_RISK | INSUFFICIENT_DATA`. Paid route count stays 15. Bump the service version to 1.8.0.
+
 ## [1.7.0] - 2026-12-26
 
 - Add append-only `/pre-trade` verdict logging in `metrics.mjs`. Paid and `trial=true` responses append a JSONL row with chain, normalized token address, rating, `reason_codes`, ISO-8601 UTC timestamp, and on-chain baselines (`baseline_price_usd`, `baseline_liquidity_usd`, `baseline_can_sell`). Logs omit IP addresses, payer wallets, auth headers, and secrets.

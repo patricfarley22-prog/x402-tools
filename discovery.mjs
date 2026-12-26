@@ -1221,13 +1221,13 @@ export const PAID_ROUTES = [
     atomic: "10000",
     summary: "One-shot pre-trade combo",
     description:
-      "Returns Schema v2 /pre-trade JSON: schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, lp_locked_or_burned, owner_powers, deployer, data_timestamp, confidence, not_checked, metrics_url, plus price, liquidity, safety, gas, simulation, and screenSummary. Query: chain, address. Cost: $0.01 (10000 atomic USDC on Base).",
-    supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
+      "Returns Schema v2 /pre-trade JSON: schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, lp_locked_or_burned, owner_powers, deployer, launchpad, data_timestamp, confidence, not_checked, metrics_url, plus price, liquidity, safety, gas, simulation, and screenSummary. Chains include robinhood 4663 and ink 57073 with Pons, Sentry, Hookit, and Uniswap v3/v4 hooks. Cost: $0.01 (10000 atomic USDC on Base).",
+    supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
     inputExample: { chain: "base", address: "0x4200000000000000000000000000000000000006" },
     inputSchema: obj(
       {
         chain: str("Chain name", {
-          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
+          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
           example: "base",
         }),
         address: str("Token contract or Solana mint", { example: "0x4200000000000000000000000000000000000006" }),
@@ -1362,13 +1362,13 @@ export const PAID_ROUTES = [
     atomic: "5000",
     summary: "On-chain transaction lookup",
     description:
-      "Returns status confirmed, failed, or pending, plus block or slot, from, to, native value, fee in native units and USD from Chainlink, and decoded ERC-20 Transfer logs with from, to, token, and raw amount when present. Required query: chain and hash. Hash is an EVM transaction hash or a Solana signature. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, solana, sol. Cost: $0.005 (5000 atomic USDC on Base).",
-    supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
+      "Returns status confirmed, failed, or pending, plus block or slot, from, to, native value, fee in native units and USD from Chainlink, and decoded ERC-20 Transfer logs with from, to, token, and raw amount when present. Required query: chain and hash. Hash is an EVM transaction hash or a Solana signature. Supported chains: base, ethereum, eth, bsc, bnb, arbitrum, polygon, matic, solana, sol, robinhood, robinhood-chain, 4663, ink, inkonchain, 57073. Cost: $0.005 (5000 atomic USDC on Base).",
+    supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
     inputExample: { chain: "base", hash: "0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d" },
     inputSchema: obj(
       {
         chain: str("Chain name", {
-          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol"],
+          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
           example: "base",
         }),
         hash: str("EVM transaction hash or Solana signature", {
@@ -1539,7 +1539,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.7.0",
+      version: "1.8.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1596,7 +1596,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.7.0", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.8.0", paidRoutes: 15 },
               },
             },
           },
@@ -1626,7 +1626,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.7.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.8.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {

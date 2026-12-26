@@ -189,8 +189,8 @@ Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries w
 | `GET /audit` | `$0.03` | `token=<address>`, optional `chain=base\|solana` (auto-detects `0x` vs Solana mint) |
 | `GET /launches` | `$0.02` | optional `chain=base\|solana\|all`, `minLiquidity=10000` |
 | `GET /deep-audit` | `$0.05` | `token=<address>` (or `address=`), optional `chain=base\|solana\|ethereum\|bsc\|arbitrum\|polygon` |
-| `GET /pre-trade` | `$0.01` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana`, `address=<token or mint>` |
-| `GET /tx` | `$0.005` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana`, `hash=<tx hash or Solana signature>` |
+| `GET /pre-trade` | `$0.01` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana\|robinhood\|ink`, `address=<token or mint>` |
+| `GET /tx` | `$0.005` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana\|robinhood\|ink`, `hash=<tx hash or Solana signature>` |
 
 ### `/report`
 
@@ -246,7 +246,7 @@ Composite paid audit for agents. Runs token safety, DEX liquidity/volume/pair he
 
 ### `/pre-trade`
 
-One-call combo for trading bots. Required query: `chain` and `address`. Runs on-chain USD price, DEX pool/reserve liquidity, safety screen, chain gas or Solana priority fee, a read-only buy/sell simulation, and read-only deployer history in parallel. Returns the v1.3–v1.5 nested objects `price`, `liquidity`, `safety`, `gas`, `simulation`, `deployer`, `screenSummary`, and `verdict` (`rating`, `confidence`, `reasons`, `disclaimer`), plus frozen Schema v2 top-level fields. `verdict.rating` is `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. `verdict.disclaimer` is "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety." Optional `trial=true` uses the 3/day/IP free quota.
+One-call combo for trading bots. Required query: `chain` and `address`. Supported chains include `robinhood` (`4663`, aliases `robinhood-chain`) and `ink` (`57073`, alias `inkonchain`). Runs on-chain USD price, DEX pool/reserve liquidity, safety screen, chain gas or Solana priority fee, a read-only buy/sell simulation, read-only deployer history, and launchpad/hook inspection in parallel. On Robinhood Chain the launchpad field reports Pons V1/V2/V3 and Uniswap v3/v4 hook signals. On Ink it reports Sentry V5 and Hookit factory/hook signals. Returns the v1.3–v1.5 nested objects `price`, `liquidity`, `safety`, `gas`, `simulation`, `deployer`, `screenSummary`, and `verdict` (`rating`, `confidence`, `reasons`, `disclaimer`), plus frozen Schema v2 top-level fields and `launchpad`. `verdict.rating` is `LOW_RISK`, `ELEVATED_RISK`, `HIGH_RISK`, or `INSUFFICIENT_DATA`. `verdict.disclaimer` is "Automated on-chain technical signals only. Not financial, investment, or legal advice, and not a guarantee of token safety." Optional `trial=true` uses the 3/day/IP free quota.
 
 Schema v2 (`schema_version`: `"2.0"`) top-level fields:
 
@@ -260,7 +260,8 @@ Schema v2 (`schema_version`: `"2.0"`) top-level fields:
 | `sell_tax` | number or `null` | Simulated sell tax percent; `null` when simulation was not checked |
 | `can_sell` | boolean or `null` | Simulated sell result; `null` when simulation was not checked |
 | `max_trade_size_usd` | `{ impact_2pct, impact_5pct }` | USD sizes for 2% and 5% constant-product impact from verified pool liquidity; both `null` when liquidity is unverified |
-| `lp_locked_or_burned` | boolean or `null` | `true` when at least 90% of V2 LP `totalSupply` sits at `0x0` or `0xdead`; otherwise `null` |
+| `lp_locked_or_burned` | boolean or `null` | `true` when at least 90% of V2 LP `totalSupply` sits at `0x0` or `0xdead`, or when a launchpad LP lock is verified on-chain; otherwise `null` |
+| `launchpad` | object | `{ detected, name, version, venue, uniswap_v4_hook, lp_locked_via_launchpad, status, note }` for Pons, Sentry, and Hookit inspection |
 | `owner_powers` | object | `{ can_mint, can_pause, can_blacklist, owner_renounced }`; each value is boolean or `null` |
 | `deployer` | object | Phase 2 deployer history object |
 | `data_timestamp` | string | ISO-8601 UTC timestamp |
@@ -314,7 +315,7 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
 | `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.7.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
+| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.8.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
 | `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
 | `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, and rolling request plus paid-call latency `p50Ms` / `p95Ms`. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down |

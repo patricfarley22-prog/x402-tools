@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { normalizeTradeChain } from "./onchain.mjs";
 
 export const METRICS_SCHEMA_VERSION = "1.0";
 export const VERDICT_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
@@ -135,7 +136,7 @@ export function normalizeTokenAddress(chain, address) {
 
 export function sanitizeVerdictRecord(input) {
   const src = input && typeof input === "object" ? input : {};
-  const chain = String(src.chain || "").trim().toLowerCase();
+  const chain = normalizeTradeChain(src.chain) || String(src.chain || "").trim().toLowerCase();
   const address = normalizeTokenAddress(chain, src.address);
   const verdict = VERDICT_RATINGS.includes(src.verdict) ? src.verdict : "INSUFFICIENT_DATA";
   const reason_codes = Array.isArray(src.reason_codes)
@@ -481,7 +482,7 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
       <li>Every paid or trial <code>GET /pre-trade</code> verdict appends a JSONL row with chain, token address, rating, reason_codes, UTC timestamp, and on-chain baselines.</li>
       <li>Logs omit IP addresses, payer wallets, auth headers, and secrets.</li>
       <li>A scheduled GitHub Action snapshots runtime rows into <code>data/verdicts.jsonl</code> because Render free-tier disk is ephemeral.</li>
-      <li>After 24 hours and 7 days, the checker re-reads public JSON-RPC, Chainlink feeds, and DEX pool contracts.</li>
+      <li>After 24 hours and 7 days, the checker re-reads public JSON-RPC, Chainlink feeds, and DEX pool contracts, including Robinhood Chain and Ink.</li>
       <li><code>RUGGED</code> if verified LP dropped at least 90% versus baseline liquidity, or a read-only sell simulation fails, or verified USD price dropped at least 95% versus baseline price.</li>
       <li><code>OK</code> if those on-chain checks succeeded and no rug condition triggered.</li>
       <li><code>UNKNOWN</code> if the public RPC failed or the baseline was not comparable.</li>

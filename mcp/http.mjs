@@ -33,7 +33,7 @@ const FREE_REMOTE_TOOLS = [
         chain: {
           type: "string",
           description: "Chain name",
-          enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana"],
+          enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana", "robinhood", "ink"],
         },
         address: { type: "string", description: "Token contract or Solana mint address" },
       },

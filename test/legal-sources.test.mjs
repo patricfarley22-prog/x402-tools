@@ -30,6 +30,7 @@ const RUNTIME_FILES = [
   "pretrade.mjs",
   "trade-sim.mjs",
   "deployer.mjs",
+  "launchpads.mjs",
   "schema-v2.mjs",
   "metrics.mjs",
   "scripts/update-metrics.mjs",
@@ -61,6 +62,11 @@ describe("restricted third-party data sources", () => {
     assert.equal(EVM_CHAINS.bsc.rpcFallbacks.includes("https://bsc-dataseed.bnbchain.org"), true);
     assert.equal(EVM_CHAINS.arbitrum.rpcFallbacks.includes("https://arb1.arbitrum.io/rpc"), true);
     assert.equal(EVM_CHAINS.polygon.rpcFallbacks.includes("https://polygon-rpc.com"), true);
+    assert.match(EVM_CHAINS.robinhood.rpc, /rpc\.mainnet\.chain\.robinhood\.com|https?:\/\//);
+    assert.equal(EVM_CHAINS.robinhood.rpcFallbacks.includes("https://robinhood.drpc.org"), true);
+    assert.match(EVM_CHAINS.ink.rpc, /rpc-gel\.inkonchain\.com|https?:\/\//);
+    assert.equal(EVM_CHAINS.ink.rpcFallbacks.includes("https://rpc-qnd.inkonchain.com"), true);
+    assert.equal(EVM_CHAINS.ink.rpcFallbacks.includes("https://ink.drpc.org"), true);
     assert.match(SOLANA_RPC, /mainnet-beta\.solana\.com|https?:\/\//);
     const joined = JSON.stringify({ EVM_CHAINS, SOLANA_RPC }).toLowerCase();
     assert.equal(joined.includes("publicnode.com"), false);

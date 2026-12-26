@@ -19,6 +19,7 @@ import {
 import { notCheckedSimulation, simulateTokenTrade } from "./trade-sim.mjs";
 import { inspectDeployerHistory, insufficientDeployer } from "./deployer.mjs";
 import { attachSchemaV2, inspectLpLockedOrBurned } from "./schema-v2.mjs";
+import { inspectLaunchpad, launchpadPublicFields } from "./launchpads.mjs";
 
 export const SCREEN_NOTE = "Market data and automated on-chain screen only, not financial advice";
 export const VERDICT_DISCLAIMER =
@@ -70,7 +71,7 @@ async function loadPrice(chain, address) {
   };
 }
 
-async function loadLiquidity(chain, address) {
+async function loadLiquidity(chain, address, extraV4Keys = []) {
   if (chain === "solana") {
     const mint = await inspectSolanaMint(address);
     return {
@@ -88,7 +89,7 @@ async function loadLiquidity(chain, address) {
       note: "Solana mint snapshot from public RPC. EVM pool reserve reads are used on Base and other EVM chains.",
     };
   }
-  const pools = await findTokenPools(chain, address);
+  const pools = await findTokenPools(chain, address, { extraV4Keys });
   const totalLiquidityUsd = pools.reduce((sum, pool) => sum + (Number(pool.liquidityUsd) || 0), 0);
   return {
     poolCount: pools.length,
@@ -166,7 +167,7 @@ export function applyDeployerToVerdict(verdict, deployer) {
   return { ...verdict, rating, reasons: reasons.slice(0, 16) };
 }
 
-export function buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer }) {
+export function buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer, launchpad }) {
   const flags = [];
   if (!price?.ok) flags.push(`Price read failed: ${price?.error || "unavailable"}.`);
   else if (price.priceUsd == null) flags.push("No on-chain USD spot price was returned.");
@@ -204,6 +205,16 @@ export function buildScreenSummary({ chain, price, liquidity, safety, gas, simul
     );
   } else if (simulation) {
     flags.push(`Buy/sell simulation was not checked${simulation.note ? `: ${simulation.note}` : "."}`);
+  }
+
+  if (launchpad?.status === "checked" && launchpad.detected) {
+    flags.push(
+      `Launchpad ${launchpad.name || "unknown"} ${launchpad.version || ""} was detected on-chain${
+        launchpad.venue ? ` on ${launchpad.venue}` : ""
+      }.`
+    );
+  } else if (launchpad?.status === "insufficient_data") {
+    flags.push(`Launchpad inspection is insufficient_data${launchpad.note ? `: ${launchpad.note}` : "."}`);
   }
 
   if (deployer?.status === "ok" || deployer?.status === "partial") {
@@ -412,12 +423,31 @@ export async function preTradeCheck(query) {
       const deployerPromise = inspectDeployerHistory({ chain, address: token, timeoutMs: 4500 }).catch((err) =>
         insufficientDeployer(`Deployer history was not checked: ${String(err?.message || err)}.`)
       );
-      const [price, liquidity, safety, gas] = await Promise.all([
+      const launchpadPromise = inspectLaunchpad({ chain, address: token }).catch((err) =>
+        launchpadPublicFields({
+          detected: false,
+          name: null,
+          version: null,
+          venue: null,
+          uniswap_v4_hook: null,
+          lp_locked_via_launchpad: null,
+          status: "insufficient_data",
+          note: `Launchpad inspection was not checked: ${String(err?.message || err)}.`,
+        })
+      );
+      const [price, safety, gas, deployer, launchpadRaw] = await Promise.all([
         settleSection("price", () => loadPrice(chain, token)),
-        settleSection("liquidity", () => loadLiquidity(chain, token)),
         settleSection("safety", () => loadSafety(chain, token)),
         settleSection("gas", () => loadGas(chain)),
+        deployerPromise,
+        launchpadPromise,
       ]);
+      let launchpad = launchpadRaw;
+      if (chain === "robinhood" && !launchpad?.detected && deployer?.address) {
+        launchpad = await inspectLaunchpad({ chain, address: token, deployer: deployer.address }).catch(() => launchpad);
+      }
+      const extraV4Keys = launchpad?.poolKey ? [launchpad.poolKey] : [];
+      const liquidity = await settleSection("liquidity", () => loadLiquidity(chain, token, extraV4Keys));
       const pairAddress = liquidity?.ok ? liquidity.topPools?.[0]?.pairAddress || null : null;
       const lpPromise = inspectLpLockedOrBurned({ chain, pairAddress, timeoutMs: 2500 }).catch(() => null);
       let simulation;
@@ -431,10 +461,11 @@ export async function preTradeCheck(query) {
       } catch (err) {
         simulation = notCheckedSimulation(`Buy/sell simulation was not checked: ${String(err?.message || err)}.`);
       }
-      const deployer = await deployerPromise;
-      const lpLockedOrBurned = await lpPromise;
+      let lpLockedOrBurned = await lpPromise;
+      if (launchpad?.lp_locked_via_launchpad === true) lpLockedOrBurned = true;
       const checkedAt = new Date().toISOString();
       const verdict = applyDeployerToVerdict(buildVerdict({ chain, price, liquidity, safety, gas, simulation }), deployer);
+      const launchpadOut = launchpadPublicFields(launchpad);
       return attachSchemaV2(
         {
           tool: "Pre-trade combo",
@@ -447,7 +478,8 @@ export async function preTradeCheck(query) {
           gas,
           simulation,
           deployer,
-          screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer }),
+          launchpad: launchpadOut,
+          screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer, launchpad: launchpadOut }),
           verdict,
           sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
           note: SCREEN_NOTE,
