@@ -1667,7 +1667,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/stats": freeGet({
         summary: "Unpaid-vs-paid funnel counters",
         description:
-          "In-memory since-boot counts for free discovery hits, paid-route 402/200 outcomes, unique and repeat payer wallets, paid calls per route, cache hit/miss counters, uptimeSeconds, rolling request plus paid-call latency p50/p95, and a funnel with last_7d and last_30d outside vs self_test counts. Trial users are counted from salted SHA-256 hashes. No payer addresses, PII, IP addresses, or secrets. On Render free tier these stats reset when the instance restarts or spins down. Does not affect paywall behavior.",
+          "Since-boot counts for free discovery hits, paid-route 402/200 outcomes, paid calls per route, cache hit/miss counters, uptimeSeconds, and rolling latency p50/p95, plus unique and repeat payer wallets and a funnel with last_7d and last_30d outside, self_test, and verification counts. Paying-wallet counts come from Base USDC Transfer events into payTo. Trial users are counted from salted SHA-256 hashes. No payer addresses, PII, IP addresses, or secrets. Does not affect paywall behavior.",
         responses: { 200: { description: "JSON funnel counters with Cache-Control: no-store" } },
       }),
       "/metrics": freeGet({

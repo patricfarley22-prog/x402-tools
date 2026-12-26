@@ -91,6 +91,12 @@ import {
 } from "./onchain.mjs";
 import { bazaarDiscoveryConfig, openApiSpec, paidRouteByPath, wellKnownX402 } from "./discovery.mjs";
 import { createFunnelStats, funnelStatsMiddleware, recordTrialUser, snapshotFunnelStats } from "./stats.mjs";
+import {
+  applyLiveTransfersToStats,
+  applySnapshotToStats,
+  funnelLiveRefreshEnabled,
+  refreshOnchainTransfers,
+} from "./funnel-onchain.mjs";
 import { buildStatusSnapshot, renderStatusHtml } from "./status.mjs";
 import {
   PAYAI_FACILITATOR_URL,
@@ -815,6 +821,9 @@ const settlingFacilitator = createFallbackFacilitator(facilitatorClients);
 const app = express();
 app.set("trust proxy", 1);
 const funnelStats = createFunnelStats();
+if (funnelLiveRefreshEnabled()) {
+  applySnapshotToStats(funnelStats);
+}
 const trialLimiter = createTrialLimiter();
 const remoteMcp = createRemoteMcp({
   version: PACKAGE_JSON.version,
@@ -949,9 +958,17 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.get("/stats", (_req, res) => {
+app.get("/stats", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.set("Access-Control-Allow-Origin", "*");
+  if (funnelLiveRefreshEnabled()) {
+    try {
+      const live = await refreshOnchainTransfers();
+      applyLiveTransfersToStats(funnelStats, live);
+    } catch {
+      // Keep the snapshot and in-memory counts if the live refresh fails.
+    }
+  }
   res.json({ ...snapshotFunnelStats(funnelStats), cache: cacheStats() });
 });
 

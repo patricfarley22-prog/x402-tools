@@ -34,6 +34,7 @@
     "schema-v2.mjs",
     "metrics.mjs",
     "stats.mjs",
+    "funnel-onchain.mjs",
     "status.mjs",
     "trial.mjs",
     "paid-check.mjs",
@@ -77,6 +78,7 @@
     "index-bazaar": "node scripts/index-bazaar.mjs",
     "launch-watch": "node scripts/launch-watch.mjs",
     "update-metrics": "node scripts/update-metrics.mjs",
+    "update-funnel": "node scripts/update-funnel.mjs",
     "branding": "node scripts/generate-branding.mjs"
   },
   "engines": {

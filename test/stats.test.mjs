@@ -66,8 +66,8 @@ describe("funnel stats counters", () => {
     assert.equal(snap.uniquePayers.allTime, 0);
     assert.equal(snap.uniquePayers.last7d, 0);
     assert.equal(snap.repeatPayers, 0);
-    assert.match(snap.persistenceNote, /Render free tier/);
-    assert.match(snap.persistenceNote, /in memory/);
+    assert.match(snap.persistenceNote, /Base USDC Transfer/);
+    assert.match(snap.persistenceNote, /restart/);
     assert.equal(JSON.stringify(snap).includes("ip"), false);
   });
 

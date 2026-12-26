@@ -197,7 +197,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(typeof before.uniquePayers.last7d, "number");
     assert.equal(typeof before.repeatPayers, "number");
     assert.equal(typeof before.paidCallsByRoute["/price"], "number");
-    assert.match(before.persistenceNote, /Render free tier/);
+    assert.match(before.persistenceNote, /Base USDC Transfer/);
     assert.equal(typeof before.cache.hits, "number");
     assert.equal(typeof before.cache.misses, "number");
     assert.equal(typeof before.cache.entries, "number");

@@ -31,6 +31,7 @@ export const CACHE_TTLS = {
   deployer: 600_000,
   lpLock: 300_000,
   rpcHealth: 20_000,
+  funnel: 300_000,
 };
 
 export function clampCacheTtl(ttlMs) {

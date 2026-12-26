@@ -38,6 +38,8 @@ const RUNTIME_FILES = [
   "scripts/update-metrics.mjs",
   "scripts/launch-watch.mjs",
   "stats.mjs",
+  "funnel-onchain.mjs",
+  "scripts/update-funnel.mjs",
   "status.mjs",
   "trial.mjs",
   "paid-check.mjs",

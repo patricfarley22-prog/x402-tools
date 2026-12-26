@@ -105,8 +105,8 @@ describe("conversion funnel windows", () => {
     assert.equal(encoded.toLowerCase().includes(OUTSIDE), false);
     assert.equal(encoded.toLowerCase().includes(SELF_TEST), false);
     assert.equal(snap.funnel.last_7d.outside.trial_users, 1);
-    assert.match(snap.funnel.persistenceNote, /Render free tier/);
-    assert.match(snap.persistenceNote, /in memory/);
+    assert.match(snap.funnel.persistenceNote, /Base USDC Transfer/);
+    assert.match(snap.persistenceNote, /restart/);
     assert.equal(hashTrialUser("203.0.113.9").includes("203.0.113.9"), false);
     assert.match(hashTrialUser("203.0.113.9"), /^[a-f0-9]{64}$/);
 
@@ -193,6 +193,6 @@ describe("live trial preview and paid-path isolation", () => {
     assert.equal(encoded.includes("203.0.113.80"), false);
     assert.equal(encoded.includes("127.0.0.1"), false);
     assert.equal(encoded.toLowerCase().includes(PAY_TO), false);
-    assert.match(stats.persistenceNote, /Render free tier/);
+    assert.match(stats.persistenceNote, /Base USDC Transfer/);
   });
 });
