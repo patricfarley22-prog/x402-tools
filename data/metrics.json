@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-26T21:51:32.754Z",
+  "generated_at": "2026-12-27T05:47:24.228Z",
   "total_verdicts": 22,
   "self_sampled_verdicts": 15,
   "dates_covered": {
@@ -83,16 +83,16 @@
     "INSUFFICIENT_DATA": 3
   },
   "outcomes_24h": {
-    "checked": 0,
+    "checked": 5,
     "rugged": 0,
-    "ok": 0,
+    "ok": 5,
     "unknown": 0,
     "high_risk_checked": 0,
     "high_risk_rugged": 0,
     "high_risk_rug_rate": null,
-    "low_risk_checked": 0,
+    "low_risk_checked": 5,
     "low_risk_misses": 0,
-    "low_risk_miss_rate": null
+    "low_risk_miss_rate": 0
   },
   "outcomes_7d": {
     "checked": 0,
@@ -111,6 +111,24 @@
     "note": "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUGGED."
   },
   "example_cases": [
+    {
+      "id": "0687629c5a9ef6f358adde8e3287714ad65c0d4eb353114c6b49c7e2be60fe92",
+      "chain": "base",
+      "address": "0x4200000000000000000000000000000000000006",
+      "name": null,
+      "symbol": null,
+      "launchpad": null,
+      "verdict": "LOW_RISK",
+      "reason_codes": [
+        "DEPLOYER_INSUFFICIENT_DATA"
+      ],
+      "timestamp": "2026-12-26T04:20:12.368Z",
+      "source": null,
+      "outcome_24h": "OK",
+      "outcome_7d": null,
+      "what_happened_next": "OK",
+      "explorer_url": "https://basescan.org/token/0x4200000000000000000000000000000000000006"
+    },
     {
       "id": "b8542dba0d4dc860d16f34acf9b7d1bbb350baee3bce8f389c9152d4bf84309b",
       "chain": "robinhood",
@@ -194,27 +212,8 @@
       "outcome_7d": null,
       "what_happened_next": "Pending 24h check",
       "explorer_url": "https://explorer.inkonchain.com/token/0x443ee4ef56bc4a757a75803e9a483389a3acf7f8"
-    },
-    {
-      "id": "8995fe3424c9e26f277fa155c861a0f5214c5f6ec644c6be571ec924b8460004",
-      "chain": "ink",
-      "address": "0xb8397bff7288cd9308d71ef2ef2b94d6bd2317e4",
-      "name": "Fuzzy",
-      "symbol": "Fuzzy",
-      "launchpad": null,
-      "verdict": "HIGH_RISK",
-      "reason_codes": [
-        "CANNOT_BUY",
-        "DEPLOYER_INSUFFICIENT_DATA"
-      ],
-      "timestamp": "2026-12-26T17:16:20.848Z",
-      "source": "self_sampled",
-      "outcome_24h": null,
-      "outcome_7d": null,
-      "what_happened_next": "Pending 24h check",
-      "explorer_url": "https://explorer.inkonchain.com/token/0xb8397bff7288cd9308d71ef2ef2b94d6bd2317e4"
     }
   ],
-  "sample_size": 0,
-  "small_sample_note": "Sample size is 0 resolved outcomes, which is below 30. Reported rates are not yet a stable accuracy sample."
+  "sample_size": 5,
+  "small_sample_note": "Sample size is 5 resolved outcomes, which is below 30. Reported rates are not yet a stable accuracy sample."
 }
