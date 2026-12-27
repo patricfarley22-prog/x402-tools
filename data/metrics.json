@@ -1,68 +1,68 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-27T13:19:37.840Z",
-  "total_verdicts": 22,
-  "self_sampled_verdicts": 15,
+  "generated_at": "2026-12-27T14:43:59.249Z",
+  "total_verdicts": 30,
+  "self_sampled_verdicts": 23,
   "dates_covered": {
     "from": "2026-12-26T01:43:37.876Z",
-    "to": "2026-12-26T19:21:10.580Z"
+    "to": "2026-12-27T14:43:33.033Z"
   },
   "by_chain": {
     "base": {
-      "total": 11,
-      "low_risk": 8,
+      "total": 13,
+      "low_risk": 9,
       "elevated_risk": 1,
-      "high_risk": 2,
-      "insufficient_data": 0,
-      "high_risk_flagged": 2,
-      "high_risk_rugged_or_unsellable": 0,
-      "low_risk_misses": 0,
-      "self_sampled": 4,
-      "dates_covered": {
-        "from": "2026-12-26T01:43:37.876Z",
-        "to": "2026-12-26T19:21:10.580Z"
-      }
-    },
-    "robinhood": {
-      "total": 5,
-      "low_risk": 0,
-      "elevated_risk": 1,
-      "high_risk": 4,
-      "insufficient_data": 0,
-      "high_risk_flagged": 4,
-      "high_risk_rugged_or_unsellable": 0,
-      "low_risk_misses": 0,
-      "self_sampled": 5,
-      "dates_covered": {
-        "from": "2026-12-26T17:15:03.300Z",
-        "to": "2026-12-26T17:16:20.848Z"
-      }
-    },
-    "ink": {
-      "total": 6,
-      "low_risk": 0,
-      "elevated_risk": 0,
       "high_risk": 3,
-      "insufficient_data": 3,
+      "insufficient_data": 0,
       "high_risk_flagged": 3,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
       "self_sampled": 6,
       "dates_covered": {
+        "from": "2026-12-26T01:43:37.876Z",
+        "to": "2026-12-27T14:43:33.033Z"
+      }
+    },
+    "robinhood": {
+      "total": 8,
+      "low_risk": 0,
+      "elevated_risk": 3,
+      "high_risk": 5,
+      "insufficient_data": 0,
+      "high_risk_flagged": 5,
+      "high_risk_rugged_or_unsellable": 0,
+      "low_risk_misses": 0,
+      "self_sampled": 8,
+      "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2026-12-26T17:16:20.848Z"
+        "to": "2026-12-27T14:43:33.033Z"
+      }
+    },
+    "ink": {
+      "total": 9,
+      "low_risk": 0,
+      "elevated_risk": 0,
+      "high_risk": 6,
+      "insufficient_data": 3,
+      "high_risk_flagged": 6,
+      "high_risk_rugged_or_unsellable": 0,
+      "low_risk_misses": 0,
+      "self_sampled": 9,
+      "dates_covered": {
+        "from": "2026-12-26T17:15:03.300Z",
+        "to": "2026-12-27T14:43:33.033Z"
       }
     }
   },
   "by_launchpad": {
     "none": {
-      "total": 21,
-      "high_risk_flagged": 8,
+      "total": 28,
+      "high_risk_flagged": 12,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2026-12-26T19:21:10.580Z"
+        "to": "2026-12-27T14:43:33.033Z"
       }
     },
     "pons": {
@@ -74,12 +74,22 @@
         "from": "2026-12-26T17:15:03.300Z",
         "to": "2026-12-26T17:15:03.300Z"
       }
+    },
+    "hookit": {
+      "total": 1,
+      "high_risk_flagged": 1,
+      "high_risk_rugged_or_unsellable": 0,
+      "low_risk_misses": 0,
+      "dates_covered": {
+        "from": "2026-12-27T14:43:33.033Z",
+        "to": "2026-12-27T14:43:33.033Z"
+      }
     }
   },
   "by_verdict": {
-    "LOW_RISK": 8,
-    "ELEVATED_RISK": 2,
-    "HIGH_RISK": 9,
+    "LOW_RISK": 9,
+    "ELEVATED_RISK": 4,
+    "HIGH_RISK": 14,
     "INSUFFICIENT_DATA": 3
   },
   "outcomes_24h": {
@@ -130,88 +140,84 @@
       "explorer_url": "https://basescan.org/token/0x4200000000000000000000000000000000000006"
     },
     {
-      "id": "b8542dba0d4dc860d16f34acf9b7d1bbb350baee3bce8f389c9152d4bf84309b",
-      "chain": "robinhood",
-      "address": "0xf3b4e290c04dc7a4c0fdb961569832658af98af2",
-      "name": "Pepe++",
-      "symbol": "PEPE++",
+      "id": "d39a7d967fef75165306097ecd3fafa46342538be757c73c7218cdc700d2ffaa",
+      "chain": "base",
+      "address": "0x955cbd7eb054dcd06f8885181e85c2d712c20190",
+      "name": "DeepSeek",
+      "symbol": "Seek",
       "launchpad": null,
       "verdict": "HIGH_RISK",
       "reason_codes": [
-        "CANNOT_BUY",
+        "LOW_LIQUIDITY",
         "DEPLOYER_INSUFFICIENT_DATA"
       ],
-      "timestamp": "2026-12-26T17:16:20.848Z",
+      "timestamp": "2026-12-27T14:43:33.033Z",
       "source": "self_sampled",
       "outcome_24h": null,
       "outcome_7d": null,
       "what_happened_next": "Pending 24h check",
-      "explorer_url": "https://robinhoodchain.blockscout.com/token/0xf3b4e290c04dc7a4c0fdb961569832658af98af2"
+      "explorer_url": "https://basescan.org/token/0x955cbd7eb054dcd06f8885181e85c2d712c20190"
     },
     {
-      "id": "1231c6c1c1da34b2c30c042a4d9ebd367bedc05314584c2b5e79ed2f63cd0f2d",
+      "id": "23921c585d5c7567f0b9e005c4c8f0ae1217f4fbe6f6a89b128db4d8538e1bf0",
       "chain": "robinhood",
-      "address": "0xf21e0fcecb54c1fd771b2e654f509d198c649b38",
-      "name": "Pepe++",
-      "symbol": "PEPE++",
-      "launchpad": null,
-      "verdict": "HIGH_RISK",
-      "reason_codes": [
-        "CANNOT_BUY",
-        "DEPLOYER_INSUFFICIENT_DATA"
-      ],
-      "timestamp": "2026-12-26T17:16:20.848Z",
-      "source": "self_sampled",
-      "outcome_24h": null,
-      "outcome_7d": null,
-      "what_happened_next": "Pending 24h check",
-      "explorer_url": "https://robinhoodchain.blockscout.com/token/0xf21e0fcecb54c1fd771b2e654f509d198c649b38"
-    },
-    {
-      "id": "9ea4a8a0aa90d24e1d716976d36696c5dbbdff9f3ce027dc5c82a288b95a5297",
-      "chain": "ink",
-      "address": "0x81bcf053092b9a2cafe696926be539e2c9f1c96f",
-      "name": "Tenfold",
-      "symbol": "TFOLD",
+      "address": "0x3cdc5ff18074c9002df0fed9a9df0c7c58d9f61b",
+      "name": "Fuku-chan",
+      "symbol": "FUKU",
       "launchpad": null,
       "verdict": "HIGH_RISK",
       "reason_codes": [
         "PRICE_UNAVAILABLE",
         "RPC_PARTIAL_DATA",
         "NO_LIQUIDITY",
-        "PROXY_CONTRACT",
+        "OWNER_NOT_RENOUNCED",
         "SIMULATION_NOT_CHECKED",
         "DEPLOYER_INSUFFICIENT_DATA"
       ],
-      "timestamp": "2026-12-26T17:16:20.848Z",
+      "timestamp": "2026-12-27T14:43:33.033Z",
       "source": "self_sampled",
       "outcome_24h": null,
       "outcome_7d": null,
       "what_happened_next": "Pending 24h check",
-      "explorer_url": "https://explorer.inkonchain.com/token/0x81bcf053092b9a2cafe696926be539e2c9f1c96f"
+      "explorer_url": "https://robinhoodchain.blockscout.com/token/0x3cdc5ff18074c9002df0fed9a9df0c7c58d9f61b"
     },
     {
-      "id": "cff4258500bfe127f7b19b78b335a53e0eb1c5bbf489b38fd094d2e20d864b20",
+      "id": "88b6b5454165b0181bec86efcfa0a144347ef5688596ced79c1e062b9c4efb7d",
       "chain": "ink",
-      "address": "0x443ee4ef56bc4a757a75803e9a483389a3acf7f8",
-      "name": "Ingot",
-      "symbol": "Ingot",
+      "address": "0x823c63840f006eed659487fc65d75b360d8abb59",
+      "name": "octonk.world",
+      "symbol": "OCTO",
       "launchpad": null,
       "verdict": "HIGH_RISK",
       "reason_codes": [
-        "PRICE_UNAVAILABLE",
-        "RPC_PARTIAL_DATA",
-        "NO_LIQUIDITY",
-        "PROXY_CONTRACT",
-        "SIMULATION_NOT_CHECKED",
+        "CANNOT_BUY",
         "DEPLOYER_INSUFFICIENT_DATA"
       ],
-      "timestamp": "2026-12-26T17:16:20.848Z",
+      "timestamp": "2026-12-27T14:43:33.033Z",
       "source": "self_sampled",
       "outcome_24h": null,
       "outcome_7d": null,
       "what_happened_next": "Pending 24h check",
-      "explorer_url": "https://explorer.inkonchain.com/token/0x443ee4ef56bc4a757a75803e9a483389a3acf7f8"
+      "explorer_url": "https://explorer.inkonchain.com/token/0x823c63840f006eed659487fc65d75b360d8abb59"
+    },
+    {
+      "id": "71113c063a9e88ff55a9f66673ab729e921a7f633560ceea44c676d212299e1a",
+      "chain": "ink",
+      "address": "0x2f900a1636ce932679de748ab21a23705c21d43d",
+      "name": "bid this cat",
+      "symbol": "btc",
+      "launchpad": null,
+      "verdict": "HIGH_RISK",
+      "reason_codes": [
+        "CANNOT_BUY",
+        "DEPLOYER_INSUFFICIENT_DATA"
+      ],
+      "timestamp": "2026-12-27T14:43:33.033Z",
+      "source": "self_sampled",
+      "outcome_24h": null,
+      "outcome_7d": null,
+      "what_happened_next": "Pending 24h check",
+      "explorer_url": "https://explorer.inkonchain.com/token/0x2f900a1636ce932679de748ab21a23705c21d43d"
     }
   ],
   "sample_size": 6,
