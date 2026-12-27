@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-27T05:47:24.228Z",
+  "generated_at": "2026-12-27T13:19:37.840Z",
   "total_verdicts": 22,
   "self_sampled_verdicts": 15,
   "dates_covered": {
@@ -83,14 +83,14 @@
     "INSUFFICIENT_DATA": 3
   },
   "outcomes_24h": {
-    "checked": 5,
+    "checked": 6,
     "rugged": 0,
-    "ok": 5,
+    "ok": 6,
     "unknown": 0,
     "high_risk_checked": 0,
     "high_risk_rugged": 0,
     "high_risk_rug_rate": null,
-    "low_risk_checked": 5,
+    "low_risk_checked": 6,
     "low_risk_misses": 0,
     "low_risk_miss_rate": 0
   },
@@ -112,7 +112,7 @@
   },
   "example_cases": [
     {
-      "id": "0687629c5a9ef6f358adde8e3287714ad65c0d4eb353114c6b49c7e2be60fe92",
+      "id": "2deb2101ee4d07f5166148584667fb8a05e85e4781e2e01ee66bd6b91d7353d6",
       "chain": "base",
       "address": "0x4200000000000000000000000000000000000006",
       "name": null,
@@ -122,7 +122,7 @@
       "reason_codes": [
         "DEPLOYER_INSUFFICIENT_DATA"
       ],
-      "timestamp": "2026-12-26T04:20:12.368Z",
+      "timestamp": "2026-12-26T12:10:26.328Z",
       "source": null,
       "outcome_24h": "OK",
       "outcome_7d": null,
@@ -214,6 +214,6 @@
       "explorer_url": "https://explorer.inkonchain.com/token/0x443ee4ef56bc4a757a75803e9a483389a3acf7f8"
     }
   ],
-  "sample_size": 5,
-  "small_sample_note": "Sample size is 5 resolved outcomes, which is below 30. Reported rates are not yet a stable accuracy sample."
+  "sample_size": 6,
+  "small_sample_note": "Sample size is 6 resolved outcomes, which is below 30. Reported rates are not yet a stable accuracy sample."
 }
