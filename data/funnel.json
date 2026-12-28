@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-27T13:56:37.777Z",
-  "lastBlock": 75933406,
-  "lastTimestamp": "2026-12-27T13:10:56.000Z",
+  "updatedAt": "2026-12-28T17:13:16.127Z",
+  "lastBlock": 76080305,
+  "lastTimestamp": "2026-12-27T21:20:36.000Z",
   "payTo": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
   "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   "source": "base.blockscout.com",
@@ -277,6 +277,14 @@
       "value": "2000",
       "block": 75933406,
       "at": "2026-12-27T13:10:56.000Z"
+    },
+    {
+      "txHash": "0x237c8a8e0930abe9ca18f1f976e79dd5a184285a98ea4e1881082893c363604b",
+      "from": "0xeda6e1203f26d0e68a0d57c10317ae03a093d776",
+      "to": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
+      "value": "2000",
+      "block": 76080305,
+      "at": "2026-12-27T21:20:36.000Z"
     }
   ],
   "trialUsers": [],
@@ -285,7 +293,7 @@
       "outside": {
         "trial_users": 0,
         "paying_wallets": 4,
-        "repeat_wallets_2plus": 0,
+        "repeat_wallets_2plus": 1,
         "repeat_wallets_2plus_days": 0
       },
       "self_test": {
@@ -305,7 +313,7 @@
       "outside": {
         "trial_users": 0,
         "paying_wallets": 4,
-        "repeat_wallets_2plus": 0,
+        "repeat_wallets_2plus": 1,
         "repeat_wallets_2plus_days": 0
       },
       "self_test": {
@@ -325,7 +333,7 @@
       "outside": {
         "trial_users": 0,
         "paying_wallets": 4,
-        "repeat_wallets_2plus": 0,
+        "repeat_wallets_2plus": 1,
         "repeat_wallets_2plus_days": 0
       },
       "self_test": {
