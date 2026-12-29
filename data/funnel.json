@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-28T17:13:16.127Z",
-  "lastBlock": 76080305,
-  "lastTimestamp": "2026-12-27T21:20:36.000Z",
+  "updatedAt": "2026-12-29T15:25:28.210Z",
+  "lastBlock": 76744221,
+  "lastTimestamp": "2026-12-29T10:13:39.000Z",
   "payTo": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
   "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   "source": "base.blockscout.com",
@@ -285,6 +285,30 @@
       "value": "2000",
       "block": 76080305,
       "at": "2026-12-27T21:20:36.000Z"
+    },
+    {
+      "txHash": "0x19ad8667d88526082950217e3ca9c33a42f5dc84dae40a28e53ea0ef52d72c14",
+      "from": "0xeda6e1203f26d0e68a0d57c10317ae03a093d776",
+      "to": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
+      "value": "5000",
+      "block": 76488255,
+      "at": "2026-12-28T20:00:26.000Z"
+    },
+    {
+      "txHash": "0x9667804c2bfd030787e12a171e229bbf7c56701fe0224a31ae8f52c62e4e5412",
+      "from": "0x8ec901f7e2710163387d70950f680f1ea2269d15",
+      "to": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
+      "value": "2000",
+      "block": 76612914,
+      "at": "2026-12-29T02:55:58.000Z"
+    },
+    {
+      "txHash": "0x2f53e8a8483ef3605c324b8f879728fe4efa6356fa7943c3080ccdf9e3c764cc",
+      "from": "0x8ec901f7e2710163387d70950f680f1ea2269d15",
+      "to": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
+      "value": "2000",
+      "block": 76744221,
+      "at": "2026-12-29T10:13:39.000Z"
     }
   ],
   "trialUsers": [],
@@ -293,14 +317,14 @@
       "outside": {
         "trial_users": 0,
         "paying_wallets": 4,
-        "repeat_wallets_2plus": 1,
-        "repeat_wallets_2plus_days": 0
+        "repeat_wallets_2plus": 2,
+        "repeat_wallets_2plus_days": 1
       },
       "self_test": {
         "trial_users": 0,
         "paying_wallets": 1,
         "repeat_wallets_2plus": 1,
-        "repeat_wallets_2plus_days": 1
+        "repeat_wallets_2plus_days": 0
       },
       "verification": {
         "trial_users": 0,
@@ -312,9 +336,9 @@
     "last_30d": {
       "outside": {
         "trial_users": 0,
-        "paying_wallets": 4,
-        "repeat_wallets_2plus": 1,
-        "repeat_wallets_2plus_days": 0
+        "paying_wallets": 5,
+        "repeat_wallets_2plus": 2,
+        "repeat_wallets_2plus_days": 1
       },
       "self_test": {
         "trial_users": 0,
@@ -332,9 +356,9 @@
     "all_time": {
       "outside": {
         "trial_users": 0,
-        "paying_wallets": 4,
-        "repeat_wallets_2plus": 1,
-        "repeat_wallets_2plus_days": 0
+        "paying_wallets": 5,
+        "repeat_wallets_2plus": 2,
+        "repeat_wallets_2plus_days": 1
       },
       "self_test": {
         "trial_users": 0,
