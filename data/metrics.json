@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-30T15:23:11.033Z",
+  "generated_at": "2026-12-30T19:33:49.312Z",
   "total_verdicts": 57,
   "self_sampled_verdicts": 49,
   "dates_covered": {
@@ -15,7 +15,7 @@
       "high_risk": 8,
       "insufficient_data": 0,
       "high_risk_flagged": 8,
-      "high_risk_rugged_or_unsellable": 2,
+      "high_risk_rugged_or_unsellable": 3,
       "low_risk_misses": 3,
       "self_sampled": 14,
       "dates_covered": {
@@ -58,7 +58,7 @@
     "none": {
       "total": 54,
       "high_risk_flagged": 31,
-      "high_risk_rugged_or_unsellable": 3,
+      "high_risk_rugged_or_unsellable": 4,
       "low_risk_misses": 3,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
@@ -93,16 +93,16 @@
     "INSUFFICIENT_DATA": 3
   },
   "outcomes_24h": {
-    "checked": 39,
-    "rugged": 6,
-    "ok": 20,
-    "unknown": 13,
-    "high_risk_checked": 15,
-    "high_risk_rugged": 3,
-    "high_risk_rug_rate": 0.2,
-    "low_risk_checked": 9,
+    "checked": 48,
+    "rugged": 8,
+    "ok": 23,
+    "unknown": 17,
+    "high_risk_checked": 18,
+    "high_risk_rugged": 4,
+    "high_risk_rug_rate": 0.2222,
+    "low_risk_checked": 10,
     "low_risk_misses": 3,
-    "low_risk_miss_rate": 0.3333
+    "low_risk_miss_rate": 0.3
   },
   "outcomes_7d": {
     "checked": 0,
@@ -122,92 +122,95 @@
   },
   "example_cases": [
     {
-      "id": "af67372ac00d010a4e2e131e76cadb7b571565b3197f98043c4c1c0a1e9ea984",
+      "id": "357d2f2c3cdd137d7cf051c09f01fb1482f99545a888e9f1135ae257b91b4a7f",
       "chain": "base",
-      "address": "0xb40a39f76665cb5fc5895f4e4125c865e181e0a5",
-      "name": "PATOSHI",
-      "symbol": "PATOSHI",
+      "address": "0x2d870cc79014a5891548f553d916d0a72aa9a11c",
+      "name": "from1kto100Mcoin",
+      "symbol": "1KTO100M",
       "launchpad": null,
       "verdict": "HIGH_RISK",
       "reason_codes": [
         "LOW_LIQUIDITY",
         "DEPLOYER_INSUFFICIENT_DATA"
       ],
-      "timestamp": "2026-12-28T17:59:18.193Z",
+      "timestamp": "2026-12-29T15:53:35.551Z",
       "source": "self_sampled",
-      "outcome_24h": "OK",
+      "outcome_24h": "RUGGED",
       "outcome_7d": null,
-      "what_happened_next": "OK",
-      "explorer_url": "https://basescan.org/token/0xb40a39f76665cb5fc5895f4e4125c865e181e0a5"
+      "what_happened_next": "RUGGED",
+      "explorer_url": "https://basescan.org/token/0x2d870cc79014a5891548f553d916d0a72aa9a11c"
     },
     {
-      "id": "495cbdd7408154d9d2202da64188c81aefeca680d7ee2562bdeecc33063fdec8",
-      "chain": "base",
-      "address": "0x49a09c2221643fb2b52a44ee52bedab9f6ef42bb",
-      "name": "OFFICIAL BARRON",
-      "symbol": "BARRON",
-      "launchpad": null,
-      "verdict": "HIGH_RISK",
-      "reason_codes": [
-        "LOW_LIQUIDITY",
-        "DEPLOYER_INSUFFICIENT_DATA"
-      ],
-      "timestamp": "2026-12-28T17:59:18.193Z",
-      "source": "self_sampled",
-      "outcome_24h": "OK",
-      "outcome_7d": null,
-      "what_happened_next": "OK",
-      "explorer_url": "https://basescan.org/token/0x49a09c2221643fb2b52a44ee52bedab9f6ef42bb"
-    },
-    {
-      "id": "9ed2e0c8d2b98e72a89170c145996cd9e02a5603efcd012c6a7cd9253adc54cf",
-      "chain": "base",
-      "address": "0x4b692b85fac2ca805a73287dfd91d083943cad93",
-      "name": "Anthro Ants",
-      "symbol": "ANTS",
-      "launchpad": null,
-      "verdict": "HIGH_RISK",
-      "reason_codes": [
-        "LOW_LIQUIDITY",
-        "DEPLOYER_INSUFFICIENT_DATA"
-      ],
-      "timestamp": "2026-12-28T17:59:18.193Z",
-      "source": "self_sampled",
-      "outcome_24h": "OK",
-      "outcome_7d": null,
-      "what_happened_next": "OK",
-      "explorer_url": "https://basescan.org/token/0x4b692b85fac2ca805a73287dfd91d083943cad93"
-    },
-    {
-      "id": "0f0f7ae8ced14ea5d23224a14bc0d9329c392a24604e7624b3587df3bb49aded",
+      "id": "9e2b371b035edd6e440611c19d282b2490c064f59879662b489b5497a0c06b0d",
       "chain": "robinhood",
-      "address": "0x863619772959b0aff2feaa8e5a08105aa48084d4",
-      "name": "Orbio.so",
-      "symbol": "ORBIO",
+      "address": "0x98e75885157c80992a8d41b696d8c9c6fb30a926",
+      "name": "SoFi Technologies • Robinhood Token",
+      "symbol": "SOFI",
+      "launchpad": null,
+      "verdict": "HIGH_RISK",
+      "reason_codes": [
+        "CANNOT_BUY",
+        "DEPLOYER_INSUFFICIENT_DATA"
+      ],
+      "timestamp": "2026-12-29T15:53:35.551Z",
+      "source": "self_sampled",
+      "outcome_24h": "OK",
+      "outcome_7d": null,
+      "what_happened_next": "OK",
+      "explorer_url": "https://robinhoodchain.blockscout.com/token/0x98e75885157c80992a8d41b696d8c9c6fb30a926"
+    },
+    {
+      "id": "403307eb9e11e30037434b2125423eaea6957a6e6da97bcf29c25696149a1060",
+      "chain": "robinhood",
+      "address": "0x4f46e26238ce13595adaa91de7f83ac7d6d81e18",
+      "name": "AutoMooose",
+      "symbol": "MOOOSE",
       "launchpad": null,
       "verdict": "HIGH_RISK",
       "reason_codes": [
         "PRICE_UNAVAILABLE",
         "RPC_PARTIAL_DATA",
         "NO_LIQUIDITY",
-        "PROXY_CONTRACT",
         "OWNER_NOT_RENOUNCED",
         "SIMULATION_NOT_CHECKED",
         "DEPLOYER_INSUFFICIENT_DATA"
       ],
-      "timestamp": "2026-12-28T17:59:18.193Z",
+      "timestamp": "2026-12-29T15:53:35.551Z",
       "source": "self_sampled",
       "outcome_24h": "UNKNOWN",
       "outcome_7d": null,
       "what_happened_next": "UNKNOWN",
-      "explorer_url": "https://robinhoodchain.blockscout.com/token/0x863619772959b0aff2feaa8e5a08105aa48084d4"
+      "explorer_url": "https://robinhoodchain.blockscout.com/token/0x4f46e26238ce13595adaa91de7f83ac7d6d81e18"
     },
     {
-      "id": "6a442482f02cfc1b0a7f9a23f621b3059ef3e479150d790339a9871a89d41424",
-      "chain": "robinhood",
-      "address": "0x469e8b41a96048c4b2c7f43a28f7c0491e2256d4",
-      "name": "ETH-USDT",
-      "symbol": "ETH-USDT",
+      "id": "ed2426283024b754f22724d60664126277f11ff320eebb3985c8b5bf26f993e1",
+      "chain": "ink",
+      "address": "0x6ba17b723dd0f0b270702ab3162f2ea070fb47b8",
+      "name": "AbyssalsInk",
+      "symbol": "$Abyssals",
+      "launchpad": null,
+      "verdict": "HIGH_RISK",
+      "reason_codes": [
+        "PRICE_UNAVAILABLE",
+        "RPC_PARTIAL_DATA",
+        "NO_LIQUIDITY",
+        "OWNER_NOT_RENOUNCED",
+        "SIMULATION_NOT_CHECKED",
+        "DEPLOYER_INSUFFICIENT_DATA"
+      ],
+      "timestamp": "2026-12-29T15:53:35.551Z",
+      "source": "self_sampled",
+      "outcome_24h": "UNKNOWN",
+      "outcome_7d": null,
+      "what_happened_next": "UNKNOWN",
+      "explorer_url": "https://explorer.inkonchain.com/token/0x6ba17b723dd0f0b270702ab3162f2ea070fb47b8"
+    },
+    {
+      "id": "181ee2be5a9f204002f9e653c01ea2fe0d02257eb75345ccdcb7a55bc4373759",
+      "chain": "ink",
+      "address": "0x8e1d373545cd8973243666f82c848227231920ec",
+      "name": "One Sec",
+      "symbol": "ONSEC",
       "launchpad": null,
       "verdict": "HIGH_RISK",
       "reason_codes": [
@@ -217,14 +220,14 @@
         "SIMULATION_NOT_CHECKED",
         "DEPLOYER_INSUFFICIENT_DATA"
       ],
-      "timestamp": "2026-12-28T17:59:18.193Z",
+      "timestamp": "2026-12-29T15:53:35.551Z",
       "source": "self_sampled",
       "outcome_24h": "UNKNOWN",
       "outcome_7d": null,
       "what_happened_next": "UNKNOWN",
-      "explorer_url": "https://robinhoodchain.blockscout.com/token/0x469e8b41a96048c4b2c7f43a28f7c0491e2256d4"
+      "explorer_url": "https://explorer.inkonchain.com/token/0x8e1d373545cd8973243666f82c848227231920ec"
     }
   ],
-  "sample_size": 39,
+  "sample_size": 48,
   "small_sample_note": null
 }
