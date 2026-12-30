@@ -1,78 +1,78 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-30T06:30:55.958Z",
-  "total_verdicts": 48,
-  "self_sampled_verdicts": 40,
+  "generated_at": "2026-12-30T15:23:11.033Z",
+  "total_verdicts": 57,
+  "self_sampled_verdicts": 49,
   "dates_covered": {
     "from": "2026-12-26T01:43:37.876Z",
-    "to": "2026-12-29T16:40:52.186Z"
+    "to": "2026-12-30T15:22:35.704Z"
   },
   "by_chain": {
     "base": {
-      "total": 19,
-      "low_risk": 10,
+      "total": 22,
+      "low_risk": 12,
       "elevated_risk": 2,
-      "high_risk": 7,
+      "high_risk": 8,
       "insufficient_data": 0,
-      "high_risk_flagged": 7,
+      "high_risk_flagged": 8,
       "high_risk_rugged_or_unsellable": 2,
       "low_risk_misses": 3,
-      "self_sampled": 11,
+      "self_sampled": 14,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2026-12-29T16:40:52.186Z"
+        "to": "2026-12-30T15:22:35.704Z"
       }
     },
     "robinhood": {
-      "total": 14,
-      "low_risk": 0,
+      "total": 17,
+      "low_risk": 1,
       "elevated_risk": 5,
-      "high_risk": 9,
+      "high_risk": 11,
       "insufficient_data": 0,
-      "high_risk_flagged": 9,
+      "high_risk_flagged": 11,
       "high_risk_rugged_or_unsellable": 1,
       "low_risk_misses": 0,
-      "self_sampled": 14,
+      "self_sampled": 17,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2026-12-29T15:53:35.551Z"
+        "to": "2026-12-30T15:22:35.704Z"
       }
     },
     "ink": {
-      "total": 15,
+      "total": 18,
       "low_risk": 0,
       "elevated_risk": 0,
-      "high_risk": 12,
+      "high_risk": 15,
       "insufficient_data": 3,
-      "high_risk_flagged": 12,
+      "high_risk_flagged": 15,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
-      "self_sampled": 15,
+      "self_sampled": 18,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2026-12-29T15:53:35.551Z"
+        "to": "2026-12-30T15:22:35.704Z"
       }
     }
   },
   "by_launchpad": {
     "none": {
-      "total": 46,
-      "high_risk_flagged": 26,
+      "total": 54,
+      "high_risk_flagged": 31,
       "high_risk_rugged_or_unsellable": 3,
       "low_risk_misses": 3,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2026-12-29T16:40:52.186Z"
+        "to": "2026-12-30T15:22:35.704Z"
       }
     },
     "pons": {
-      "total": 1,
-      "high_risk_flagged": 1,
+      "total": 2,
+      "high_risk_flagged": 2,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2026-12-26T17:15:03.300Z"
+        "to": "2026-12-30T15:22:35.704Z"
       }
     },
     "hookit": {
@@ -87,9 +87,9 @@
     }
   },
   "by_verdict": {
-    "LOW_RISK": 10,
+    "LOW_RISK": 13,
     "ELEVATED_RISK": 7,
-    "HIGH_RISK": 28,
+    "HIGH_RISK": 34,
     "INSUFFICIENT_DATA": 3
   },
   "outcomes_24h": {
