@@ -1,0 +1,825 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2027-01-01T23:38:47.261Z",
+  "tokens": {
+    "base:0x4200000000000000000000000000000000000006": {
+      "chain": "base",
+      "address": "0x4200000000000000000000000000000000000006",
+      "first_checked_at": "2026-12-26T01:43:37.876Z",
+      "first_rating": "LOW_RISK",
+      "baseline_can_sell": true,
+      "baseline_liquidity_usd": 1091894.43,
+      "symbol": null,
+      "name": null,
+      "source": null,
+      "events": [],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 78281759,
+      "simulations": {
+        "1h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        },
+        "24h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        }
+      },
+      "current_liquidity_usd": 71080590.01
+    },
+    "base:0x6657697fa3c0ff5b2d1b9de07257eb2216f0d80c": {
+      "chain": "base",
+      "address": "0x6657697fa3c0ff5b2d1b9de07257eb2216f0d80c",
+      "first_checked_at": "2026-12-26T17:15:03.300Z",
+      "first_rating": "LOW_RISK",
+      "baseline_can_sell": true,
+      "baseline_liquidity_usd": 139630.01,
+      "symbol": "TRUMP2028",
+      "name": "TRUMP2028",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 78281764,
+      "simulations": {
+        "1h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        },
+        "24h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        }
+      },
+      "last_change": {
+        "kind": "liquidity_removed",
+        "status": "observed",
+        "hostile": true,
+        "at": "2027-01-01T23:38:47.261Z",
+        "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+        "proof": null
+      },
+      "turned_hostile": true,
+      "risk_went_up": true,
+      "hostile_at": "2027-01-01T23:38:47.261Z",
+      "hostile_after_hours": 150.4,
+      "current_liquidity_usd": 0.01
+    },
+    "base:0x6aafcd60cf7feb0e6ab38cb311fe6c4834909233": {
+      "chain": "base",
+      "address": "0x6aafcd60cf7feb0e6ab38cb311fe6c4834909233",
+      "first_checked_at": "2026-12-26T17:15:03.300Z",
+      "first_rating": "HIGH_RISK",
+      "baseline_can_sell": true,
+      "baseline_liquidity_usd": 4338.74,
+      "symbol": "Seek",
+      "name": "DeepSeek",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 78281764,
+      "simulations": {
+        "1h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        },
+        "24h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        }
+      },
+      "last_change": {
+        "kind": "liquidity_removed",
+        "status": "observed",
+        "hostile": true,
+        "at": "2027-01-01T23:38:47.261Z",
+        "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+        "proof": null
+      },
+      "turned_hostile": true,
+      "risk_went_up": true,
+      "hostile_at": "2027-01-01T23:38:47.261Z",
+      "hostile_after_hours": 150.4,
+      "current_liquidity_usd": 0
+    },
+    "base:0x93db75b7453e2458d5e052034bfb93f5cbd72144": {
+      "chain": "base",
+      "address": "0x93db75b7453e2458d5e052034bfb93f5cbd72144",
+      "first_checked_at": "2026-12-26T17:15:03.300Z",
+      "first_rating": "HIGH_RISK",
+      "baseline_can_sell": true,
+      "baseline_liquidity_usd": 0.01,
+      "symbol": "REBOOT",
+      "name": "Reboot",
+      "source": "self_sampled",
+      "events": [],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 78281765,
+      "simulations": {
+        "1h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        },
+        "24h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        }
+      },
+      "current_liquidity_usd": 0.01
+    },
+    "robinhood:0x2f52b46a54415d618a6d542051cacf5da2026e50": {
+      "chain": "robinhood",
+      "address": "0x2f52b46a54415d618a6d542051cacf5da2026e50",
+      "first_checked_at": "2026-12-26T17:15:03.300Z",
+      "first_rating": "HIGH_RISK",
+      "baseline_can_sell": null,
+      "baseline_liquidity_usd": 0,
+      "symbol": "ARBICASH",
+      "name": "ArbiCash",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 151432296,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        }
+      },
+      "current_liquidity_usd": 3086.59
+    },
+    "robinhood:0xd23663bfbee5e5cc2bc528b874994d9bbd05c78d": {
+      "chain": "robinhood",
+      "address": "0xd23663bfbee5e5cc2bc528b874994d9bbd05c78d",
+      "first_checked_at": "2026-12-26T17:15:03.300Z",
+      "first_rating": "HIGH_RISK",
+      "baseline_can_sell": null,
+      "baseline_liquidity_usd": 0,
+      "symbol": "ARBICASH",
+      "name": "ArbiCash",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Liquidity was not checked."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 151432296,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        }
+      },
+      "current_liquidity_usd": null
+    },
+    "robinhood:0x322f0929c4625ed5bad873c95208d54e1c003b2d": {
+      "chain": "robinhood",
+      "address": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+      "first_checked_at": "2026-12-26T17:15:03.300Z",
+      "first_rating": "ELEVATED_RISK",
+      "baseline_can_sell": true,
+      "baseline_liquidity_usd": 0,
+      "symbol": "TSLA",
+      "name": "Tesla \u2022 Robinhood Token",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "tax_raised",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-01T23:38:47.261Z",
+          "window": "1h",
+          "detail": "Sell tax on re-check was above 50%.",
+          "proof": null
+        },
+        {
+          "kind": "tax_raised",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-01T23:38:47.261Z",
+          "window": "24h",
+          "detail": "Sell tax on re-check was above 50%.",
+          "proof": null
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 151432301,
+      "simulations": {
+        "1h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 99.99
+        },
+        "24h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 99.99
+        }
+      },
+      "last_change": {
+        "kind": "tax_read",
+        "status": "observed",
+        "hostile": false,
+        "at": "2027-01-01T23:38:47.261Z",
+        "detail": "Sell tax read was high, but first-check liquidity was 0, so this was not marked hostile.",
+        "proof": null
+      },
+      "turned_hostile": false,
+      "risk_went_up": false,
+      "hostile_at": null,
+      "hostile_after_hours": null,
+      "current_liquidity_usd": 3539540.7
+    },
+    "ink:0xb8397bff7288cd9308d71ef2ef2b94d6bd2317e4": {
+      "chain": "ink",
+      "address": "0xb8397bff7288cd9308d71ef2ef2b94d6bd2317e4",
+      "first_checked_at": "2026-12-26T17:15:03.300Z",
+      "first_rating": "INSUFFICIENT_DATA",
+      "baseline_can_sell": null,
+      "baseline_liquidity_usd": 0,
+      "symbol": null,
+      "name": null,
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 65348318,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        }
+      },
+      "current_liquidity_usd": 7729.28
+    },
+    "ink:0x231818623ae4566be18921ace1ac850cec1436ab": {
+      "chain": "ink",
+      "address": "0x231818623ae4566be18921ace1ac850cec1436ab",
+      "first_checked_at": "2026-12-26T17:15:03.300Z",
+      "first_rating": "INSUFFICIENT_DATA",
+      "baseline_can_sell": null,
+      "baseline_liquidity_usd": 0,
+      "symbol": null,
+      "name": null,
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Liquidity was not checked."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 65348318,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        }
+      },
+      "current_liquidity_usd": null
+    },
+    "ink:0x41f8b7bddd2e00749118a5b44fca95d926b1c6dd": {
+      "chain": "ink",
+      "address": "0x41f8b7bddd2e00749118a5b44fca95d926b1c6dd",
+      "first_checked_at": "2026-12-26T17:15:03.300Z",
+      "first_rating": "INSUFFICIENT_DATA",
+      "baseline_can_sell": null,
+      "baseline_liquidity_usd": 0,
+      "symbol": null,
+      "name": null,
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Liquidity was not checked."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 65348321,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        }
+      },
+      "current_liquidity_usd": null
+    },
+    "base:0x5c213a686315f2a87a45837b5bc6186f448f3a7c": {
+      "chain": "base",
+      "address": "0x5c213a686315f2a87a45837b5bc6186f448f3a7c",
+      "first_checked_at": "2026-12-26T17:16:20.848Z",
+      "first_rating": "LOW_RISK",
+      "baseline_can_sell": true,
+      "baseline_liquidity_usd": 176643.12,
+      "symbol": "TRUMP",
+      "name": "OFFICIAL TRUMP",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 78281809,
+      "simulations": {
+        "1h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        },
+        "24h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        }
+      },
+      "last_change": {
+        "kind": "liquidity_removed",
+        "status": "observed",
+        "hostile": true,
+        "at": "2027-01-01T23:38:47.261Z",
+        "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+        "proof": null
+      },
+      "turned_hostile": true,
+      "risk_went_up": true,
+      "hostile_at": "2027-01-01T23:38:47.261Z",
+      "hostile_after_hours": 150.4,
+      "current_liquidity_usd": 0.01
+    },
+    "robinhood:0xf3b4e290c04dc7a4c0fdb961569832658af98af2": {
+      "chain": "robinhood",
+      "address": "0xf3b4e290c04dc7a4c0fdb961569832658af98af2",
+      "first_checked_at": "2026-12-26T17:16:20.848Z",
+      "first_rating": "HIGH_RISK",
+      "baseline_can_sell": null,
+      "baseline_liquidity_usd": 0,
+      "symbol": "PEPE++",
+      "name": "Pepe++",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 151432372,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        }
+      },
+      "current_liquidity_usd": 3086.58
+    },
+    "robinhood:0xf21e0fcecb54c1fd771b2e654f509d198c649b38": {
+      "chain": "robinhood",
+      "address": "0xf21e0fcecb54c1fd771b2e654f509d198c649b38",
+      "first_checked_at": "2026-12-26T17:16:20.848Z",
+      "first_rating": "HIGH_RISK",
+      "baseline_can_sell": null,
+      "baseline_liquidity_usd": 0,
+      "symbol": "PEPE++",
+      "name": "Pepe++",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 151432372,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        }
+      },
+      "current_liquidity_usd": 3086.57
+    },
+    "ink:0x81bcf053092b9a2cafe696926be539e2c9f1c96f": {
+      "chain": "ink",
+      "address": "0x81bcf053092b9a2cafe696926be539e2c9f1c96f",
+      "first_checked_at": "2026-12-26T17:16:20.848Z",
+      "first_rating": "HIGH_RISK",
+      "baseline_can_sell": null,
+      "baseline_liquidity_usd": 0,
+      "symbol": "TFOLD",
+      "name": "Tenfold",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Liquidity was not checked."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 65348323,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        }
+      },
+      "current_liquidity_usd": null
+    },
+    "ink:0x443ee4ef56bc4a757a75803e9a483389a3acf7f8": {
+      "chain": "ink",
+      "address": "0x443ee4ef56bc4a757a75803e9a483389a3acf7f8",
+      "first_checked_at": "2026-12-26T17:16:20.848Z",
+      "first_rating": "HIGH_RISK",
+      "baseline_can_sell": null,
+      "baseline_liquidity_usd": 0,
+      "symbol": "Ingot",
+      "name": "Ingot",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Liquidity was not checked."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 65348325,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z"
+        }
+      },
+      "current_liquidity_usd": null
+    },
+    "base:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": {
+      "chain": "base",
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "first_checked_at": "2026-12-26T19:21:10.580Z",
+      "first_rating": "ELEVATED_RISK",
+      "baseline_can_sell": true,
+      "baseline_liquidity_usd": 1085272.51,
+      "symbol": "USDC",
+      "name": "USD Coin",
+      "source": "trial",
+      "events": [
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Log read failed: query exceeds max results 20000, retry with the range 78279833-78281801."
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "not_checked",
+      "simulations": {
+        "1h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        },
+        "24h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        }
+      },
+      "current_liquidity_usd": 71080496.61
+    },
+    "base:0x955cbd7eb054dcd06f8885181e85c2d712c20190": {
+      "chain": "base",
+      "address": "0x955cbd7eb054dcd06f8885181e85c2d712c20190",
+      "first_checked_at": "2026-12-27T14:43:33.033Z",
+      "first_rating": "HIGH_RISK",
+      "baseline_can_sell": true,
+      "baseline_liquidity_usd": 5383,
+      "symbol": "Seek",
+      "name": "DeepSeek",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 78281839,
+      "simulations": {
+        "1h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        },
+        "24h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        }
+      },
+      "last_change": {
+        "kind": "liquidity_removed",
+        "status": "observed",
+        "hostile": true,
+        "at": "2027-01-01T23:38:47.261Z",
+        "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+        "proof": null
+      },
+      "turned_hostile": true,
+      "risk_went_up": true,
+      "hostile_at": "2027-01-01T23:38:47.261Z",
+      "hostile_after_hours": 128.9,
+      "current_liquidity_usd": 0.01
+    },
+    "base:0xd525c3aa30bb7aeb2c3f5eeadfbad3c3a8a585e8": {
+      "chain": "base",
+      "address": "0xd525c3aa30bb7aeb2c3f5eeadfbad3c3a8a585e8",
+      "first_checked_at": "2026-12-27T14:43:33.033Z",
+      "first_rating": "LOW_RISK",
+      "baseline_can_sell": true,
+      "baseline_liquidity_usd": 184752.68,
+      "symbol": "ANTS",
+      "name": "Anthro Ants",
+      "source": "self_sampled",
+      "events": [
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-01T23:38:47.261Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
+        }
+      ],
+      "rechecked_at": "2027-01-01T23:38:47.261Z",
+      "last_scan_status": "ok",
+      "last_block": 78281833,
+      "simulations": {
+        "1h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        },
+        "24h": {
+          "status": "checked",
+          "at": "2027-01-01T23:38:47.261Z",
+          "can_sell": true,
+          "sell_tax": 0
+        }
+      },
+      "last_change": {
+        "kind": "liquidity_removed",
+        "status": "observed",
+        "hostile": true,
+        "at": "2027-01-01T23:38:47.261Z",
+        "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+        "proof": null
+      },
+      "turned_hostile": true,
+      "risk_went_up": true,
+      "hostile_at": "2027-01-01T23:38:47.261Z",
+      "hostile_after_hours": 128.9,
+      "current_liquidity_usd": 0.02
+    }
+  },
+  "engine": {
+    "rpc_calls_last_hour": 90,
+    "rpc_limit_per_hour": 360,
+    "tokens_watched": 18,
+    "last_run_at": "2027-01-01T23:38:47.261Z",
+    "last_error": null,
+    "mode": "all_recent"
+  }
+}

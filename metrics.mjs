@@ -8,6 +8,28 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { EVM_CHAINS, normalizeTradeChain } from "./onchain.mjs";
+function hostileAfterLaunchSummary() {
+  try {
+    const state = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "watch-state.json"), "utf8"));
+    const rows = Object.values(state.tokens || {}).filter((row) => row.turned_hostile);
+    const hours = rows.map((row) => row.hostile_after_hours).filter((value) => Number.isFinite(value));
+    return {
+      tokens_turned_hostile: rows.length,
+      median_hours_after_first_check: hours.length ? hours.slice().sort((a, b) => a - b)[Math.floor(hours.length / 2)] : null,
+      examples: rows.slice(0, 8).map((row) => ({
+        chain: row.chain,
+        address: row.address,
+        symbol: row.symbol || null,
+        first_checked_at: row.first_checked_at || null,
+        hostile_at: row.hostile_at || null,
+        hours_after_first_check: row.hostile_after_hours ?? null,
+        proof: row.last_change?.proof || null,
+      })),
+    };
+  } catch {
+    return { tokens_turned_hostile: 0, median_hours_after_first_check: null, examples: [] };
+  }
+}
 
 export const METRICS_SCHEMA_VERSION = "1.0";
 export const VERDICT_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
@@ -631,6 +653,7 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
       note: "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUG. DIED is reported separately and is not a miss.",
     },
     calibration: buildCalibration(cleanRecords),
+    hostile_after_launch: hostileAfterLaunchSummary(),
     example_cases: selectExampleCases(cleanRecords, { now }),
     sample_size,
     small_sample_note: smallSampleNote(sample_size),
@@ -803,6 +826,8 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
     <p class="muted">${escapeHtml(METRICS_DISCLAIMER)}</p>
     <p>Generated at <code>${escapeHtml(data.generated_at)}</code>. Schema <code>${escapeHtml(data.schema_version)}</code>. Dates covered: <code>${escapeHtml(data.dates_covered?.from || "n/a")}</code> through <code>${escapeHtml(data.dates_covered?.to || "n/a")}</code>.</p>
 
+    <h2>Turned hostile after launch</h2>
+    <p>Tokens with a stored hostile change after the first check: <strong>${data.hostile_after_launch?.tokens_turned_hostile ?? 0}</strong>. Median hours after first check: <strong>${data.hostile_after_launch?.median_hours_after_first_check ?? "n/a"}</strong>.</p>
     <h2>Example cases</h2>
     <p>These rows are copied from logged checks so a developer can open the explorer and verify the token, verdict, and later outcome.</p>
     ${exampleCards || `<p class="note">No logged example cases yet.</p>`}

@@ -39,6 +39,7 @@ export const REASON_CODES = Object.freeze([
   "impersonates_official_token",
   "suspicious_text",
   "new_token_unproven",
+  "changed_after_launch",
 ]);
 
 export const REASON_CODE_SET = new Set(REASON_CODES);

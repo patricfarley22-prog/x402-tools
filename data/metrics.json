@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2027-01-01T21:08:18.739Z",
+  "generated_at": "2027-01-01T23:39:31.523Z",
   "total_verdicts": 74,
   "self_sampled_verdicts": 66,
   "dates_covered": {
@@ -397,6 +397,57 @@
       "signing_key": "/.well-known/x402-tools-signing-key",
       "note": "Paid and trial /pre-trade answers include a signed receipt with a timestamp. Self-sampled Launch Watch rows are timestamped in the verdict log and are never counted as sales."
     }
+  },
+  "hostile_after_launch": {
+    "tokens_turned_hostile": 5,
+    "median_hours_after_first_check": 150.4,
+    "examples": [
+      {
+        "chain": "base",
+        "address": "0x6657697fa3c0ff5b2d1b9de07257eb2216f0d80c",
+        "symbol": "TRUMP2028",
+        "first_checked_at": "2026-12-26T17:15:03.300Z",
+        "hostile_at": "2027-01-01T23:38:47.261Z",
+        "hours_after_first_check": 150.4,
+        "proof": null
+      },
+      {
+        "chain": "base",
+        "address": "0x6aafcd60cf7feb0e6ab38cb311fe6c4834909233",
+        "symbol": "Seek",
+        "first_checked_at": "2026-12-26T17:15:03.300Z",
+        "hostile_at": "2027-01-01T23:38:47.261Z",
+        "hours_after_first_check": 150.4,
+        "proof": null
+      },
+      {
+        "chain": "base",
+        "address": "0x5c213a686315f2a87a45837b5bc6186f448f3a7c",
+        "symbol": "TRUMP",
+        "first_checked_at": "2026-12-26T17:16:20.848Z",
+        "hostile_at": "2027-01-01T23:38:47.261Z",
+        "hours_after_first_check": 150.4,
+        "proof": null
+      },
+      {
+        "chain": "base",
+        "address": "0x955cbd7eb054dcd06f8885181e85c2d712c20190",
+        "symbol": "Seek",
+        "first_checked_at": "2026-12-27T14:43:33.033Z",
+        "hostile_at": "2027-01-01T23:38:47.261Z",
+        "hours_after_first_check": 128.9,
+        "proof": null
+      },
+      {
+        "chain": "base",
+        "address": "0xd525c3aa30bb7aeb2c3f5eeadfbad3c3a8a585e8",
+        "symbol": "ANTS",
+        "first_checked_at": "2026-12-27T14:43:33.033Z",
+        "hostile_at": "2027-01-01T23:38:47.261Z",
+        "hours_after_first_check": 128.9,
+        "proof": null
+      }
+    ]
   },
   "example_cases": [
     {

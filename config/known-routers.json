@@ -1,0 +1,53 @@
+{
+  "note": "Known routers copied from Uniswap's own deployment docs. A match means the spender address is on this list. It is not a safety rating.",
+  "routers": [
+    {
+      "chain": "base",
+      "name": "Uniswap V3 SwapRouter02",
+      "address": "0x2626664c2603336e57b271c5c0b26f421741e481",
+      "source": "https://docs.uniswap.org/contracts/v3/reference/deployments/base-deployments"
+    },
+    {
+      "chain": "base",
+      "name": "Uniswap V2 Router02",
+      "address": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+      "source": "https://docs.uniswap.org/contracts/v2/reference/smart-contracts/v2-deployments"
+    },
+    {
+      "chain": "base",
+      "name": "Permit2",
+      "address": "0x000000000022d473030f116ddee9f6b43ac78ba3",
+      "source": "https://docs.uniswap.org/contracts/v3/reference/deployments/base-deployments"
+    },
+    {
+      "chain": "robinhood",
+      "name": "Uniswap V3 SwapRouter02",
+      "address": "0xcaf681a66d020601342297493863e78c959e5cb2",
+      "source": "https://developers.uniswap.org/docs/protocols/v3/deployments/v3-robinhood-chain-deployments"
+    },
+    {
+      "chain": "robinhood",
+      "name": "Uniswap V2 Router02",
+      "address": "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
+      "source": "https://docs.uniswap.org/contracts/v2/reference/smart-contracts/v2-deployments"
+    },
+    {
+      "chain": "robinhood",
+      "name": "Permit2",
+      "address": "0x000000000022d473030f116ddee9f6b43ac78ba3",
+      "source": "https://developers.uniswap.org/docs/protocols/v3/deployments/v3-robinhood-chain-deployments"
+    },
+    {
+      "chain": "ink",
+      "name": "Uniswap V3 SwapRouter02",
+      "address": "0x177778f19e89dd1012bdbe603f144088a95c4b53",
+      "source": "https://developers.uniswap.org/deployments"
+    },
+    {
+      "chain": "ink",
+      "name": "Permit2",
+      "address": "0x000000000022d473030f116ddee9f6b43ac78ba3",
+      "source": "https://developers.uniswap.org/docs/protocols/v4/deployments"
+    }
+  ]
+}

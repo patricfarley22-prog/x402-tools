@@ -117,6 +117,9 @@ import { batchGuard } from "./batch-budget.mjs";
 import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
 import { attachReceipt, publicKeyInfo, verifyReceipt } from "./receipts.mjs";
+import { applyWatchFields, runChangeWatch, snapshotWatchEngine, watchRoutesEnabled } from "./change-watch.mjs";
+import { buildWatchAnswer, parseWatchQuery } from "./watch.mjs";
+import { approvalCheck, parseApprovalQuery } from "./approval-check.mjs";
 import { renderTermsHtml, termsDocument } from "./terms.mjs";
 import { agentRegistrationFile } from "./agent-registration.mjs";
 import { createTrialLimiter as createVerifyLimiter } from "./trial.mjs";
@@ -739,7 +742,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 16 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.12.0
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.12.1
 - [GET /.well-known/agent-registration.json](${PUBLIC_BASE_URL}/.well-known/agent-registration.json): ERC-8004 registration file. On-chain agentId is added only after registration.
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
@@ -1137,12 +1140,13 @@ app.get("/status", async (req, res) => {
 function sendPreTradeResult(res, status, body) {
   res.set("Cache-Control", "no-store");
   if (status === 200 && body && typeof body === "object") {
+    const withHistory = applyWatchFields(body);
     try {
-      appendPreTradeVerdict(body, { source: body.trial ? "trial" : "paid" });
+      appendPreTradeVerdict(withHistory, { source: withHistory.trial ? "trial" : "paid" });
     } catch {
       // Verdict logging must never fail the paid or trial response.
     }
-    res.status(status).json(attachReceipt({ ...body, metrics_url: "/metrics" }));
+    res.status(status).json(attachReceipt({ ...withHistory, metrics_url: "/metrics" }));
     return;
   }
   res.status(status).json(body);
@@ -1551,6 +1555,44 @@ app.get("/pre-trade", async (req, res) => {
   }
 });
 
+function comingSoon(res) {
+  res.set("Cache-Control", "no-store");
+  res.status(503).json({
+    error: "Coming soon",
+    message: "This route is coming soon. It is not on sale yet.",
+  });
+}
+
+app.get("/watch", async (req, res) => {
+  if (!watchRoutesEnabled()) {
+    comingSoon(res);
+    return;
+  }
+  const parsed = parseWatchQuery(req.query);
+  if (!parsed.ok) {
+    res.status(parsed.status).json(parsed.body);
+    return;
+  }
+  res.status(200).json(attachReceipt(buildWatchAnswer(parsed)));
+});
+
+app.get("/approval-check", async (req, res) => {
+  if (!watchRoutesEnabled()) {
+    comingSoon(res);
+    return;
+  }
+  const parsed = parseApprovalQuery(req.query);
+  if (!parsed.ok) {
+    res.status(parsed.status).json(parsed.body);
+    return;
+  }
+  try {
+    res.status(200).json(attachReceipt(await approvalCheck(parsed)));
+  } catch (err) {
+    res.status(503).json({ error: "Approval check failed", message: String(err?.message || err) });
+  }
+});
+
 app.get("/tx", async (req, res) => {
   try {
     const { status, body } = await withBudget(() => txCheck(req.query));
@@ -1572,5 +1614,10 @@ if (isMain) {
     console.log(`  Facilitators: ${facilitators.facilitators.join(" + ")}`);
     console.log("Leave this window open. Press Ctrl+C to stop.\n");
     schedulePrewarm();
+    if (!process.env.NODE_TEST_CONTEXT && process.env.npm_lifecycle_event !== "test") {
+      setTimeout(() => {
+        runChangeWatch().catch(() => {});
+      }, 12_000);
+    }
   });
 }
