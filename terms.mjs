@@ -26,7 +26,7 @@ export function termsDocument({ publicBaseUrl = "https://x402-tools.onrender.com
       {
         id: "responsibility",
         title: "Buyer responsibility",
-        text: "Buyers and agents are responsible for their own trades, payments, and decisions. Paying for a route buys the JSON response only.",
+        text: "Buyers and agents are responsible for their own trades, payments, and decisions. Paying for a route buys the JSON response only. GET /pre-trade/batch costs $0.02. If at least one token returns LOW_RISK, ELEVATED_RISK, or HIGH_RISK, the call is charged once even when other tokens are marked not_checked. If no token returns one of those ratings, the response is HTTP 503 and the payment is not settled.",
       },
       {
         id: "data",

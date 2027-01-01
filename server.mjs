@@ -36,6 +36,7 @@
 //   GET /deep-audit?token=...                $0.05  composite safety, DEX, price, holder, and launch audit
 //   GET /pre-trade?chain=base&address=0x...  $0.01  one-shot price, liquidity, safety, gas, and LOW_RISK/ELEVATED_RISK/HIGH_RISK rating
 //   GET /pre-trade?trial=true&chain=...      free   3 trial calls per IP per UTC day; default unpaid /pre-trade stays HTTP 402
+//   GET /pre-trade/batch?chain=base&addresses=0x...,0x...  $0.02  2 to 10 tokens on one chain; no free trial
 //   GET /tx?chain=base&hash=0x...            $0.005 on-chain transaction status and Transfer logs
 //
 // Nothing to edit. Double-click the START file for your computer.
@@ -111,6 +112,12 @@ import {
   readXPaymentHeader,
 } from "./payment-compat.mjs";
 import { insufficientPreTradeBody } from "./pretrade.mjs";
+import { allTokensFresh, parseBatchQuery, runBatchCheck } from "./batch.mjs";
+import { batchGuard, secondsUntilUtcReset } from "./batch-budget.mjs";
+import {
+  encodePaymentHeader,
+  verifyAndSettleWithFallback,
+} from "./payment-compat.mjs";
 import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
 import { attachReceipt, publicKeyInfo, verifyReceipt } from "./receipts.mjs";
@@ -150,6 +157,7 @@ const AUDIT_PRICE = "$0.03";
 const LAUNCHES_PRICE = "$0.02";
 const DEEP_AUDIT_PRICE = "$0.05";
 const PRE_TRADE_PRICE = "$0.01";
+const PRE_TRADE_BATCH_PRICE = "$0.02";
 const TX_PRICE = "$0.005";
 const PUBLIC_DIR = new URL("./public/", import.meta.url);
 const ADDRESS_FILE = new URL("./payto.txt", import.meta.url);
@@ -716,6 +724,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /audit](${PUBLIC_BASE_URL}/audit): $0.03 (30000 atomic USDC). One-shot Solana + Base token safety audit from RPC and contract reads. Query: token=<address> and optional chain=base|solana (auto-detects 0x vs Solana mint).
 - [GET /launches](${PUBLIC_BASE_URL}/launches): $0.02 (20000 atomic USDC). Fresh Base DEX pools from on-chain creation logs. Optional query: chain=base|solana|all and minLiquidity=10000.
 - [GET /deep-audit](${PUBLIC_BASE_URL}/deep-audit): $0.05 (50000 atomic USDC). Composite on-chain audit: token safety, DEX pool health, live price, and holder/launch signals. Query: token=<address> (or address=) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint.
+- [GET /pre-trade/batch](${PUBLIC_BASE_URL}/pre-trade/batch): $0.02 (20000 atomic USDC). Checks 2 to 10 tokens on one chain. Query: chain and comma-separated addresses. No free trial. Partial results can still be charged when at least one token returns LOW_RISK, ELEVATED_RISK, or HIGH_RISK. If none do, the response is HTTP 503 and payment is not settled.
 - [GET /pre-trade](${PUBLIC_BASE_URL}/pre-trade): $0.01 (10000 atomic USDC). One-call pre-trade combo with Schema v2: schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, lp_locked_or_burned, owner_powers, deployer, launchpad, data_timestamp, confidence, not_checked, plus nested price, liquidity, safety, gas, simulation, and screenSummary. verdict.rating is LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana|robinhood|ink and address=<token or mint>. Robinhood Chain (4663) inspects Pons V1/V2/V3 and Uniswap v3/v4 hooks. Ink (57073) inspects Sentry V5, Hookit, and Uniswap v3/v4 hooks. Default unpaid GET /pre-trade returns HTTP 402.
 - Schema v2 reason_codes closed set: CANNOT_BUY, HONEYPOT_SELL_FAILED, HIGH_BUY_TAX, HIGH_SELL_TAX, HIGH_COMBINED_TAX, ELEVATED_TAX, NO_LIQUIDITY, LOW_LIQUIDITY, MINT_AUTHORITY_ACTIVE, FREEZE_AUTHORITY_ACTIVE, OWNER_CAN_MINT, OWNER_CAN_PAUSE, OWNER_CAN_BLACKLIST, OWNER_NOT_RENOUNCED, PROXY_CONTRACT, NO_CONTRACT_BYTECODE, LP_NOT_LOCKED_OR_BURNED, DEPLOYER_PRIOR_RUGS, SIMULATION_NOT_CHECKED, DEPLOYER_INSUFFICIENT_DATA, RPC_PARTIAL_DATA, PRICE_UNAVAILABLE, SAFETY_CHECK_FAILED, LIQUIDITY_CHECK_FAILED, impersonates_official_token, suspicious_text. buy_tax, sell_tax, and can_sell are null when simulation is not_checked. max_trade_size_usd uses constant-product impact math on verified pool liquidityUsd. lp_locked_or_burned is true when V2 LP burn is verified or a launchpad LP lock is verified on-chain; otherwise null and listed in not_checked. Known official tokens also return issuer_controls as informational fields. Issuer controls alone do not raise a known token to ELEVATED_RISK or HIGH_RISK. Pool discovery ranks Uniswap v2, every v3 fee tier, Aerodrome stable and volatile pools, and Uniswap v4 by observed liquidity.
 - [GET /pre-trade?trial=true](${PUBLIC_BASE_URL}/pre-trade?trial=true): free trial of the same JSON payload, 3 calls per client IP per UTC day. Header X-Trial: true is also accepted. Exhausted quota returns HTTP 402 with trialExhausted: true.
@@ -733,9 +742,9 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
-- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
+- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 16 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.11.2
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.12.0
 - [GET /.well-known/agent-registration.json](${PUBLIC_BASE_URL}/.well-known/agent-registration.json): ERC-8004 registration file. On-chain agentId is added only after registration.
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
@@ -876,6 +885,7 @@ const catalogPrices = {
   launches: LAUNCHES_PRICE,
   deepAudit: DEEP_AUDIT_PRICE,
   preTrade: PRE_TRADE_PRICE,
+  preTradeBatch: PRE_TRADE_BATCH_PRICE,
   tx: TX_PRICE,
 };
 
@@ -1052,7 +1062,7 @@ app.get("/health", (_req, res) => {
     ok: true,
     uptimeSeconds: snap.uptimeSeconds,
     version: PACKAGE_JSON.version,
-    paidRoutes: 15,
+    paidRoutes: 16,
     facilitators: facilitatorStatus(),
     cache: {
       entries: cache.entries,
@@ -1103,6 +1113,7 @@ async function sendStatusJson(_req, res) {
       version: PACKAGE_JSON.version,
       paymentReconciliation: buildReconciliationSnapshot({ ledger: answerLedger }),
       trialGuard: trialAbuseGuard.snapshot(),
+      batchGuard: batchGuard.snapshot(),
     })
   );
 }
@@ -1117,6 +1128,7 @@ app.get("/status", async (req, res) => {
     version: PACKAGE_JSON.version,
     paymentReconciliation: buildReconciliationSnapshot({ ledger: answerLedger }),
     trialGuard: trialAbuseGuard.snapshot(),
+    batchGuard: batchGuard.snapshot(),
   });
   const accept = String(req.headers.accept || "").toLowerCase();
   if (String(req.query?.format || "").toLowerCase() === "json" || /(?:^|,)\s*application\/json\s*(?:;|,|$)/.test(accept)) {
@@ -1212,13 +1224,14 @@ app.get("/check", async (_req, res) => {
     launchesPaywall: await test("/launches?chain=all&minLiquidity=10000"),
     deepAuditPaywall: await test("/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base"),
     preTradePaywall: await test("/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006"),
+    preTradeBatchPaywall: await test("/pre-trade/batch?chain=base&addresses=0x4200000000000000000000000000000000000006,0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"),
     txPaywall: await test("/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"),
     llmsTxt: await (async () => {
       try {
         const r = await fetch(base + "/llms.txt");
         const text = await r.text();
         const type = r.headers.get("content-type") || "";
-        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/dex/trending") && text.includes("/dex/liquidity") && text.includes("/dex/new-pairs") && text.includes("/bundle") && text.includes("/audit") && text.includes("/launches") && text.includes("/deep-audit") && text.includes("/pre-trade") && text.includes("/tx")) {
+        if (r.status === 200 && type.includes("text/plain") && text.includes("/dex") && text.includes("/dex/trending") && text.includes("/dex/liquidity") && text.includes("/dex/new-pairs") && text.includes("/bundle") && text.includes("/audit") && text.includes("/launches") && text.includes("/deep-audit") && text.includes("/pre-trade") && text.includes("/pre-trade/batch") && text.includes("/tx")) {
           return "WORKING (free discovery file)";
         }
         return `NOT WORKING (got ${r.status} ${type})`;
@@ -1226,7 +1239,7 @@ app.get("/check", async (_req, res) => {
         return `ERROR: ${e.message}`;
       }
     })(),
-    meaning: "If all fifteen paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
+    meaning: "If all sixteen paywalls say WORKING and llms.txt is WORKING, your shop is open and charging. Next step: put it online.",
   });
 });
 
@@ -1267,6 +1280,28 @@ function stampTrialExhausted(res, quota) {
 function hasPaymentHeader(req) {
   return Boolean(readPaymentSignatureHeader(req) || readXPaymentHeader(req));
 }
+
+app.use((req, res, next) => {
+  if (req.method !== "GET" || req.path !== "/pre-trade/batch") {
+    next();
+    return;
+  }
+  const parsed = parseBatchQuery(req.query);
+  if (!parsed.ok) {
+    res.status(parsed.status).json(parsed.body);
+    return;
+  }
+  req.batchQuery = parsed;
+  if (!allTokensFresh(parsed.chain, parsed.unique) && batchGuard.dailyExhausted(parsed.chain)) {
+    res.set("Retry-After", String(secondsUntilUtcReset()));
+    res.status(429).json({
+      error: "Batch RPC budget exhausted",
+      message: "The daily batch RPC budget for this chain is exhausted. Retry after the next UTC midnight, or use GET /pre-trade for one token.",
+    });
+    return;
+  }
+  next();
+});
 
 app.use(async (req, res, next) => {
   // Trial quota applies only to unpaid GET /pre-trade?trial=true.
@@ -1341,6 +1376,7 @@ const x402Paywall = paymentMiddleware(
       "GET /launches": paidRoutePayment("/launches", LAUNCHES_PRICE, ["crypto", "launches", "onchain", "base"]),
       "GET /deep-audit": paidRoutePayment("/deep-audit", DEEP_AUDIT_PRICE, ["crypto", "audit", "composite", "safety", "dex", "price"]),
       "GET /pre-trade": paidRoutePayment("/pre-trade", PRE_TRADE_PRICE, ["crypto", "pretrade", "price", "liquidity", "safety", "gas"]),
+      "GET /pre-trade/batch": paidRoutePayment("/pre-trade/batch", PRE_TRADE_BATCH_PRICE, ["crypto", "pretrade", "batch", "price", "liquidity", "safety"]),
       "GET /tx": paidRoutePayment("/tx", TX_PRICE, ["crypto", "transaction", "receipt", "rpc", "onchain"]),
     },
     new x402ResourceServer([settlingFacilitator]).register(
@@ -1360,7 +1396,7 @@ app.use((req, res, next) => {
       return;
     }
   }
-  if (req.x402V1Settled) {
+  if (req.x402V1Settled || req.x402V1Verified) {
     next();
     return;
   }
@@ -1490,6 +1526,93 @@ app.get("/deep-audit", async (req, res) => {
     res.status(status).json(body);
   } catch (e) {
     sendHandlerError(res, e, "Could not complete the deep audit right now");
+  }
+});
+
+async function settleVerifiedV1(req, res) {
+  if (!req.x402V1Verified) return true;
+  const { payload, requirements } = req.x402V1Verified;
+  try {
+    const result = await verifyAndSettleWithFallback({
+      clients: facilitatorClients,
+      payload,
+      requirements,
+      allowV1RejectFallback: true,
+    });
+    if (!result.ok || result.settleResult?.success === false) {
+      res.status(402).json({
+        error: "Payment required",
+        message: "Payment settlement did not succeed. No paid data was returned.",
+      });
+      return false;
+    }
+    res.setHeader(
+      "X-PAYMENT-RESPONSE",
+      encodePaymentHeader({
+        success: true,
+        payer: result.settleResult?.payer || result.verifyResult?.payer || null,
+        transaction: result.settleResult?.transaction || "",
+        network: result.settleResult?.network || "base",
+      })
+    );
+    return true;
+  } catch (err) {
+    res.status(402).json({
+      error: "Payment required",
+      message: `X-PAYMENT settlement failed: ${String(err?.message || err)}`,
+    });
+    return false;
+  }
+}
+
+app.get("/pre-trade/batch", async (req, res) => {
+  const parsed = req.batchQuery || parseBatchQuery(req.query);
+  if (!parsed.ok) {
+    res.status(400).json(parsed.body);
+    return;
+  }
+  const slot = batchGuard.beginBatch();
+  if (!slot.allowed) {
+    res.set("Retry-After", "2");
+    res.status(429).json({
+      error: "Batch capacity reached",
+      message: "Two batch checks are already running. Retry shortly. Payment was not taken.",
+    });
+    return;
+  }
+  try {
+    const outcome = await runBatchCheck(parsed);
+    if (!outcome.usable) {
+      res.status(503).json({
+        error: "No usable batch result",
+        message: "No token returned LOW_RISK, ELEVATED_RISK, or HIGH_RISK. Payment was not settled.",
+        ...outcome.body,
+      });
+      return;
+    }
+    const settled = await settleVerifiedV1(req, res);
+    if (!settled) return;
+    for (const row of outcome.body.results) {
+      if (row.status !== "checked") continue;
+      try {
+        appendPreTradeVerdict(
+          { chain: parsed.chain, address: row.address, verdict_rating: row.verdict_rating, reason_codes: row.reason_codes, can_sell: row.can_sell },
+          { source: "batch" }
+        );
+      } catch {
+        // Verdict logging must never fail the paid response.
+      }
+    }
+    res.set("Cache-Control", "no-store");
+    res.status(200).json(attachReceipt(outcome.body));
+  } catch (err) {
+    res.status(503).json({
+      error: "Batch check failed",
+      message: "The batch check did not return a usable result. Payment was not settled.",
+      detail: String(err?.message || err),
+    });
+  } finally {
+    batchGuard.endBatch();
   }
 });
 

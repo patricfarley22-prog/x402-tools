@@ -37,6 +37,7 @@ The script pays:
   GET /launches?chain=all&minLiquidity=10000
   GET /deep-audit?token=${WETH_BASE}&chain=base
   GET /pre-trade?chain=base&address=${WETH_BASE}
+  GET /pre-trade/batch?chain=base&addresses=${WETH_BASE},0x833589fcd6edb6e08f4c7c32d4f71b54bda02913
   GET /tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d
 `);
 }
@@ -84,6 +85,7 @@ function paidRoutes(baseUrl) {
     { name: "/launches", url: `${baseUrl}/launches?chain=all&minLiquidity=10000` },
     { name: "/deep-audit", url: `${baseUrl}/deep-audit?token=${WETH_BASE}&chain=base` },
     { name: "/pre-trade", url: `${baseUrl}/pre-trade?chain=base&address=${WETH_BASE}` },
+    { name: "/pre-trade/batch", url: `${baseUrl}/pre-trade/batch?chain=base&addresses=${WETH_BASE},0x833589fcd6edb6e08f4c7c32d4f71b54bda02913` },
     { name: "/tx", url: `${baseUrl}/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d` },
   ];
 }
@@ -161,5 +163,5 @@ if (failed) {
   process.exit(1);
 }
 
-console.log("\nAll 15 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
+console.log("\nAll 16 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
 console.log(`Check: https://facilitator.payai.network/discovery/resources?payTo=${PAY_TO}`);

@@ -33,8 +33,9 @@ export async function buildStatusSnapshot({
   probe = true,
   paymentReconciliation = null,
   trialGuard = null,
+  batchGuard = null,
 } = {}) {
-  const options = { paymentReconciliation, trialGuard };
+  const options = { paymentReconciliation, trialGuard, batchGuard };
   const startedAtMs = stats?.startedAtMs || now;
   const uptimeSeconds = Math.max(0, Math.floor((now - startedAtMs) / 1000));
   let rpc = snapshotRpcHealth();
@@ -62,6 +63,7 @@ export async function buildStatusSnapshot({
     rpc,
     payment_reconciliation: options.paymentReconciliation || null,
     trial_guard: options.trialGuard || null,
+    batch_guard: options.batchGuard || null,
     generatedAt: new Date(now).toISOString(),
     note: "In-memory latency and RPC health reset when the process restarts or a free-tier instance spins down.",
   };
@@ -134,6 +136,7 @@ export function renderStatusHtml(snapshot, { publicBaseUrl = "" } = {}) {
         <tr><th>24h samples</th><td>${escapeHtml(data.latency24h?.samples ?? 0)}</td></tr>
         <tr><th>Generated</th><td><code>${escapeHtml(data.generatedAt || "")}</code></td></tr>
         <tr><th>Payment reconciliation</th><td><code>${escapeHtml(data.payment_reconciliation?.status || "unknown")}</code> on ${escapeHtml(data.payment_reconciliation?.date || "n/a")}: answers ${escapeHtml(data.payment_reconciliation?.answers_sent ?? "n/a")}, payments ${escapeHtml(data.payment_reconciliation?.payments_received ?? "n/a")}</td></tr>
+        <tr><th>Batch checks</th><td>responses ${escapeHtml(data.batch_guard?.responses ?? 0)}, partial ${escapeHtml(data.batch_guard?.partial_responses ?? 0)}, cache hits ${escapeHtml(data.batch_guard?.cache_hits ?? 0)}, rate-limit errors ${escapeHtml(data.batch_guard?.rate_limit_errors ?? 0)}</td></tr>
       </tbody>
     </table>
     <h2>Per-endpoint latency, last 24h</h2>
