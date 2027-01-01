@@ -735,7 +735,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.11.0
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.11.1
 - [GET /.well-known/agent-registration.json](${PUBLIC_BASE_URL}/.well-known/agent-registration.json): ERC-8004 registration file. On-chain agentId is added only after registration.
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
@@ -1063,17 +1063,30 @@ app.get("/health", (_req, res) => {
   });
 });
 
+let statsRefresh = null;
+let statsRefreshBackoffUntil = 0;
+
+function scheduleStatsRefresh() {
+  if (!funnelLiveRefreshEnabled()) return;
+  if (statsRefresh) return;
+  if (Date.now() < statsRefreshBackoffUntil) return;
+  statsRefresh = refreshOnchainTransfers()
+    .then((live) => {
+      applyLiveTransfersToStats(funnelStats, live);
+      statsRefreshBackoffUntil = 0;
+    })
+    .catch(() => {
+      statsRefreshBackoffUntil = Date.now() + 30_000;
+    })
+    .finally(() => {
+      statsRefresh = null;
+    });
+}
+
 async function sendStats(_req, res) {
   res.set("Cache-Control", "no-store");
   res.set("Access-Control-Allow-Origin", "*");
-  if (funnelLiveRefreshEnabled()) {
-    try {
-      const live = await refreshOnchainTransfers();
-      applyLiveTransfersToStats(funnelStats, live);
-    } catch {
-      // Keep the snapshot and in-memory counts if the live refresh fails.
-    }
-  }
+  scheduleStatsRefresh();
   if (res.headersSent) return;
   res.json({ ...snapshotFunnelStats(funnelStats), cache: cacheStats() });
 }
@@ -1115,6 +1128,7 @@ app.get("/status", async (req, res) => {
 });
 
 function sendPreTradeResult(res, status, body) {
+  res.set("Cache-Control", "no-store");
   if (status === 200 && body && typeof body === "object") {
     try {
       appendPreTradeVerdict(body, { source: body.trial ? "trial" : "paid" });

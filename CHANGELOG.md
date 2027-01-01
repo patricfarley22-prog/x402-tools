@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.11.1] - 2027-01-01
+
+- Missing or partial pool reads no longer produce `HIGH_RISK` by themselves. `NO_LIQUIDITY` and thin-liquidity flags apply only after pool discovery finishes. A partial read returns `INSUFFICIENT_DATA` or the rating from the data that did come back, with `RPC_PARTIAL_DATA`.
+- Base pool discovery still checks every Uniswap v3 fee tier. Incomplete pool lists are not cached.
+- Startup pre-warm waits, then checks one token at a time, with a longer pause on Base. Pre-warm and background funnel scans do not use `1rpc.io`. Public RPCs back off after rate-limit errors.
+- Two free PublicNode Base RPCs were added ahead of `1rpc.io`.
+- `/stats` returns the saved snapshot immediately and refreshes in the background. It does not wait on a live chain scan.
+- Trial responses are not stored by caches. The trial quota uses the connecting client IP, and `all_time` counts trial users.
+- Keep 15 paid routes and frozen prices. Bump the service version to 1.11.1.
+
 ## [1.11.0] - 2027-01-01
 
 - Part 1: known official tokens show issuer controls as information and do not raise the rating on those controls alone. Pool discovery checks every Uniswap v3 fee tier and ranks pools by observed liquidity. A thin router simulation is skipped when a deeper Uniswap v4 pool exists.

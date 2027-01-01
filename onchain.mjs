@@ -1,9 +1,13 @@
 // Public JSON-RPC + on-chain contract reads. No third-party market or safety APIs.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { encodeAbiParameters, keccak256 } from "viem";
 import { CACHE_TTLS, cachedCompute, cachedJson } from "./cache.mjs";
 import { knownStableQuotes } from "./known-tokens.mjs";
 import { trialAbuseGuard } from "./rpc-budget.mjs";
+
+const rpcPolicy = new AsyncLocalStorage();
+const rpcBackoffUntil = new Map();
 
 export const RPC_TIMEOUT_MS = 4_000;
 export const RPC_HEDGE_MS = 450;
@@ -77,6 +81,8 @@ export const EVM_CHAINS = {
     rpcFallbacks: envRpcFallbacks("BASE_RPC_FALLBACKS", [
       "https://mainnet.base.org",
       "https://base.drpc.org",
+      "https://base-rpc.publicnode.com",
+      "https://base.publicnode.com",
       "https://1rpc.io/base",
     ]),
     rpcLastResort: ["https://1rpc.io/base"],
@@ -350,12 +356,37 @@ export function normalizeEvmChain(raw) {
   return EVM_CHAINS[key] ? key : null;
 }
 
-export function chainRpcUrls(chain) {
+export function chainRpcUrls(chain, { allowLastResort = null, skipBackoff = true } = {}) {
   const cfg = EVM_CHAINS[chain];
   if (!cfg) return [];
   const last = new Set((cfg.rpcLastResort || []).map((url) => String(url)));
   const urls = [...new Set([cfg.rpc, ...(cfg.rpcFallbacks || [])].filter(Boolean))];
-  return [...urls.filter((url) => !last.has(url)), ...urls.filter((url) => last.has(url))];
+  const ordered = [...urls.filter((url) => !last.has(url)), ...urls.filter((url) => last.has(url))];
+  const permitLastResort = allowLastResort == null ? rpcPolicy.getStore()?.allowLastResort !== false : allowLastResort;
+  const usable = permitLastResort ? ordered : ordered.filter((url) => !last.has(url));
+  if (!skipBackoff) return usable;
+  const now = Date.now();
+  const ready = usable.filter((url) => (rpcBackoffUntil.get(url) || 0) <= now);
+  return ready.length ? ready : usable;
+}
+
+export function runAsBackgroundRpc(fn) {
+  return rpcPolicy.run({ allowLastResort: false }, fn);
+}
+
+export function noteRpcBackoff(url, error) {
+  const text = String(error?.message || error || "");
+  if (!/HTTP 429|rate limit|usage limit|too many requests|limit exceeded/i.test(text)) return;
+  const prev = rpcBackoffUntil.get(url) || 0;
+  const waitMs = prev > Date.now() ? Math.min(120_000, (prev - Date.now()) * 2) : 15_000;
+  rpcBackoffUntil.set(url, Date.now() + waitMs);
+}
+
+export function rpcBackoffSnapshot() {
+  const now = Date.now();
+  return [...rpcBackoffUntil.entries()]
+    .filter(([, until]) => until > now)
+    .map(([url, until]) => ({ url, until: new Date(until).toISOString() }));
 }
 
 function round(n, digits = 6) {
@@ -446,6 +477,7 @@ async function rpcCall(url, method, params, { ttlMs = CACHE_TTLS.gas, timeoutMs 
     return data.result;
   } catch (err) {
     noteRpcHealth(url, { ok: false, latencyMs: Date.now() - started, error: err?.message || err });
+    noteRpcBackoff(url, err);
     throw err;
   }
 }
@@ -562,7 +594,7 @@ function chainHealthFromUrls(chain, urls) {
 export function snapshotRpcHealth() {
   const chains = {};
   for (const chain of Object.keys(EVM_CHAINS)) {
-    chains[chain] = chainHealthFromUrls(chain, chainRpcUrls(chain));
+    chains[chain] = chainHealthFromUrls(chain, chainRpcUrls(chain, { skipBackoff: false }));
   }
   chains.solana = chainHealthFromUrls("solana", solanaRpcUrls());
   return chains;
@@ -812,7 +844,7 @@ async function readV3Pool(chain, pool, factory, fee = null) {
     ethCall(chain, pool, SELECTORS.token0, CACHE_TTLS.dex),
     ethCall(chain, pool, SELECTORS.token1, CACHE_TTLS.dex),
     ethCall(chain, pool, SELECTORS.slot0, CACHE_TTLS.dex),
-    ethCall(chain, pool, SELECTORS.liquidity, CACHE_TTLS.dex).catch(() => "0x"),
+    ethCall(chain, pool, SELECTORS.liquidity, CACHE_TTLS.dex),
     fee == null ? ethCall(chain, pool, SELECTORS.fee, CACHE_TTLS.dex).catch(() => "0x") : Promise.resolve(null),
   ]);
   const decodedFee = fee != null ? Number(fee) : feeRaw && feeRaw !== "0x" ? Number(decodeUint(feeRaw, 0)) : null;
@@ -834,8 +866,8 @@ async function lookupFactoryPools(chain, factory, tokenA, tokenB) {
   if (factory.kind === "v2") {
     const raw = await ethCall(chain, factory.address, SELECTORS.getPair + a + b, CACHE_TTLS.dex);
     const pair = decodeAddress(raw, 0);
-    if (!pair || pair === ZERO_ADDRESS) return [];
-    return [await readV2Pool(chain, pair, factory)];
+    if (!pair || pair === ZERO_ADDRESS) return { pools: [], complete: true };
+    return { pools: [await readV2Pool(chain, pair, factory)], complete: true };
   }
   if (factory.kind === "v3") {
     const settled = await Promise.allSettled(
@@ -843,19 +875,28 @@ async function lookupFactoryPools(chain, factory, tokenA, tokenB) {
     );
     let lastError = null;
     let sawSuccess = false;
+    let complete = true;
     const pools = [];
     for (let i = 0; i < settled.length; i += 1) {
       const item = settled[i];
       if (item.status !== "fulfilled") {
         lastError = item.reason;
+        complete = false;
         continue;
       }
       sawSuccess = true;
       const pool = decodeAddress(item.value, 0);
-      if (pool && pool !== ZERO_ADDRESS) pools.push(await readV3Pool(chain, pool, factory, V3_FEE_TIERS[i]));
+      if (pool && pool !== ZERO_ADDRESS) {
+        try {
+          pools.push(await readV3Pool(chain, pool, factory, V3_FEE_TIERS[i]));
+        } catch (err) {
+          lastError = err;
+          complete = false;
+        }
+      }
     }
     if (!sawSuccess && lastError) throw lastError;
-    return pools;
+    return { pools, complete };
   }
   if (factory.kind === "aero") {
     const stables = [0, 1];
@@ -866,10 +907,12 @@ async function lookupFactoryPools(chain, factory, tokenA, tokenB) {
     );
     let lastError = null;
     let sawSuccess = false;
+    let complete = true;
     const pools = [];
     for (const item of settled) {
       if (item.status !== "fulfilled") {
         lastError = item.reason;
+        complete = false;
         continue;
       }
       sawSuccess = true;
@@ -878,14 +921,19 @@ async function lookupFactoryPools(chain, factory, tokenA, tokenB) {
         try {
           pools.push(await readV2Pool(chain, pool, factory));
         } catch {
-          pools.push(await readV3Pool(chain, pool, factory));
+          try {
+            pools.push(await readV3Pool(chain, pool, factory));
+          } catch (err) {
+            lastError = err;
+            complete = false;
+          }
         }
       }
     }
     if (!sawSuccess && lastError) throw lastError;
-    return pools;
+    return { pools, complete };
   }
-  return [];
+  return { pools: [], complete: true };
 }
 
 export function rankDiscoveredPools(pools) {
@@ -1056,10 +1104,12 @@ async function findTokenPoolsUncached(chain, token, extraV4Keys = []) {
   const found = [];
   const seen = new Set();
   let failures = 0;
+  let complete = true;
   let lastError = null;
   for (const item of settled) {
     if (item.status === "fulfilled") {
-      for (const pool of item.value || []) {
+      if (item.value?.complete === false) complete = false;
+      for (const pool of item.value?.pools || []) {
         const id = String(pool?.pairAddress || "").toLowerCase();
         if (!id || seen.has(id)) continue;
         seen.add(id);
@@ -1067,6 +1117,7 @@ async function findTokenPoolsUncached(chain, token, extraV4Keys = []) {
       }
     } else {
       failures += 1;
+      complete = false;
       lastError = item.reason;
     }
   }
@@ -1076,6 +1127,7 @@ async function findTokenPoolsUncached(chain, token, extraV4Keys = []) {
     found.push(...v4Pools);
   } catch (err) {
     lastError = lastError || err;
+    complete = false;
     if (!found.length && attempts > 0 && failures === attempts) {
       throw err;
     }
@@ -1085,18 +1137,26 @@ async function findTokenPoolsUncached(chain, token, extraV4Keys = []) {
   }
   const priced = await Promise.all(found.map((pool) => enrichPool(chain, pool, token)));
   const live = priced.filter((pool) => poolHasTradableLiquidity(pool) || Number(pool.liquidityUsd) > 0);
-  return rankDiscoveredPools(live.length ? live : priced);
+  return {
+    pools: rankDiscoveredPools(live.length ? live : priced),
+    complete,
+  };
 }
 
-export async function findTokenPools(chain, token, { extraV4Keys = [] } = {}) {
+export async function findTokenPoolDiscovery(chain, token, { extraV4Keys = [] } = {}) {
   const extraKey = extraV4Keys
     .map((key) => key?.poolId || `${key?.currency0 || ""}:${key?.currency1 || ""}:${key?.fee || ""}:${key?.hooks || ""}`)
     .join(",");
   return cachedCompute(
     `pools:${chain}:${String(token).toLowerCase()}:${extraKey}`,
     () => findTokenPoolsUncached(chain, token, extraV4Keys),
-    { ttlMs: CACHE_TTLS.liquidity, cacheIf: (pools) => Array.isArray(pools) }
+    { ttlMs: CACHE_TTLS.liquidity, cacheIf: (result) => result?.complete === true && Array.isArray(result.pools) }
   );
+}
+
+export async function findTokenPools(chain, token, options = {}) {
+  const discovery = await findTokenPoolDiscovery(chain, token, options);
+  return Array.isArray(discovery?.pools) ? discovery.pools : [];
 }
 
 async function tokenDecimals(chain, address) {

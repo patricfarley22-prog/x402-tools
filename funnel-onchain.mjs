@@ -22,6 +22,7 @@ export const ROUTE_PRICE_TABLE = {
 const LOG_WINDOW_BY_HOST = [
   { match: "mainnet.base.org", window: 2000 },
   { match: "base.drpc.org", window: 100 },
+  { match: "publicnode.com", window: 500 },
   { match: "1rpc.io", window: 50 },
 ];
 const blockTimestampCache = new Map();
@@ -47,7 +48,7 @@ export const ROUTE_PAYMENT_ATOMIC = new Set(
 );
 
 const VERIFICATION_CONFIG_PATH = path.join(ROOT, "config", "verification-wallets.json");
-const USER_AGENT = "Mozilla/5.0 (compatible; x402-tools/1.11.0)";
+const USER_AGENT = "Mozilla/5.0 (compatible; x402-tools/1.11.1)";
 
 export function parseWalletList(value) {
   return String(value || "")
@@ -418,7 +419,7 @@ export async function fetchRpcTransfers({
   onProgress = null,
   budgetMs = FUNNEL_SCAN_BUDGET_MS,
 } = {}) {
-  const latestHex = await rpcCall(chainRpcUrls("base"), "eth_blockNumber", [], {
+  const latestHex = await rpcCall(chainRpcUrls("base", { allowLastResort: false }), "eth_blockNumber", [], {
     ttlMs: CACHE_TTLS.gas,
     timeoutMs: 8_000,
   });
@@ -433,7 +434,7 @@ export async function fetchRpcTransfers({
   let scannedThrough = start - 1;
   while (from <= end) {
     if (Date.now() >= deadline) break;
-    const urls = chainRpcUrls("base")
+    const urls = chainRpcUrls("base", { allowLastResort: false })
       .filter((url) => !skipped.has(url))
       .sort((a, b) => logWindowForRpc(b) - logWindowForRpc(a));
     let advanced = false;

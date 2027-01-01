@@ -187,4 +187,33 @@ describe("rug regression", () => {
     assert.equal(noPools.verdict_rating, "HIGH_RISK");
     assert.equal(noPools.reason_codes.includes("NO_LIQUIDITY"), true);
   });
+
+  it("does not raise HIGH_RISK when pool discovery was partial", () => {
+    const partial = attachSchemaV2({
+      chain: "base",
+      address: "0x532f27101965dd16442e59d40670faf5ebb142e4",
+      price: { ok: false, error: "price read failed" },
+      liquidity: {
+        ok: false,
+        not_checked: true,
+        discoveryComplete: false,
+        error: "DEX pool discovery was partial, so liquidity was not checked.",
+      },
+      safety: { ok: true, verdict: "PASS", riskLevel: "LOW", redFlags: [], warnings: [], bytecodeSize: 2000 },
+      gas: { ok: false, error: "gas read failed" },
+      simulation: notCheckedSimulation("liquidity not checked"),
+      deployer: insufficientDeployer("n/a"),
+      verdict: buildVerdict({
+        chain: "base",
+        price: { ok: false, error: "price read failed" },
+        liquidity: { ok: false, discoveryComplete: false, error: "partial" },
+        safety: { ok: true, verdict: "PASS", riskLevel: "LOW", redFlags: [], warnings: [], bytecodeSize: 2000 },
+        gas: { ok: false },
+      }),
+    });
+    assert.equal(partial.verdict_rating, "INSUFFICIENT_DATA");
+    assert.equal(partial.reason_codes.includes("NO_LIQUIDITY"), false);
+    assert.equal(partial.reason_codes.includes("CANNOT_BUY"), false);
+    assert.equal(partial.reason_codes.includes("RPC_PARTIAL_DATA"), true);
+  });
 });

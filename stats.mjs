@@ -210,8 +210,10 @@ export function snapshotConversionFunnel(stats, now = Date.now()) {
     for (const [windowName, windowMs] of [
       ["last_7d", LAST_7D_MS],
       ["last_30d", LAST_30D_MS],
+      ["all_time", Number.POSITIVE_INFINITY],
     ]) {
-      if (countWindowEvents(row.events, now - windowMs, now).calls > 0) {
+      const cutoff = windowMs === Number.POSITIVE_INFINITY ? 0 : now - windowMs;
+      if (countWindowEvents(row.events, cutoff, now).calls > 0) {
         windows[windowName].outside.trial_users += 1;
       }
     }

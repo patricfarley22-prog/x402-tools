@@ -13,7 +13,7 @@ This note records the outside sources `x402-tools` calls, as checked on 26 Decem
 2. **Base USDC `Transfer` logs via `eth_getLogs`**
    - `/stats`, `scripts/update-funnel.mjs`, and the answers-vs-payments check read Base USDC `Transfer` logs into `payTo` from free public Base RPCs.
    - Blockscout is not used by default. [Blockscout API docs](https://docs.blockscout.com/base-api) say Base API access requires a paid plan. Set `X402_FUNNEL_BLOCKSCOUT=1` only if RPC log reads fail and a last-resort explorer backup is required.
-   - Live refresh is cached for 5 minutes. Log windows follow each RPC limit: `mainnet.base.org` up to 2000 blocks when available, `base.drpc.org` 100 blocks on the free plan, `1rpc.io/base` 50 blocks and last resort.
+   - `/stats` returns the committed snapshot immediately and refreshes in the background. Log windows follow each RPC limit: `mainnet.base.org` up to 2000 blocks when available, PublicNode 500 blocks, `base.drpc.org` 100 blocks on the free plan. Background scans do not use `1rpc.io`.
 
 3. **`https://polygon-rpc.com`**
    - Polygon announced deprecation of this public endpoint after 31 July 2026: [Polygon forum notice](https://forum.polygon.technology/t/deprecation-of-polygons-public-rpc-endpoints-mainnet-amoy/22014).
@@ -46,7 +46,9 @@ Chainlink prices are read from on-chain aggregator contracts through the public 
 | `https://robinhood.drpc.org` | Robinhood Chain RPC fallback | Same RPC cache | dRPC free public node, rate-limited | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting), [dRPC terms](https://drpc.org/terms-of-use) |
 | `https://mainnet.base.org` | Base JSON-RPC | Short RPC cache, hedged fallback | Public, free, rate-limited, docs say not suitable for production | [Connect to Base](https://docs.base.org/get-started/connect-to-base), [Base Terms](https://docs.base.org/terms-of-service) |
 | `https://base.drpc.org` | Base RPC fallback | Same RPC cache | dRPC free public node | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting) |
-| `https://1rpc.io/base` | Base RPC fallback | Same RPC cache | Public plan listed at 200 requests/day | [1RPC](https://www.1rpc.io/), [1RPC terms](https://www.1rpc.io/tou) |
+| `https://base-rpc.publicnode.com` | Base RPC fallback | Same RPC cache | Free public endpoint. Terms allow automated development and production use, including AI agents. Rate-limited. | [PublicNode terms](https://www.publicnode.com/terms), [Base PublicNode](https://base.publicnode.com/) |
+| `https://base.publicnode.com` | Base RPC fallback | Same RPC cache | Same PublicNode service as `base-rpc.publicnode.com`. Checked live on 1 January 2027 without a key. | [PublicNode terms](https://www.publicnode.com/terms) |
+| `https://1rpc.io/base` | Base RPC last resort for live requests only | Same RPC cache | Public plan listed at 200 requests/day. Pre-warm and background funnel scans do not use this endpoint. | [1RPC](https://www.1rpc.io/), [1RPC terms](https://www.1rpc.io/tou) |
 | Base USDC contract `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` via public Base RPC `eth_getLogs` | `/stats` paying-wallet transfers and funnel snapshot | 5 minute cache; resume from snapshot `lastBlock`; page by RPC range limit | On-chain public reads | [Base contract addresses](https://docs.base.org/base-chain/network-information/base-contracts) |
 | `https://base.blockscout.com/api/v2/addresses/.../token-transfers` | Optional last-resort backup only when `X402_FUNNEL_BLOCKSCOUT=1` | Off by default | Review needed: Base API paid-plan docs | [Blockscout Base API](https://docs.blockscout.com/base-api) |
 | `https://eth.drpc.org` | Ethereum JSON-RPC and Chainlink reads | Short RPC cache, hedged fallback | dRPC free public node | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting) |

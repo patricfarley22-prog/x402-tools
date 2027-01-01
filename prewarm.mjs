@@ -4,9 +4,12 @@
 
 import fs from "node:fs";
 import { preTradeCheck } from "./pretrade.mjs";
+import { runAsBackgroundRpc } from "./onchain.mjs";
 
 export const PREWARM_REFRESH_MS = 8 * 60_000;
-export const PREWARM_PACE_MS = 250;
+export const PREWARM_PACE_MS = 1_500;
+export const PREWARM_BASE_PACE_MS = 3_000;
+export const PREWARM_START_DELAY_MS = 8_000;
 
 const CONFIG_URL = new URL("./config/prewarm-tokens.json", import.meta.url);
 
@@ -69,7 +72,7 @@ export async function prewarmPreTradeCache({
   let failed = 0;
   for (const row of selected) {
     try {
-      const result = await checkFn({ chain: row.chain, address: row.address });
+      const result = await runAsBackgroundRpc(() => checkFn({ chain: row.chain, address: row.address }));
       if (result?.status === 200 && result.body?.safety?.ok && (row.chain === "solana" || result.body?.liquidity?.ok)) {
         warmed += 1;
       } else {
@@ -78,7 +81,8 @@ export async function prewarmPreTradeCache({
     } catch {
       failed += 1;
     }
-    if (paceMs > 0) await sleep(paceMs);
+    const waitMs = row.chain === "base" ? Math.max(paceMs, PREWARM_BASE_PACE_MS) : paceMs;
+    if (waitMs > 0) await sleep(waitMs);
   }
   lastResult = {
     warmed,
@@ -94,7 +98,8 @@ export function schedulePrewarm(options = {}) {
   if (!prewarmEnabled()) return Promise.resolve(null);
   if (running) return running;
   lastStartedAt = Date.now();
-  running = prewarmPreTradeCache(options)
+  const delayMs = options.startDelayMs ?? PREWARM_START_DELAY_MS;
+  running = sleep(delayMs).then(() => prewarmPreTradeCache(options))
     .catch((err) => {
       lastResult = { error: String(err?.message || err) };
       lastFinishedAt = Date.now();

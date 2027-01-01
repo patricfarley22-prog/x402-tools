@@ -231,9 +231,11 @@ export function buildReasonCodes({
   if (!price?.ok || price.priceUsd == null) pushCode(codes, "PRICE_UNAVAILABLE");
   if (!safety?.ok) pushCode(codes, "SAFETY_CHECK_FAILED");
   if (chain !== "solana" && !liquidity?.ok) pushCode(codes, "LIQUIDITY_CHECK_FAILED");
-  if (!price?.ok || !liquidity?.ok || !safety?.ok) pushCode(codes, "RPC_PARTIAL_DATA");
+  if (!price?.ok || !liquidity?.ok || !safety?.ok || liquidity?.discoveryComplete === false) {
+    pushCode(codes, "RPC_PARTIAL_DATA");
+  }
 
-  if (chain !== "solana" && liquidity?.ok) {
+  if (chain !== "solana" && liquidity?.ok && liquidity.discoveryComplete !== false) {
     if (!liquidity.poolCount) pushCode(codes, "NO_LIQUIDITY");
     else if (Number(liquidity.totalLiquidityUsd) > 0 && Number(liquidity.totalLiquidityUsd) < LOW_LIQUIDITY_USD) {
       pushCode(codes, "LOW_LIQUIDITY");

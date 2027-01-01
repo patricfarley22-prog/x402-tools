@@ -312,7 +312,7 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.equal(body.ok, true);
     assert.equal(typeof body.uptimeSeconds, "number");
     assert.ok(body.uptimeSeconds >= 0);
-    assert.equal(body.version, "1.11.0");
+    assert.equal(body.version, "1.11.1");
     assert.equal(body.facilitators.cdpConfigured, false);
     assert.deepEqual(body.facilitators.facilitators, ["payai"]);
     assert.equal(JSON.stringify(body).includes("CDP_API_KEY"), false);
