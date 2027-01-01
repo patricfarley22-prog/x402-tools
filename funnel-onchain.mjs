@@ -16,7 +16,7 @@ function loadBuyerLabels() {
     const out = {};
     for (const [address, row] of Object.entries(wallets)) {
       const key = normalizeWallet(address);
-      if (key) out[key] = row || {};
+      if (key && !loadSelfTestWallets().has(key)) out[key] = row || {};
     }
     return out;
   } catch {
@@ -173,6 +173,7 @@ export function buildRepeatBuyers(transfers, {
     const row = normalizeTransfer(raw);
     if (!row || row.to !== payToNorm) continue;
     if (!isRoutePaymentAmount(row.value)) continue;
+    if (selfTestWallets?.has(row.from)) continue;
     if (classifyPayer(row.from, { selfTestWallets, verificationWallets }) !== "outside") continue;
     if (!wallets.has(row.from)) wallets.set(row.from, []);
     wallets.get(row.from).push(row);
