@@ -2,8 +2,12 @@
 
 ## [1.12.0] - 2027-01-01
 
-- Pause `GET /pre-trade/batch`. The full batch check is out of service and returns HTTP 503. A quick screen is coming. The route is removed from discovery, OpenAPI, llms.txt, the manifest, and MCP. Version stays 1.12.0.
-- Keep the original 15 paid routes and their prices unchanged. Bump the service version to 1.12.0.
+- Lock outcome rules as RUG, DIED, ALIVE, and UNKNOWN. Missing data is never RUG. Only RUG counts as a miss.
+- Tokens younger than 72 hours cannot rate better than ELEVATED_RISK. Every /pre-trade answer includes confidence high, medium, or low.
+- Publish calibration on /metrics and /metrics.json. Launch Watch targets 100 self-sampled tokens per chain and never counts them as sales.
+- Add a weekly miss review that proposes checks only.
+- Replace the full batch check with a $0.02 quick screen for 2 to 10 tokens. Full checks stay on GET /pre-trade.
+- Keep the original 15 paid route prices unchanged. Version stays 1.12.0.
 
 ## [1.11.2] - 2027-01-01
 

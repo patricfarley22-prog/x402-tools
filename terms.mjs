@@ -26,7 +26,7 @@ export function termsDocument({ publicBaseUrl = "https://x402-tools.onrender.com
       {
         id: "responsibility",
         title: "Buyer responsibility",
-        text: "Buyers and agents are responsible for their own trades, payments, and decisions. Paying for a route buys the JSON response only. GET /pre-trade/batch is paused and returns HTTP 503. A quick screen is coming. Use GET /pre-trade for one token.",
+        text: "Buyers and agents are responsible for their own trades, payments, and decisions. Paying for a route buys the JSON response only. GET /pre-trade/batch costs $0.02 and returns a quick screen, not a full check. Full checks stay on GET /pre-trade.",
       },
       {
         id: "data",

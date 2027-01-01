@@ -261,6 +261,8 @@ describe("metrics aggregation math", () => {
     assert.equal(metrics.outcomes_7d.low_risk_misses, 0);
     assert.equal(metrics.sample_size, 4);
     assert.match(metrics.small_sample_note, /below 30/);
+    assert.equal(metrics.calibration.pass_bar.met, false);
+    assert.equal(metrics.calibration.by_rating_24h.LOW_RISK.rug, 1);
     assert.equal(JSON.stringify(metrics).includes("SAFE"), false);
   });
 

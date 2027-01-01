@@ -7,7 +7,8 @@ import {
   isSolanaAddress,
   normalizeTradeChain,
 } from "./onchain.mjs";
-import { preTradeCheck, SCREEN_NOTE } from "./pretrade.mjs";
+import { SCREEN_NOTE } from "./pretrade.mjs";
+import { findTokenPoolDiscovery, inspectEvmToken, inspectSolanaMint } from "./onchain.mjs";
 import {
   BATCH_DEADLINE_MS,
   batchContext,
@@ -143,70 +144,83 @@ async function mapLimit(items, limit, worker) {
   return results;
 }
 
-export async function runBatchCheck(parsed, { check = preTradeCheck, deadlineMs = BATCH_DEADLINE_MS } = {}) {
+export async function screenToken(chain, address, deps = {}) {
+  const flags = [];
+  let rpcCalls = 0;
+  const inspectEvm = deps.inspectEvm || inspectEvmToken;
+  const inspectSol = deps.inspectSol || inspectSolanaMint;
+  const discover = deps.discover || findTokenPoolDiscovery;
+  try {
+    if (chain === "solana") {
+      rpcCalls += 1;
+      const mint = await inspectSol(address);
+      if (mint?.mintAuthority) flags.push("mint authority is still set");
+      if (mint?.freezeAuthority) flags.push("freeze authority is still set");
+    } else {
+      rpcCalls += 1;
+      const safety = await inspectEvm(chain, address, { includePools: false });
+      if (!safety?.bytecodeSize && safety?.bytecodeSize !== 0) {
+        // inspectEvmToken throws when bytecode is missing
+      }
+      if (safety?.proxy) flags.push("proxy contract");
+      if (safety?.mintSelector) flags.push("mint selector in bytecode");
+      if (safety?.pauseSelector) flags.push("pause selector in bytecode");
+      if (safety?.blacklistSelector) flags.push("blacklist selector in bytecode");
+      rpcCalls += 1;
+      const discovery = await discover(chain, address);
+      if (discovery?.complete === false) flags.push("pool discovery incomplete");
+      else if (!discovery?.pools?.length) flags.push("no pool found");
+    }
+  } catch (err) {
+    flags.push(String(err?.message || "screen read failed"));
+  }
+  return {
+    address,
+    result: flags.length ? "flagged" : "worth a full check",
+    flags,
+    full_check_route: "/pre-trade",
+    rpc_calls: rpcCalls,
+  };
+}
+
+export async function runBatchCheck(parsed, { screen = screenToken, deadlineMs = BATCH_DEADLINE_MS } = {}) {
   const started = Date.now();
   const deadline = started + Math.max(50, Number(deadlineMs) || BATCH_DEADLINE_MS);
   return runAsBackgroundRpc(() =>
     runAsBatch(parsed.chain, async () => {
-      const rows = parsed.unique.map((address) => uncheckedRow(address, "BATCH_TIMEOUT"));
-      let stopped = null;
-      await mapLimit(parsed.unique, batchGuard.tokenConcurrency(), async (address, index) => {
+      const rows = [];
+      let rpcCalls = 0;
+      await mapLimit(parsed.unique, 2, async (address) => {
         if (Date.now() >= deadline) {
-          stopped = stopped || "BATCH_TIMEOUT";
+          rows.push({
+            address,
+            result: "worth a full check",
+            flags: ["screen timed out"],
+            full_check_route: "/pre-trade",
+          });
           return;
         }
-        const slot = batchGuard.beginToken();
-        if (!slot.allowed) {
-          rows[index] = uncheckedRow(address, "BATCH_TIMEOUT");
-          stopped = stopped || "BATCH_TIMEOUT";
-          return;
-        }
-        const cacheKey = `pretrade:${parsed.chain}:${address}`;
-        const before = readCache(cacheKey, { ttlMs: CACHE_TTLS.price });
-        try {
-          const remaining = Math.max(50, deadline - Date.now());
-          const result = await Promise.race([
-            check({ chain: parsed.chain, address }),
-            new Promise((resolve) => {
-              setTimeout(() => resolve({ timedOut: true }), remaining);
-            }),
-          ]);
-          if (result?.timedOut || Date.now() >= deadline) {
-            rows[index] = uncheckedRow(address, batchContext()?.limitHit ? "BATCH_RPC_LIMIT" : "BATCH_TIMEOUT");
-            stopped = stopped || rows[index].error_code;
-            return;
-          }
-          if (batchContext()?.limitHit && result?.body?.verdict_rating === "INSUFFICIENT_DATA") {
-            rows[index] = uncheckedRow(address, "BATCH_RPC_LIMIT");
-            stopped = "BATCH_RPC_LIMIT";
-            return;
-          }
-          rows[index] = compactRow(address, result?.body, before.fresh || before.stale, before.stale);
-        } catch (err) {
-          const code = err?.code === "BATCH_RPC_LIMIT" ? "BATCH_RPC_LIMIT" : "BATCH_TIMEOUT";
-          rows[index] = uncheckedRow(address, code);
-          stopped = code;
-        } finally {
-          batchGuard.endToken();
-        }
+        const row = await screen(parsed.chain, address);
+        rpcCalls += Number(row.rpc_calls) || 0;
+        rows.push({
+          address: row.address,
+          result: row.result,
+          flags: row.flags,
+          full_check_route: "/pre-trade",
+        });
       });
-      if (Date.now() >= deadline) markBatchExpired();
-      const checked = rows.filter((row) => row.status === "checked").length;
-      const unchecked = rows.length - checked;
-      const usable = rows.some((row) => row.status === "checked" && USABLE.has(row.verdict_rating));
       const body = {
-        tool: "Pre-trade batch",
+        tool: "Pre-trade quick screen",
         chain: parsed.chain,
         submitted: parsed.submitted,
         unique: parsed.unique.length,
-        checked,
-        unchecked,
-        partial: unchecked > 0,
-        results: rows,
+        results: parsed.unique.map((address) => rows.find((row) => row.address === address)),
+        full_check_route: "/pre-trade",
+        rpc_calls: rpcCalls,
         note: SCREEN_NOTE,
       };
-      batchGuard.noteResult({ partial: body.partial, cacheHit: rows.some((row) => row.cached) });
-      return { usable, body, stopped };
+      batchGuard.noteResult({ partial: false, cacheHit: false });
+      return { usable: true, body, stopped: null };
     })
   );
 }

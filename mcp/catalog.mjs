@@ -287,6 +287,28 @@ export const TOOLS = [
     },
   },
   {
+    name: "x402_pre_trade_batch",
+    paid: true,
+    path: "/pre-trade/batch",
+    price: "$0.02",
+    atomic: "20000",
+    description:
+      "$0.02 USDC. Screens 2 to 10 tokens on one chain for basic red flags only. No sell simulation and no deployer history. Each token returns flagged or worth a full check, plus full_check_route /pre-trade. Required inputs: chain and addresses. No free trial.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chain: {
+          type: "string",
+          description: "One chain name",
+          enum: ["base", "ethereum", "bsc", "arbitrum", "polygon", "solana", "robinhood", "ink"],
+        },
+        addresses: { type: "string", description: "Comma-separated list of 2 to 10 token addresses or Solana mints" },
+      },
+      required: ["chain", "addresses"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "x402_tx",
     paid: true,
     path: "/tx",

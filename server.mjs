@@ -36,7 +36,7 @@
 //   GET /deep-audit?token=...                $0.05  composite safety, DEX, price, holder, and launch audit
 //   GET /pre-trade?chain=base&address=0x...  $0.01  one-shot price, liquidity, safety, gas, and LOW_RISK/ELEVATED_RISK/HIGH_RISK rating
 //   GET /pre-trade?trial=true&chain=...      free   3 trial calls per IP per UTC day; default unpaid /pre-trade stays HTTP 402
-//   GET /pre-trade/batch                                      paused  HTTP 503; a quick screen is coming
+//   GET /pre-trade/batch?chain=base&addresses=0x...,0x...  $0.02  quick screen for 2 to 10 tokens; full checks stay on /pre-trade
 //   GET /tx?chain=base&hash=0x...            $0.005 on-chain transaction status and Transfer logs
 //
 // Nothing to edit. Double-click the START file for your computer.
@@ -112,6 +112,7 @@ import {
   readXPaymentHeader,
 } from "./payment-compat.mjs";
 import { insufficientPreTradeBody } from "./pretrade.mjs";
+import { parseBatchQuery, runBatchCheck } from "./batch.mjs";
 import { batchGuard } from "./batch-budget.mjs";
 import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
@@ -152,6 +153,7 @@ const AUDIT_PRICE = "$0.03";
 const LAUNCHES_PRICE = "$0.02";
 const DEEP_AUDIT_PRICE = "$0.05";
 const PRE_TRADE_PRICE = "$0.01";
+const PRE_TRADE_BATCH_PRICE = "$0.02";
 const TX_PRICE = "$0.005";
 const PUBLIC_DIR = new URL("./public/", import.meta.url);
 const ADDRESS_FILE = new URL("./payto.txt", import.meta.url);
@@ -735,7 +737,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
-- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
+- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 16 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
 - [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.12.0
 - [GET /.well-known/agent-registration.json](${PUBLIC_BASE_URL}/.well-known/agent-registration.json): ERC-8004 registration file. On-chain agentId is added only after registration.
@@ -878,6 +880,7 @@ const catalogPrices = {
   launches: LAUNCHES_PRICE,
   deepAudit: DEEP_AUDIT_PRICE,
   preTrade: PRE_TRADE_PRICE,
+  preTradeBatch: PRE_TRADE_BATCH_PRICE,
   tx: TX_PRICE,
 };
 
@@ -1054,7 +1057,7 @@ app.get("/health", (_req, res) => {
     ok: true,
     uptimeSeconds: snap.uptimeSeconds,
     version: PACKAGE_JSON.version,
-    paidRoutes: 15,
+    paidRoutes: 16,
     facilitators: facilitatorStatus(),
     cache: {
       entries: cache.entries,
@@ -1277,11 +1280,13 @@ app.use((req, res, next) => {
     next();
     return;
   }
-  res.set("Cache-Control", "no-store");
-  res.status(503).json({
-    error: "Batch check paused",
-    message: "The full batch check is out of service. A quick screen is coming. Use GET /pre-trade for one token.",
-  });
+  const parsed = parseBatchQuery(req.query);
+  if (!parsed.ok) {
+    res.status(parsed.status).json(parsed.body);
+    return;
+  }
+  req.batchQuery = parsed;
+  next();
 });
 
 app.use(async (req, res, next) => {
@@ -1357,6 +1362,7 @@ const x402Paywall = paymentMiddleware(
       "GET /launches": paidRoutePayment("/launches", LAUNCHES_PRICE, ["crypto", "launches", "onchain", "base"]),
       "GET /deep-audit": paidRoutePayment("/deep-audit", DEEP_AUDIT_PRICE, ["crypto", "audit", "composite", "safety", "dex", "price"]),
       "GET /pre-trade": paidRoutePayment("/pre-trade", PRE_TRADE_PRICE, ["crypto", "pretrade", "price", "liquidity", "safety", "gas"]),
+      "GET /pre-trade/batch": paidRoutePayment("/pre-trade/batch", PRE_TRADE_BATCH_PRICE, ["crypto", "pretrade", "screen", "batch"]),
       "GET /tx": paidRoutePayment("/tx", TX_PRICE, ["crypto", "transaction", "receipt", "rpc", "onchain"]),
     },
     new x402ResourceServer([settlingFacilitator]).register(
@@ -1506,6 +1512,25 @@ app.get("/deep-audit", async (req, res) => {
     res.status(status).json(body);
   } catch (e) {
     sendHandlerError(res, e, "Could not complete the deep audit right now");
+  }
+});
+
+app.get("/pre-trade/batch", async (req, res) => {
+  const parsed = req.batchQuery || parseBatchQuery(req.query);
+  if (!parsed.ok) {
+    res.status(parsed.status).json(parsed.body);
+    return;
+  }
+  try {
+    const outcome = await runBatchCheck(parsed);
+    res.set("Cache-Control", "no-store");
+    res.status(200).json(attachReceipt(outcome.body));
+  } catch (err) {
+    res.status(503).json({
+      error: "Quick screen failed",
+      message: "The quick screen did not return a result.",
+      detail: String(err?.message || err),
+    });
   }
 });
 

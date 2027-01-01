@@ -21,7 +21,7 @@ import { simulateTokenTrade } from "../trade-sim.mjs";
 export const DEFAULT_METRICS_SOURCE_URL = "https://x402-tools.onrender.com/metrics/verdicts.jsonl";
 export const HOUR_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
-export const MAX_OUTCOME_CHECKS_PER_RUN = 20;
+export const MAX_OUTCOME_CHECKS_PER_RUN = 80;
 export const OUTCOME_CHECK_TIMEOUT_MS = 8000;
 
 function withTimeout(promise, timeoutMs, label) {

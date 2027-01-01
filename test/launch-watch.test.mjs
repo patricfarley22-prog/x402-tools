@@ -10,7 +10,7 @@ import {
   sanitizeVerdictRecord,
   selectExampleCases,
 } from "../metrics.mjs";
-import { pickLaunchTokens, runLaunchWatch } from "../scripts/launch-watch.mjs";
+import { MAX_SAMPLES_PER_CHAIN, pickLaunchTokens, runLaunchWatch } from "../scripts/launch-watch.mjs";
 import { resolveRecordOutcomes } from "../scripts/update-metrics.mjs";
 import { createFunnelStats, snapshotFunnelStats } from "../stats.mjs";
 
@@ -36,6 +36,7 @@ describe("Launch Watch sampling", () => {
       picked.map((row) => row.address),
       ["0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222"]
     );
+    assert.equal(MAX_SAMPLES_PER_CHAIN, 100);
   });
 
   it("writes self_sampled verdicts for base, robinhood, and ink without counting sales", async () => {
@@ -165,6 +166,7 @@ describe("outcome resolution and proof metrics", () => {
     assert.ok(metrics.example_cases.length >= 3);
     assert.equal(metrics.example_cases[0].explorer_url.startsWith("https://"), true);
     const html = renderMetricsHtml(metrics, { publicBaseUrl: "https://x402-tools.onrender.com" });
+    assert.match(html, /Calibration/);
     assert.match(html, /Example cases/);
     assert.match(html, /LOW_RISK misses/);
     assert.match(html, /By launchpad/);

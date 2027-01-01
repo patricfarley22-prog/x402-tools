@@ -66,7 +66,7 @@ describe("remote Streamable HTTP MCP and Agent Card", () => {
     assert.equal(card.name, "x402-tools");
     assert.equal(card.version, "1.12.0");
     assert.ok(card.url.includes("/mcp"));
-    assert.equal(card.x402.paidRoutes.length, 15);
+    assert.equal(card.x402.paidRoutes.length, 16);
     assert.match(card.x402.discovery, /\/.well-known\/x402$/);
     assert.match(card.x402.trial, /trial=true/);
     assert.ok(card.skills.length >= 16);
@@ -106,7 +106,7 @@ describe("remote Streamable HTTP MCP and Agent Card", () => {
 
     const routes = await rpc("tools/call", { name: "list_routes", arguments: {} }, 4);
     const routePayload = JSON.parse(routes.body.result.content[0].text);
-    assert.equal(routePayload.paidRoutes.length, 15);
+    assert.equal(routePayload.paidRoutes.length, 16);
     assert.equal(routePayload.paidRoutes[0].price.startsWith("$"), true);
 
     const paid = await rpc("tools/call", { name: "x402_price", arguments: { symbol: "ETH" } }, 5);

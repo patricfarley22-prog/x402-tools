@@ -53,31 +53,18 @@ describe("batch query validation", () => {
 });
 
 describe("batch runner limits", () => {
-  it("returns partial unchecked rows when the deadline expires", async () => {
+  it("marks a token for a full check when the screen deadline expires", async () => {
     const parsed = parseBatchQuery({ chain: "base", addresses: `${USDC},${WETH}` });
     const outcome = await runBatchCheck(parsed, {
       deadlineMs: 40,
-      check: async ({ address }) => {
+      screen: async (_chain, address) => {
         if (address === WETH) await delay(200);
-        return {
-          status: 200,
-          body: {
-            verdict_rating: "LOW_RISK",
-            reason_codes: [],
-            can_sell: true,
-            buy_tax: 0,
-            sell_tax: 0,
-            known_token: true,
-            data_timestamp: "2027-01-01T00:00:00.000Z",
-          },
-        };
+        return { address, result: "worth a full check", flags: [], full_check_route: "/pre-trade", rpc_calls: 2 };
       },
     });
-    assert.equal(outcome.body.partial, true);
     const slow = outcome.body.results.find((row) => row.address === WETH);
-    assert.equal(slow.status, "not_checked");
-    assert.equal(slow.verdict_rating, "INSUFFICIENT_DATA");
-    assert.equal(slow.error_code, "BATCH_TIMEOUT");
+    assert.equal(slow.full_check_route, "/pre-trade");
+    assert.equal(outcome.body.tool, "Pre-trade quick screen");
     assert.equal(outcome.usable, true);
   });
 
@@ -108,7 +95,7 @@ describe("batch receipt", () => {
   });
 });
 
-describe("paused batch route", () => {
+describe("quick screen route", () => {
   before(async () => {
     child = spawn(process.execPath, ["server.mjs"], {
       cwd: ROOT.pathname,
@@ -126,22 +113,41 @@ describe("paused batch route", () => {
     if (child && !child.killed) child.kill("SIGTERM");
   });
 
-  it("returns 503 with a plain note that a quick screen is coming", async () => {
-    const res = await fetch(`${BASE}/pre-trade/batch?chain=base&addresses=${USDC},${WETH}`);
-    assert.equal(res.status, 503);
-    assert.equal(res.headers.get("payment-required"), null);
-    const body = await res.json();
-    assert.equal(body.error, "Batch check paused");
-    assert.match(body.message, /quick screen is coming/i);
-    assert.match(body.message, /\/pre-trade/);
-    assert.equal(body.results, undefined);
-    assert.equal(JSON.stringify(body).includes("SAFE"), false);
+  it("returns 402 at 20000 atomic USDC and ignores trial=true", async () => {
+    const url = `${BASE}/pre-trade/batch?chain=base&addresses=${USDC},${WETH}&trial=true`;
+    const res = await fetch(url, { headers: { "x-trial": "true" } });
+    assert.equal(res.status, 402);
+    const required = JSON.parse(Buffer.from(res.headers.get("payment-required"), "base64").toString("utf8"));
+    assert.equal(required.accepts[0].amount, "20000");
   });
 
-  it("does not list the paused batch route in discovery", async () => {
+  it("lists the quick screen in discovery", async () => {
     const wellKnown = await (await fetch(`${BASE}/.well-known/x402`)).json();
-    assert.equal(wellKnown.resources.some((row) => row.path === "/pre-trade/batch"), false);
-    const llms = await (await fetch(`${BASE}/llms.txt`)).text();
-    assert.equal(llms.includes("/pre-trade/batch"), false);
+    const row = wellKnown.resources.find((item) => item.path === "/pre-trade/batch");
+    assert.ok(row);
+    assert.equal(row.price, "$0.02");
+  });
+});
+
+describe("quick screen logic", () => {
+  it("flags a token with a basic red flag and points to the full check", async () => {
+    const { screenToken } = await import("../batch.mjs");
+    const row = await screenToken("base", USDC, {
+      inspectEvm: async () => ({ proxy: true, mintSelector: false, bytecodeSize: 100 }),
+      discover: async () => ({ complete: true, pools: [{ pairAddress: "0x1" }] }),
+    });
+    assert.equal(row.result, "flagged");
+    assert.equal(row.full_check_route, "/pre-trade");
+    assert.ok(row.rpc_calls <= 2);
+  });
+
+  it("marks a clean token as worth a full check", async () => {
+    const { screenToken } = await import("../batch.mjs");
+    const row = await screenToken("base", WETH, {
+      inspectEvm: async () => ({ proxy: false, mintSelector: false, pauseSelector: false, blacklistSelector: false, bytecodeSize: 100 }),
+      discover: async () => ({ complete: true, pools: [{ pairAddress: "0x1" }] }),
+    });
+    assert.equal(row.result, "worth a full check");
+    assert.deepEqual(row.flags, []);
   });
 });
