@@ -11,8 +11,10 @@ import {
   PAY_TO,
   computeOnchainFunnel,
   fetchPayToTransfers,
+  FUNNEL_SNAPSHOT_SCAN_BUDGET_MS,
   loadFunnelSnapshot,
   mergeTransfers,
+  PAYTO_FIRST_BLOCK,
 } from "../funnel-onchain.mjs";
 
 const ROOT = path.dirname(fileURLToPath(new URL("..", import.meta.url)));
@@ -30,20 +32,37 @@ export async function updateFunnelSnapshot({
   now = Date.now(),
 } = {}) {
   const previous = loadFunnelSnapshot(filePath);
-  const live = await fetchPayToTransfers({ fetchImpl });
+  const resumeFrom = previous?.scannedThrough || previous?.lastBlock;
+  const fromBlock = resumeFrom
+    ? Math.max(PAYTO_FIRST_BLOCK, resumeFrom - 20)
+    : PAYTO_FIRST_BLOCK;
+  let lastLog = 0;
+  const live = await fetchPayToTransfers({
+    fetchImpl,
+    fromBlock,
+    budgetMs: FUNNEL_SNAPSHOT_SCAN_BUDGET_MS,
+    onProgress: ({ from, end, transfers }) => {
+      if (from - lastLog < 5000 && from < end) return;
+      lastLog = from;
+      console.error(`funnel scan block ${from}/${end} transfers=${transfers}`);
+    },
+  });
   const transfers = mergeTransfers(previous?.transfers || [], live.transfers).filter(
     (row) => row.to === PAY_TO.toLowerCase()
   );
   const last = transfers[transfers.length - 1] || null;
   const snapshot = {
     updatedAt: new Date(now).toISOString(),
-    lastBlock: last?.block || previous?.lastBlock || null,
+    lastBlock: live.scannedThrough || last?.block || previous?.lastBlock || null,
     lastTimestamp: last?.at || previous?.lastTimestamp || null,
+    scannedThrough: live.scannedThrough || previous?.lastBlock || null,
+    scanComplete: live.scanComplete === true,
     payTo: PAY_TO,
     usdc: BASE_USDC,
     source: live.source,
     transfers: transfers.map((row) => ({
       txHash: row.txHash,
+      logIndex: row.logIndex,
       from: row.from,
       to: row.to,
       value: row.value,
@@ -59,6 +78,7 @@ export async function updateFunnelSnapshot({
 
 const isMain = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
+  console.error("Refreshing funnel snapshot from Base eth_getLogs...");
   const snapshot = await updateFunnelSnapshot();
   const outside7 = snapshot.funnel.last_7d.outside.paying_wallets;
   const outside30 = snapshot.funnel.last_30d.outside.paying_wallets;

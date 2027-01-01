@@ -10,11 +10,10 @@ This note records the outside sources `x402-tools` calls, as checked on 26 Decem
    - Robinhood's brokerage [Customer Agreement](https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf) section 29 says a third party may not use the API Package or develop Licensee Products without Robinhood's express written consent. That consent language is broader than the Chain developer docs. Review is still needed before treating the endpoint as unrestricted commercial use.
    - Handling in this repo: the live server does **not** call the endpoint on `/pre-trade`. It reads the committed snapshot `config/robinhood-stock-tokens.json`. `scripts/update-robinhood-assets.mjs` refreshes that snapshot at most once per 24 hours and keeps the previous file if the fetch fails.
 
-2. **`https://base.blockscout.com/api/v2/...`**
-   - `/stats` uses this public explorer API to read Base USDC transfers into `payTo`, with public Base JSON-RPC as fallback.
-   - [Blockscout API docs](https://docs.blockscout.com/base-api) say Base API access on `api.blockscout.com` requires a paid plan. The instance host `base.blockscout.com` answered without a key during this check, but the paid-plan language makes the permission unclear.
-   - [Blockscout API Terms](https://dev.blockscout.com/terms-and-conditions) also require attribution when API content is displayed, and restrict republishing API content as a standalone dataset. `/stats` returns counts only. `data/funnel.json` stores transfer rows in the git repo and is excluded from the npm package.
-   - Live refresh is cached for 5 minutes.
+2. **Base USDC `Transfer` logs via `eth_getLogs`**
+   - `/stats`, `scripts/update-funnel.mjs`, and the answers-vs-payments check read Base USDC `Transfer` logs into `payTo` from free public Base RPCs.
+   - Blockscout is not used by default. [Blockscout API docs](https://docs.blockscout.com/base-api) say Base API access requires a paid plan. Set `X402_FUNNEL_BLOCKSCOUT=1` only if RPC log reads fail and a last-resort explorer backup is required.
+   - Live refresh is cached for 5 minutes. Log windows follow each RPC limit: `mainnet.base.org` up to 2000 blocks when available, `base.drpc.org` 100 blocks on the free plan, `1rpc.io/base` 50 blocks and last resort.
 
 3. **`https://polygon-rpc.com`**
    - Polygon announced deprecation of this public endpoint after 31 July 2026: [Polygon forum notice](https://forum.polygon.technology/t/deprecation-of-polygons-public-rpc-endpoints-mainnet-amoy/22014).
@@ -48,7 +47,8 @@ Chainlink prices are read from on-chain aggregator contracts through the public 
 | `https://mainnet.base.org` | Base JSON-RPC | Short RPC cache, hedged fallback | Public, free, rate-limited, docs say not suitable for production | [Connect to Base](https://docs.base.org/get-started/connect-to-base), [Base Terms](https://docs.base.org/terms-of-service) |
 | `https://base.drpc.org` | Base RPC fallback | Same RPC cache | dRPC free public node | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting) |
 | `https://1rpc.io/base` | Base RPC fallback | Same RPC cache | Public plan listed at 200 requests/day | [1RPC](https://www.1rpc.io/), [1RPC terms](https://www.1rpc.io/tou) |
-| `https://base.blockscout.com/api/v2/addresses/.../token-transfers` | `/stats` paying-wallet transfers | 5 minute cache; JSON-RPC fallback | Review needed: Base API paid-plan docs vs public explorer host | [Blockscout Base API](https://docs.blockscout.com/base-api), [API terms](https://dev.blockscout.com/terms-and-conditions) |
+| Base USDC contract `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` via public Base RPC `eth_getLogs` | `/stats` paying-wallet transfers and funnel snapshot | 5 minute cache; resume from snapshot `lastBlock`; page by RPC range limit | On-chain public reads | [Base contract addresses](https://docs.base.org/base-chain/network-information/base-contracts) |
+| `https://base.blockscout.com/api/v2/addresses/.../token-transfers` | Optional last-resort backup only when `X402_FUNNEL_BLOCKSCOUT=1` | Off by default | Review needed: Base API paid-plan docs | [Blockscout Base API](https://docs.blockscout.com/base-api) |
 | `https://eth.drpc.org` | Ethereum JSON-RPC and Chainlink reads | Short RPC cache, hedged fallback | dRPC free public node | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting) |
 | `https://rpc.flashbots.net` | Ethereum RPC fallback | Same RPC cache | Public Flashbots Protect RPC | [Flashbots docs](https://docs.flashbots.net/) |
 | `https://1rpc.io/eth` | Ethereum last-resort RPC | Same RPC cache | Public plan listed at 200 requests/day | [1RPC](https://www.1rpc.io/) |

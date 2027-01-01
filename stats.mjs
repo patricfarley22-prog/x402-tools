@@ -5,7 +5,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { isSelfTestWallet, loadSelfTestWallets, normalizeWallet } from "./self-test-wallets.mjs";
-import { isRoutePaymentAmount, loadVerificationWallets } from "./funnel-onchain.mjs";
+import { buildRepeatBuyers, isRoutePaymentAmount, loadVerificationWallets, outsideUsdcReceived } from "./funnel-onchain.mjs";
 
 export const DISCOVERY_PATHS = [
   "/",
@@ -163,6 +163,7 @@ function emptyFunnelWindows() {
   return {
     last_7d: { outside: emptyFunnelBucket(), self_test: emptyFunnelBucket(), verification: emptyFunnelBucket() },
     last_30d: { outside: emptyFunnelBucket(), self_test: emptyFunnelBucket(), verification: emptyFunnelBucket() },
+    all_time: { outside: emptyFunnelBucket(), self_test: emptyFunnelBucket(), verification: emptyFunnelBucket() },
   };
 }
 
@@ -239,8 +240,9 @@ export function snapshotConversionFunnel(stats, now = Date.now()) {
     for (const [windowName, windowMs] of [
       ["last_7d", LAST_7D_MS],
       ["last_30d", LAST_30D_MS],
+      ["all_time", Number.POSITIVE_INFINITY],
     ]) {
-      const counted = countWindowEvents(events, now - windowMs, now);
+      const counted = countWindowEvents(events, windowMs === Number.POSITIVE_INFINITY ? 0 : now - windowMs, now);
       if (counted.calls >= 1) windows[windowName][bucketName].paying_wallets += 1;
       if (counted.calls >= 2) windows[windowName][bucketName].repeat_wallets_2plus += 1;
       if (counted.days >= 2) windows[windowName][bucketName].repeat_wallets_2plus_days += 1;
@@ -250,6 +252,7 @@ export function snapshotConversionFunnel(stats, now = Date.now()) {
   return {
     last_7d: windows.last_7d,
     last_30d: windows.last_30d,
+    all_time: windows.all_time,
     source: onchain.length ? "base-usdc-transfers" : "memory",
     persistenceNote: PERSISTENCE_NOTE,
   };
@@ -546,6 +549,8 @@ export function snapshotFunnelStats(stats, now = Date.now()) {
     uniquePayers: payerSnap.uniquePayers,
     repeatPayers: payerSnap.repeatPayers,
     funnel: snapshotConversionFunnel(stats, now),
+    repeat_buyers: buildRepeatBuyers(stats?.onchainTransfers || []),
+    outside_usdc_received_all_time: outsideUsdcReceived(stats?.onchainTransfers || []),
     persistenceNote: PERSISTENCE_NOTE,
     totals: {
       discoveryHits,

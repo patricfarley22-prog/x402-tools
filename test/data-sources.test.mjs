@@ -15,7 +15,8 @@ describe("data source inventory", () => {
     assert.match(text, /Flagged \/ review needed/);
     assert.match(text, /api\.robinhood\.com\/rhj\/assets/);
     assert.match(text, /at most once per 24 hours/);
-    assert.match(text, /base\.blockscout\.com/);
+    assert.match(text, /eth_getLogs/);
+    assert.match(text, /X402_FUNNEL_BLOCKSCOUT/);
     assert.match(text, /polygon-rpc\.com/);
     assert.match(text, /eth\.drpc\.org/);
     assert.match(text, /1rpc\.io/);

@@ -974,7 +974,7 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.get("/stats", async (_req, res) => {
+async function sendStats(_req, res) {
   res.set("Cache-Control", "no-store");
   res.set("Access-Control-Allow-Origin", "*");
   if (funnelLiveRefreshEnabled()) {
@@ -985,8 +985,12 @@ app.get("/stats", async (_req, res) => {
       // Keep the snapshot and in-memory counts if the live refresh fails.
     }
   }
+  if (res.headersSent) return;
   res.json({ ...snapshotFunnelStats(funnelStats), cache: cacheStats() });
-});
+}
+
+app.get("/stats", sendStats);
+app.get("/stats.json", sendStats);
 
 async function sendStatusJson(_req, res) {
   res.set("Cache-Control", "no-store");
