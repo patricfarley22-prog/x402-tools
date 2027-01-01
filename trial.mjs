@@ -24,14 +24,22 @@ export function wantsTrial(req) {
   return header === "true" || header === "1" || header === "yes";
 }
 
+function normalizeIp(value) {
+  const raw = String(value || "").trim().replace(/^::ffff:/i, "");
+  return raw;
+}
+
 export function clientIp(req) {
+  const connecting = normalizeIp(req?.headers?.["cf-connecting-ip"] || req?.headers?.["true-client-ip"]);
+  if (connecting) return connecting;
   const forwarded = String(req?.headers?.["x-forwarded-for"] || "")
-    .split(",")[0]
-    .trim();
-  if (forwarded) return forwarded;
-  const realIp = String(req?.headers?.["x-real-ip"] || "").trim();
+    .split(",")
+    .map((part) => normalizeIp(part))
+    .filter(Boolean);
+  if (forwarded.length) return forwarded[0];
+  const realIp = normalizeIp(req?.headers?.["x-real-ip"]);
   if (realIp) return realIp;
-  return String(req?.ip || req?.socket?.remoteAddress || "unknown");
+  return normalizeIp(req?.ip || req?.socket?.remoteAddress || "unknown") || "unknown";
 }
 
 export function hashClientId(ip, salt = PROCESS_SALT) {

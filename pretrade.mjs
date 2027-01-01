@@ -5,7 +5,7 @@ import { judgeBaseAudit, judgeSolanaAudit } from "./audit.mjs";
 import {
   PRETRADE_CHAINS,
   WRAPPED_SOL_MINT,
-  findTokenPools,
+  findTokenPoolDiscovery,
   inspectEvmToken,
   inspectSolanaMint,
   isEvmAddress,
@@ -117,9 +117,26 @@ async function loadLiquidity(chain, address, extraV4Keys = []) {
       note: "Solana mint snapshot from public RPC. EVM pool reserve reads are used on Base and other EVM chains.",
     };
   }
-  const pools = await findTokenPools(chain, address, { extraV4Keys });
+  const discovery = await findTokenPoolDiscovery(chain, address, { extraV4Keys });
+  const pools = Array.isArray(discovery?.pools) ? discovery.pools : [];
+  const discoveryComplete = discovery?.complete === true;
   const totalLiquidityUsd = pools.reduce((sum, pool) => sum + (Number(pool.liquidityUsd) || 0), 0);
+  const deepestUsd = Number(pools[0]?.liquidityUsd) || 0;
+  if (!discoveryComplete && deepestUsd < LOW_LIQUIDITY_USD) {
+    return {
+      ok: false,
+      not_checked: true,
+      discoveryComplete: false,
+      poolCount: pools.length,
+      totalLiquidityUsd: pools.length ? round(totalLiquidityUsd, 2) : null,
+      topPools: [],
+      error: "DEX pool discovery was partial, so liquidity was not checked.",
+      source: "On-chain Uniswap/Aerodrome/PancakeSwap factory and pool reads",
+    };
+  }
   return {
+    ok: true,
+    discoveryComplete,
     poolCount: pools.length,
     totalLiquidityUsd: pools.length ? round(totalLiquidityUsd, 2) : null,
     topPools: pools.slice(0, 8).map((pool) => ({
@@ -429,10 +446,12 @@ export function buildVerdict({ chain, price, liquidity, safety, gas, simulation,
   const highRisk =
     safety?.ok &&
     (safety.verdict === "SKIP" || safety.riskLevel === "HIGH" || safety.riskLevel === "CRITICAL" || redFlags.length > 0);
-  const noPools = chain !== "solana" && liquidity?.ok && !liquidity.poolCount;
+  const discoveryComplete = liquidity?.discoveryComplete !== false;
+  const noPools = chain !== "solana" && liquidity?.ok && discoveryComplete && !liquidity.poolCount;
   const lowLiquidity =
     chain !== "solana" &&
     liquidity?.ok &&
+    discoveryComplete &&
     liquidity.poolCount > 0 &&
     Number(liquidity.totalLiquidityUsd) > 0 &&
     Number(liquidity.totalLiquidityUsd) < LOW_LIQUIDITY_USD;
@@ -456,7 +475,7 @@ export function buildVerdict({ chain, price, liquidity, safety, gas, simulation,
     rating = "INSUFFICIENT_DATA";
   } else if (highRisk || noPools) {
     rating = "HIGH_RISK";
-  } else if (!safety?.ok) {
+  } else if (!safety?.ok || (chain !== "solana" && !liquidity?.ok)) {
     rating = "INSUFFICIENT_DATA";
   } else if (elevatedSignals || lowLiquidity) {
     rating = "ELEVATED_RISK";

@@ -2,7 +2,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
-import { createTrialLimiter, hashClientId, nextUtcResetIso, utcDayStamp, wantsTrial } from "../trial.mjs";
+import { clientIp, createTrialLimiter, hashClientId, nextUtcResetIso, utcDayStamp, wantsTrial } from "../trial.mjs";
 
 const PORT = 14026;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -58,6 +58,19 @@ describe("trial limiter", () => {
     limiter.consume("c");
     limiter.consume("d");
     assert.equal(limiter.size() <= 3, true);
+  });
+
+  it("keys the quota on the connecting client IP", () => {
+    assert.equal(
+      clientIp({
+        headers: {
+          "cf-connecting-ip": "203.0.113.44",
+          "x-forwarded-for": "198.51.100.9, 203.0.113.44",
+        },
+      }),
+      "203.0.113.44"
+    );
+    assert.equal(clientIp({ headers: { "x-forwarded-for": "::ffff:203.0.113.45" } }), "203.0.113.45");
   });
 
   it("detects trial query and header without treating a bare request as trial", () => {
@@ -133,7 +146,7 @@ describe("live /pre-trade trial quota", () => {
     assert.match(llms, /trial=true/);
     assert.match(llms, /\/mcp/);
     const spec = await (await fetch(`${BASE}/openapi.json`)).json();
-    assert.equal(spec.info.version, "1.11.0");
+    assert.equal(spec.info.version, "1.11.1");
     assert.ok(spec.paths["/mcp"]);
     assert.ok(spec.paths["/.well-known/agent.json"]);
     const html = await (await fetch(`${BASE}/`, { headers: { accept: "text/html" } })).text();

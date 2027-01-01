@@ -93,6 +93,7 @@ describe("conversion funnel windows", () => {
     assert.equal(later.last_7d.outside.trial_users, 1);
     assert.equal(later.last_7d.outside.paying_wallets, 0);
     assert.equal(later.last_30d.outside.trial_users, 2);
+    assert.equal(later.all_time.outside.trial_users, 2);
     assert.equal(later.last_30d.outside.paying_wallets, 1);
     assert.equal(later.last_30d.outside.repeat_wallets_2plus, 1);
     assert.equal(later.last_30d.outside.repeat_wallets_2plus_days, 1);

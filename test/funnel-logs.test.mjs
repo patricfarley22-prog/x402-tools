@@ -74,7 +74,11 @@ describe("funnel log paging", () => {
     assert.equal(transfers.length, 1);
     assert.equal(transfers[0].logIndex, 1);
     assert.equal(calls.some((row) => String(row.url).includes("mainnet.base.org") && row.method === "eth_getLogs"), true);
-    assert.equal(calls.some((row) => String(row.url).includes("drpc.org") && row.method === "eth_getLogs"), true);
+    assert.equal(
+      calls.some((row) => (String(row.url).includes("publicnode.com") || String(row.url).includes("drpc.org")) && row.method === "eth_getLogs"),
+      true
+    );
+    assert.equal(calls.some((row) => String(row.url).includes("1rpc.io")), false);
   });
 
   it("dedupes by tx hash plus log index and keeps legacy tx-only rows until an indexed row arrives", () => {

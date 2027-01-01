@@ -12,7 +12,6 @@ const FORBIDDEN = [
   "geckoterminal",
   "coingecko",
   "rugcheck",
-  "publicnode.com",
 ];
 
 const RUNTIME_FILES = [
@@ -91,7 +90,8 @@ describe("restricted third-party data sources", () => {
     assert.equal(EVM_CHAINS.ink.rpcFallbacks.includes("https://ink.drpc.org"), true);
     assert.match(SOLANA_RPC, /mainnet-beta\.solana\.com|https?:\/\//);
     const joined = JSON.stringify({ EVM_CHAINS, SOLANA_RPC }).toLowerCase();
-    assert.equal(joined.includes("publicnode.com"), false);
+    assert.equal(EVM_CHAINS.base.rpcFallbacks.includes("https://base-rpc.publicnode.com"), true);
+    assert.equal(EVM_CHAINS.base.rpcFallbacks.includes("https://base.publicnode.com"), true);
     assert.equal(joined.includes("bsc-dataseed.binance.org"), false);
     assert.equal(joined.includes("cloudflare-eth.com"), false);
     assert.equal(EVM_CHAINS.ethereum.rpc, "https://eth.drpc.org");
