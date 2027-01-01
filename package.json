@@ -47,6 +47,7 @@
     "rpc-budget.mjs",
     "receipts.mjs",
     "terms.mjs",
+    "agent-registration.mjs",
     "ai-tool-manifest.mjs",
     "affiliation.mjs",
     "agent-card.mjs",

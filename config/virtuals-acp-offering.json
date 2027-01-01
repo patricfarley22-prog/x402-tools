@@ -1,0 +1,18 @@
+{
+  "name": "x402-tools pre-trade",
+  "description": "On-chain pre-trade screen for one token. Returns verdict_rating, reason_codes, and can_sell. Information only. Terms: https://x402-tools.onrender.com/terms",
+  "priceType": "fixed",
+  "priceValueUsdc": "0.01",
+  "slaMinutes": 1,
+  "requirements": {
+    "type": "object",
+    "properties": {
+      "chain": { "type": "string" },
+      "address": { "type": "string" }
+    },
+    "required": ["chain", "address"]
+  },
+  "deliverable": "JSON pre-trade result",
+  "upstream": "https://x402-tools.onrender.com/pre-trade",
+  "note": "Draft offering only. Not registered. ACP jobs use escrow, not the existing Base payTo route."
+}

@@ -1650,6 +1650,12 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
         description: "Same JSON payload and headers as GET /.well-known/x402.",
         responses: { 200: { description: "JSON discovery document for all paid routes" } },
       }),
+      "/.well-known/agent-registration.json": freeGet({
+        summary: "ERC-8004 agent registration file",
+        description:
+          "Free ERC-8004 registration-v1 file for x402-tools. registrations stays empty until an on-chain agentId exists.",
+        responses: { 200: { description: "ERC-8004 registration JSON" } },
+      }),
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:

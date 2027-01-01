@@ -53,6 +53,7 @@ const RUNTIME_FILES = [
   "rpc-budget.mjs",
   "receipts.mjs",
   "terms.mjs",
+  "agent-registration.mjs",
   "scripts/generate-signing-key.mjs",
   "ai-tool-manifest.mjs",
   "affiliation.mjs",

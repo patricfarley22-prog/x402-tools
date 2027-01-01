@@ -115,6 +115,7 @@ import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
 import { attachReceipt, publicKeyInfo, verifyReceipt } from "./receipts.mjs";
 import { renderTermsHtml, termsDocument } from "./terms.mjs";
+import { agentRegistrationFile } from "./agent-registration.mjs";
 import { createTrialLimiter as createVerifyLimiter } from "./trial.mjs";
 import { runAsUnpaid, trialAbuseGuard } from "./rpc-budget.mjs";
 import {
@@ -735,6 +736,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
 - [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.10.1
+- [GET /.well-known/agent-registration.json](${PUBLIC_BASE_URL}/.well-known/agent-registration.json): ERC-8004 registration file. On-chain agentId is added only after registration.
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /metrics](${PUBLIC_BASE_URL}/metrics): free public /pre-trade accuracy page with verdict counts by chain, HIGH_RISK rug rate, LOW_RISK misses, sample size, and methodology. Ratings stay LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA.
@@ -937,6 +939,12 @@ function sendWellKnownX402(_req, res) {
 
 app.get("/.well-known/x402", sendWellKnownX402);
 app.get("/.well-known/x402.json", sendWellKnownX402);
+
+app.get("/.well-known/agent-registration.json", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json(agentRegistrationFile({ publicBaseUrl: PUBLIC_BASE_URL }));
+});
 
 app.get("/terms.json", (_req, res) => {
   res.set("Cache-Control", "no-store");
