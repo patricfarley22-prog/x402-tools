@@ -318,6 +318,7 @@ Schema v2 (`schema_version`: `"2.0"`) top-level fields:
 | `LIQUIDITY_CHECK_FAILED` | EVM DEX pool read failed |
 | `impersonates_official_token` | Robinhood Chain token name or symbol matches an official tokenized stock at a different contract address |
 | `suspicious_text` | Token name or symbol contains instruction-like text |
+| `new_token_unproven` | Token is younger than 72 hours, so the rating cannot be better than `ELEVATED_RISK` |
 
 `max_trade_size_usd` uses the deepest verified pool `liquidityUsd`. Quote-side reserve USD is `liquidityUsd / 2`. Trade size for impact `i` is `quoteReserveUsd * i / (1 - i)`, rounded to 2 decimals.
 

@@ -73,6 +73,7 @@ function makeRpc({
       if (block !== creationBlock) return { number: params[0], transactions: [] };
       return {
         number: params[0],
+        timestamp: "0x65920080",
         transactions: [
           {
             hash: CREATION_TX,
@@ -135,6 +136,8 @@ describe("deployer history mocked RPC", () => {
     });
     assert.equal(result.address, DEPLOYER);
     assert.equal(result.creation_block, 6);
+    assert.equal(result.created_at, 0x65920080);
+    assert.equal(typeof result.token_age_seconds, "number");
     assert.equal(result.creation_tx, CREATION_TX);
     assert.equal(result.deployer_tx_count, 4);
     assert.equal(["ok", "partial"].includes(result.status), true);

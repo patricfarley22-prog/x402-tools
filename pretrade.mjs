@@ -246,6 +246,41 @@ async function loadGas(chain) {
   return snapshotGasOnChain(chain);
 }
 
+export function applyNewTokenCap(verdict, deployer) {
+  const ageRaw = deployer?.token_age_seconds;
+  const ageSeconds = ageRaw == null || ageRaw === "" ? null : Number(ageRaw);
+  const under72h = ageSeconds != null && Number.isFinite(ageSeconds) && ageSeconds >= 0 && ageSeconds < 72 * 60 * 60;
+  if (!under72h) return verdict;
+  const hours = Math.max(0, Math.round((ageSeconds / 3600) * 10) / 10);
+  const reasons = [...(verdict?.reasons || [])];
+  pushReason(reasons, `Token age is ${hours} hours. Tokens younger than 72 hours cannot score better than ELEVATED_RISK.`);
+  let rating = verdict?.rating || "INSUFFICIENT_DATA";
+  if (rating === "LOW_RISK") rating = "ELEVATED_RISK";
+  return { ...verdict, rating, reasons: reasons.slice(0, 16) };
+}
+
+export function scoreConfidence({
+  ageSeconds = null,
+  sectionsOk = 0,
+  rating = "INSUFFICIENT_DATA",
+  lpLockedOrBurned = null,
+  holderHistoryKnown = false,
+} = {}) {
+  const age = ageSeconds == null || ageSeconds === "" ? null : Number(ageSeconds);
+  if (age != null && Number.isFinite(age) && age >= 0 && age < 2 * 60 * 60) return "low";
+  if (rating === "INSUFFICIENT_DATA") return "low";
+  let score = 0;
+  if (age != null && Number.isFinite(age) && age >= 72 * 60 * 60) score += 2;
+  else if (age != null && Number.isFinite(age) && age >= 24 * 60 * 60) score += 1;
+  if (sectionsOk >= 4) score += 2;
+  else if (sectionsOk >= 2) score += 1;
+  if (lpLockedOrBurned === true) score += 1;
+  if (holderHistoryKnown) score += 1;
+  if (score >= 5) return "high";
+  if (score >= 3) return "medium";
+  return "low";
+}
+
 export function applyDeployerToVerdict(verdict, deployer) {
   const reasons = [...(verdict?.reasons || [])];
   let rating = verdict?.rating || "INSUFFICIENT_DATA";
@@ -576,7 +611,7 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
       const deadlineMs = Date.now() + Math.max(PRETRADE_BUDGET_MS, Number(budgetMs) || PRETRADE_BUDGET_MS);
       const sectionBudget = () => Math.max(200, remainingMs(deadlineMs));
       const deployerPromise = withDeadline(
-        inspectDeployerHistory({ chain, address: token, timeoutMs: Math.min(1600, sectionBudget()) }).catch((err) =>
+        inspectDeployerHistory({ chain, address: token, timeoutMs: Math.min(4500, sectionBudget()) }).catch((err) =>
           insufficientDeployer(`Deployer history was not checked: ${String(err?.message || err)}.`)
         ),
         Math.min(1600, sectionBudget()),
@@ -675,10 +710,23 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
       let lpLockedOrBurned = await lpPromise;
       if (launchpad?.lp_locked_via_launchpad === true) lpLockedOrBurned = true;
       const checkedAt = new Date().toISOString();
-      const verdict = applyDeployerToVerdict(
-        buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken }),
+      const verdict = applyNewTokenCap(
+        applyDeployerToVerdict(
+          buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken }),
+          deployer
+        ),
         deployer
       );
+      const sectionsOk = [price?.ok, liquidity?.ok, safety?.ok, gas?.ok].filter(Boolean).length;
+      verdict.confidence = scoreConfidence({
+        ageSeconds: deployer?.token_age_seconds,
+        sectionsOk,
+        rating: verdict.rating,
+        lpLockedOrBurned,
+        holderHistoryKnown:
+          safety?.top10HoldersPct != null ||
+          (typeof deployer?.prior_tokens_found === "number" && deployer.status !== "insufficient_data"),
+      });
       const launchpadOut = launchpadPublicFields(launchpad);
       const issuer_controls = knownToken ? issuerControlsForKnownToken(knownToken, safety) : [];
       const issuerNote =

@@ -112,7 +112,7 @@ function assertSchemaV2Contract(body) {
     assert.equal(typeof code, "string");
     assert.equal(REASON_CODE_SET.has(code), true, `undocumented reason code ${code}`);
     assert.notEqual(code, "SAFE");
-    assert.match(code, /^[A-Z0-9_]+$/);
+    assert.match(code, /^[A-Za-z0-9_]+$/);
   }
   assert.equal(body.reason_codes.includes("SAFE"), false);
   assert.equal(body.buy_tax === null || typeof body.buy_tax === "number", true);

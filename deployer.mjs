@@ -29,6 +29,8 @@ export function insufficientDeployer(note) {
     address: null,
     creation_block: null,
     creation_tx: null,
+    created_at: null,
+    token_age_seconds: null,
     deployer_tx_count: null,
     prior_tokens_found: "insufficient_data",
     prior_rugs_found: "insufficient_data",
@@ -220,7 +222,12 @@ async function findCreationTx(budget, address, creationBlock) {
     try {
       const receipt = await budget.call("eth_getTransactionReceipt", [tx.hash]);
       if (receiptMatchesToken(receipt, address) && tx.from) {
-        return { deployer: lower(tx.from), creation_tx: lower(tx.hash), via: "create" };
+        return {
+          deployer: lower(tx.from),
+          creation_tx: lower(tx.hash),
+          via: "create",
+          created_at: block.timestamp == null ? null : hexToNumber(block.timestamp),
+        };
       }
     } catch {
       // continue scanning remaining creation candidates
@@ -232,7 +239,12 @@ async function findCreationTx(budget, address, creationBlock) {
     try {
       const receipt = await budget.call("eth_getTransactionReceipt", [tx.hash]);
       if (receiptMatchesToken(receipt, address) && tx.from) {
-        return { deployer: lower(tx.from), creation_tx: lower(tx.hash), via: "receipt" };
+        return {
+          deployer: lower(tx.from),
+          creation_tx: lower(tx.hash),
+          via: "receipt",
+          created_at: block.timestamp == null ? null : hexToNumber(block.timestamp),
+        };
       }
     } catch {
       // factory receipts may omit contractAddress
@@ -251,7 +263,12 @@ async function findCreationTx(budget, address, creationBlock) {
     if (first?.transactionHash) {
       const tx = await budget.call("eth_getTransactionByHash", [first.transactionHash]);
       if (tx?.from) {
-        return { deployer: lower(tx.from), creation_tx: lower(tx.hash || first.transactionHash), via: "factory" };
+        return {
+          deployer: lower(tx.from),
+          creation_tx: lower(tx.hash || first.transactionHash),
+          via: "factory",
+          created_at: block.timestamp == null ? null : hexToNumber(block.timestamp),
+        };
       }
     }
   } catch {
@@ -271,7 +288,12 @@ async function findCreationTx(budget, address, creationBlock) {
     if (first?.transactionHash) {
       const tx = await budget.call("eth_getTransactionByHash", [first.transactionHash]);
       if (tx?.from) {
-        return { deployer: lower(tx.from), creation_tx: lower(tx.hash || first.transactionHash), via: "factory" };
+        return {
+          deployer: lower(tx.from),
+          creation_tx: lower(tx.hash || first.transactionHash),
+          via: "factory",
+          created_at: block.timestamp == null ? null : hexToNumber(block.timestamp),
+        };
       }
     }
   } catch {
@@ -435,6 +457,7 @@ async function inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs 
       address: created.deployer,
       creation_block: creationBlock,
       creation_tx: created.creation_tx,
+      created_at: created.created_at ?? null,
       deployer_tx_count: 1,
       prior_tokens_found: 0,
       prior_rugs_found: 0,
@@ -458,6 +481,7 @@ async function inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs 
       address: created.deployer,
       creation_block: creationBlock,
       creation_tx: created.creation_tx,
+      created_at: created.created_at ?? null,
       deployer_tx_count: deployerTxCount,
       prior_tokens_found: "insufficient_data",
       prior_rugs_found: "insufficient_data",
@@ -472,6 +496,7 @@ async function inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs 
       address: created.deployer,
       creation_block: creationBlock,
       creation_tx: created.creation_tx,
+      created_at: created.created_at ?? null,
       deployer_tx_count: deployerTxCount,
       prior_tokens_found: prior.found.length,
       prior_rugs_found: prior.signals.length,
@@ -485,6 +510,7 @@ async function inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs 
     address: created.deployer,
     creation_block: creationBlock,
     creation_tx: created.creation_tx,
+    created_at: created.created_at ?? null,
     deployer_tx_count: deployerTxCount,
     prior_tokens_found: "insufficient_data",
     prior_rugs_found: "insufficient_data",
@@ -492,6 +518,15 @@ async function inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs 
     note: prior.logsReadable
       ? `No other deployer tokens were verified in the recent ${LOG_WINDOW_BLOCKS}-block public-RPC window. ${FREE_RPC_HISTORY_NOTE}`
       : `Factory logs could not be read in the recent public-RPC window. ${FREE_RPC_HISTORY_NOTE}`,
+  };
+}
+
+function withTokenAge(result) {
+  const createdAt = Number.isFinite(result?.created_at) && result.created_at > 0 ? result.created_at : null;
+  return {
+    ...result,
+    created_at: createdAt,
+    token_age_seconds: createdAt == null ? null : Math.max(0, Math.floor(Date.now() / 1000) - createdAt),
   };
 }
 
@@ -504,14 +539,18 @@ export async function inspectDeployerHistory({
   const budget = Math.max(400, Number(timeoutMs) || DEFAULT_DEPLOYER_TIMEOUT_MS);
   const run = async () => {
     try {
-      return await withTimeout(
-        inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs: budget }),
-        budget,
-        "deployer history"
+      return withTokenAge(
+        await withTimeout(
+          inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs: budget }),
+          budget,
+          "deployer history"
+        )
       );
     } catch (err) {
-      return insufficientDeployer(
-        `Deployer history was not checked: ${String(err?.message || err || "unavailable")}. Free public RPC limits can prevent historical eth_getCode and log queries.`
+      return withTokenAge(
+        insufficientDeployer(
+          `Deployer history was not checked: ${String(err?.message || err || "unavailable")}. Free public RPC limits can prevent historical eth_getCode and log queries.`
+        )
       );
     }
   };
