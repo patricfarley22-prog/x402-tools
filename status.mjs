@@ -31,7 +31,10 @@ export async function buildStatusSnapshot({
   version,
   now = Date.now(),
   probe = true,
+  paymentReconciliation = null,
+  trialGuard = null,
 } = {}) {
+  const options = { paymentReconciliation, trialGuard };
   const startedAtMs = stats?.startedAtMs || now;
   const uptimeSeconds = Math.max(0, Math.floor((now - startedAtMs) / 1000));
   let rpc = snapshotRpcHealth();
@@ -57,6 +60,8 @@ export async function buildStatusSnapshot({
       byEndpoint: latency.byEndpoint,
     },
     rpc,
+    payment_reconciliation: options.paymentReconciliation || null,
+    trial_guard: options.trialGuard || null,
     generatedAt: new Date(now).toISOString(),
     note: "In-memory latency and RPC health reset when the process restarts or a free-tier instance spins down.",
   };
@@ -69,12 +74,16 @@ export function renderStatusHtml(snapshot, { publicBaseUrl = "" } = {}) {
     .sort()
     .map((chain) => {
       const row = data.rpc[chain] || {};
+      const rpcList = (row.rpcs || [])
+        .map((item) => `${item.url} (${item.status}${item.lastResort ? ", last resort" : ""})`)
+        .join(", ");
       return `<tr>
         <td>${escapeHtml(chain)}</td>
         <td>${escapeHtml(row.status || "unknown")}</td>
         <td>${row.latencyMs == null ? "—" : `${escapeHtml(row.latencyMs)} ms`}</td>
         <td><code>${escapeHtml(row.activeRpc || "—")}</code></td>
         <td><code>${escapeHtml(row.fallbackRpc || "—")}</code></td>
+        <td>${escapeHtml(rpcList || "—")}</td>
       </tr>`;
     })
     .join("");
@@ -112,7 +121,7 @@ export function renderStatusHtml(snapshot, { publicBaseUrl = "" } = {}) {
 </head>
 <body>
   <main>
-    <p class="muted"><a href="/">Storefront</a> · <a href="/status.json">/status.json</a> · <a href="/health">/health</a> · <a href="/metrics">/metrics</a></p>
+    <p class="muted"><a href="/">Storefront</a> · <a href="/status.json">/status.json</a> · <a href="/health">/health</a> · <a href="/metrics">/metrics</a> · <a href="/terms">/terms</a></p>
     <h1>Service status</h1>
     <p>Developers can check this page before trusting the shop. Latency numbers come from this process over the last 24 hours.</p>
     <p class="note">${escapeHtml(data.note || "")}</p>
@@ -124,6 +133,7 @@ export function renderStatusHtml(snapshot, { publicBaseUrl = "" } = {}) {
         <tr><th>24h p95 latency</th><td>${escapeHtml(data.latency24h?.p95Ms ?? 0)} ms</td></tr>
         <tr><th>24h samples</th><td>${escapeHtml(data.latency24h?.samples ?? 0)}</td></tr>
         <tr><th>Generated</th><td><code>${escapeHtml(data.generatedAt || "")}</code></td></tr>
+        <tr><th>Payment reconciliation</th><td><code>${escapeHtml(data.payment_reconciliation?.status || "unknown")}</code> on ${escapeHtml(data.payment_reconciliation?.date || "n/a")}: answers ${escapeHtml(data.payment_reconciliation?.answers_sent ?? "n/a")}, payments ${escapeHtml(data.payment_reconciliation?.payments_received ?? "n/a")}</td></tr>
       </tbody>
     </table>
     <h2>Per-endpoint latency, last 24h</h2>
@@ -135,9 +145,9 @@ export function renderStatusHtml(snapshot, { publicBaseUrl = "" } = {}) {
     </table>
     <h2>Per-chain RPC health</h2>
     <table>
-      <thead><tr><th>Chain</th><th>Status</th><th>Latency</th><th>Active RPC</th><th>Fallback RPC</th></tr></thead>
+      <thead><tr><th>Chain</th><th>Status</th><th>Latency</th><th>Active RPC</th><th>Fallback RPC</th><th>RPC list</th></tr></thead>
       <tbody>
-        ${rpcRows || `<tr><td colspan="5">RPC health has not been probed yet.</td></tr>`}
+        ${rpcRows || `<tr><td colspan="6">RPC health has not been probed yet.</td></tr>`}
       </tbody>
     </table>
     <p class="muted">JSON: <a href="${escapeHtml(base)}/status.json">${escapeHtml(base)}/status.json</a></p>

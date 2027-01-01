@@ -455,5 +455,8 @@ export function attachSchemaV2(body, { lpLockedOrBurned = null } = {}) {
     data_timestamp,
     confidence,
     not_checked,
+    known_token: Boolean(body?.known_token),
+    issuer_controls: Array.isArray(body?.issuer_controls) ? body.issuer_controls : [],
+    issuer_controls_note: body?.issuer_controls_note || null,
   };
 }

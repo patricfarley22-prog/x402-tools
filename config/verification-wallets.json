@@ -1,4 +1,6 @@
 {
   "note": "Known marketplace or listing-verification payers. These wallets stay in the verification funnel bucket and never count as outside demand. Add a wallet only after a public receipt identifies it.",
-  "wallets": []
+  "wallets": [
+    "0xc9c7b38c0942914fc8ea12063bc92dcd3b581670"
+  ]
 }

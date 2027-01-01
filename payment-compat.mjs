@@ -180,6 +180,9 @@ export async function verifyAndSettleWithFallback({
         return { ok: false, stage: "verify", verifyResult, facilitatorIndex: i };
       }
       const settleResult = await invokeFacilitator(client, "settle", payload, requirements);
+      if (settleResult?.success !== true && settleResult?.success !== false && !settleResult?.transaction) {
+        return { ok: false, stage: "settle", verifyResult, settleResult, facilitatorIndex: i };
+      }
       if (settleResult?.success === false) {
         if (!isLast && allowV1RejectFallback) {
           lastError = new Error(settleResult.errorReason || "Facilitator settlement failed");
@@ -373,12 +376,19 @@ export function createV1PaymentMiddleware({
         requirements,
         allowV1RejectFallback: true,
       });
-      if (!result.ok) {
+      if (!result.ok || result.settleResult?.success === false) {
         const reason =
           result.verifyResult?.invalidReason ||
           result.settleResult?.errorReason ||
-          "Payment verification failed";
+          "Payment settlement failed";
         res.status(402).json({ error: "Payment required", message: reason });
+        return;
+      }
+      if (result.settleResult?.success !== true && !result.settleResult?.transaction) {
+        res.status(402).json({
+          error: "Payment required",
+          message: "Payment settlement did not succeed. No paid data was returned.",
+        });
         return;
       }
       const settleHeader = encodePaymentHeader({

@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.11.0] - 2027-01-01
+
+- Part 1: known official tokens show issuer controls as information and do not raise the rating on those controls alone. Pool discovery checks every Uniswap v3 fee tier and ranks pools by observed liquidity. A thin router simulation is skipped when a deeper Uniswap v4 pool exists.
+- Part 2: paid answers are sent only after settlement succeeds. A failed settle, a settle timeout, or a reused payment returns no paid data. Free trial stays at 3 calls per IP per UTC day, with a daily trial budget and a concurrency cap. `/status` reports payment reconciliation and the public RPC list for each chain.
+- Part 3: `/stats` counts Base USDC payments from public `eth_getLogs` reads. Repeat buyers are listed with shortened wallet addresses. If the log scan has not reached the latest block, coverage is marked incomplete.
+- Part 4: `/pre-trade` can attach an Ed25519 receipt when `RECEIPT_SIGNING_KEY` is set. The public key is at `/.well-known/x402-tools-signing-key`. `GET /verify` and `POST /verify` check a receipt.
+- Part 5: free `GET /terms` and `GET /terms.json` say the checks are information only, accuracy is not guaranteed, and buyers are responsible for their own trades.
+- Part 6: the ERC-8004 registration file is served at `/.well-known/agent-registration.json`. Virtuals ACP and OKX.AI listing steps are drafts only.
+- Part 7: research notes cover a future agent trust check, a future drone flight check, and whether X Layer is worth adding later. No new routes were added for those notes.
+- Keep 15 paid routes and frozen prices. Ratings stay `LOW_RISK | ELEVATED_RISK | HIGH_RISK | INSUFFICIENT_DATA`. Bump the service version to 1.11.0.
+
 ## [1.10.1] - 2026-12-26
 
 - Fix 1: `/pre-trade` keeps a longer bounded budget, looks up DEX pools in parallel, and no longer lets the safety check wait on the pool scan. Well-known tokens are pre-warmed in the background on startup and from `GET /health`. Incomplete `INSUFFICIENT_DATA` payloads are not cached. Pre-warm calls are not counted as trial users or paid calls.

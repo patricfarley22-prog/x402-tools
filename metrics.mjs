@@ -645,7 +645,7 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
 </head>
 <body>
   <main>
-    <p class="muted"><a href="/">Storefront</a> · <a href="/metrics.json">/metrics.json</a> · <a href="/metrics/verdicts.jsonl">/metrics/verdicts.jsonl</a></p>
+    <p class="muted"><a href="/">Storefront</a> · <a href="/metrics.json">/metrics.json</a> · <a href="/metrics/verdicts.jsonl">/metrics/verdicts.jsonl</a> · <a href="/terms">/terms</a></p>
     <h1>/pre-trade accuracy metrics</h1>
     <p>This page reports logged <code>GET /pre-trade</code> verdict counts and later on-chain outcomes. Ratings stay <code>LOW_RISK</code>, <code>ELEVATED_RISK</code>, <code>HIGH_RISK</code>, or <code>INSUFFICIENT_DATA</code>. Every number comes from logged verdict rows.</p>
     <p class="muted">${escapeHtml(METRICS_DISCLAIMER)}</p>

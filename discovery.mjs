@@ -1320,6 +1320,9 @@ export const PAID_ROUTES = [
           },
           { additionalProperties: false, required: ["can_mint", "can_pause", "can_blacklist", "owner_renounced"] }
         ),
+        known_token: bool("True when the address is on the official known-tokens list"),
+        issuer_controls: arr(str("Issuer control name"), "Informational issuer powers such as blacklist, pause, or upgradeable"),
+        issuer_controls_note: nullable(str("Plain note that issuer controls are normal for a regulated stablecoin")),
         data_timestamp: str("ISO-8601 UTC timestamp"),
         confidence: str("Same as verdict.confidence", { enum: ["high", "medium", "low"] }),
         not_checked: arr(str("Unchecked field name"), "Skipped or unverified checks"),
@@ -1540,7 +1543,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.10.1",
+      version: "1.11.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2 PAYMENT-SIGNATURE or x402 v1 X-PAYMENT. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1576,6 +1579,17 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
           "Free HTML status page with uptime, version, rolling 24h p50/p95 latency, and per-chain RPC health. Cached RPC probes keep this page fast.",
         responses: { 200: { description: "HTML status page" } },
       }),
+      "/terms": freeGet({
+        summary: "Plain-English terms",
+        description:
+          "Free HTML terms. Checks are information only, not financial advice. Accuracy is not guaranteed. Buyers are responsible for their own trades and decisions.",
+        responses: { 200: { description: "HTML terms page" } },
+      }),
+      "/terms.json": freeGet({
+        summary: "JSON terms",
+        description: "Free JSON terms with the same sections as GET /terms.",
+        responses: { 200: { description: "JSON terms document" } },
+      }),
       "/status.json": freeGet({
         summary: "JSON service status",
         description:
@@ -1609,7 +1623,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.10.1", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.11.0", paidRoutes: 15 },
               },
             },
           },
@@ -1636,10 +1650,16 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
         description: "Same JSON payload and headers as GET /.well-known/x402.",
         responses: { 200: { description: "JSON discovery document for all paid routes" } },
       }),
+      "/.well-known/agent-registration.json": freeGet({
+        summary: "ERC-8004 agent registration file",
+        description:
+          "Free ERC-8004 registration-v1 file for x402-tools. registrations stays empty until an on-chain agentId exists.",
+        responses: { 200: { description: "ERC-8004 registration JSON" } },
+      }),
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.10.1. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.11.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {
@@ -1724,7 +1744,7 @@ export function wellKnownX402({ publicBaseUrl, payTo, network, facilitatorUrl })
     x402Version: 2,
     kind: "resource-server",
     name: "Patric's x402 Tools",
-    description: "Pay-per-call crypto data APIs. Native USDC on Base mainnet. Paid routes advertise extensions.bazaar discovery metadata for PayAI Bazaar, Coinbase CDP Bazaar, and Agentic.Market.",
+    description: "Pay-per-call crypto data APIs. Native USDC on Base mainnet. Paid routes advertise extensions.bazaar discovery metadata for PayAI Bazaar, Coinbase CDP Bazaar, and Agentic.Market. Terms: /terms.",
     facilitator: facilitatorUrl,
     facilitators: {
       primary: "Coinbase CDP Facilitator when CDP_API_KEY_ID and CDP_API_KEY_SECRET are set",

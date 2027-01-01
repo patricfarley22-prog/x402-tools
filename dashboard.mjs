@@ -27,7 +27,7 @@ export function catalogJson({ payTo, network, prices }) {
       "/pre-trade?chain=base&address=0x...": `${prices.preTrade} - One-call pre-trade combo: price, liquidity, safety, gas, screenSummary, and LOW_RISK/ELEVATED_RISK/HIGH_RISK rating`,
       "/tx?chain=base&hash=0x...": `${prices.tx} - On-chain transaction status, fee, native value, and ERC-20 Transfer logs`,
     },
-    free: ["/", "/preview", "/health", "/status", "/status.json", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/.well-known/agent.json", "/mcp", "/stats", "/metrics", "/metrics.json", "/metrics/verdicts.jsonl", "/logo.png", "/favicon.ico", "/bazaar-status"],
+    free: ["/", "/preview", "/health", "/status", "/status.json", "/terms", "/terms.json", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/.well-known/agent.json", "/mcp", "/stats", "/metrics", "/metrics.json", "/metrics/verdicts.jsonl", "/logo.png", "/favicon.ico", "/bazaar-status"],
     network: network + " (Base mainnet)",
     payTo,
   };

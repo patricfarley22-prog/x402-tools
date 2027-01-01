@@ -27,6 +27,8 @@ jobs:
         run: npm ci
 
       - name: Update on-chain funnel snapshot
+        env:
+          X402_FUNNEL_SNAPSHOT_BUDGET_MS: "600000"
         run: node scripts/update-funnel.mjs
 
       - name: Commit snapshot when changed

@@ -96,6 +96,7 @@ describe("snapshot load and live delta merge", () => {
     const encoded = JSON.stringify(snapshotFunnelStats(stats, Date.parse("2026-12-26T19:00:00.000Z")));
     assert.equal(encoded.toLowerCase().includes(OUTSIDE_A), false);
     assert.equal(encoded.toLowerCase().includes(OUTSIDE_B), false);
+    assert.equal(Array.isArray(snapshotFunnelStats(stats, Date.parse("2026-12-26T19:00:00.000Z")).repeat_buyers), true);
   });
 
   it("restores hashed trial users from a snapshot without raw IPs", () => {
@@ -197,5 +198,6 @@ describe("restart persistence against committed snapshot", () => {
     assert.equal(encoded.toLowerCase().includes(OUTSIDE_A), false);
     assert.equal(encoded.toLowerCase().includes(OUTSIDE_B), false);
     assert.equal(encoded.includes("203.0.113."), false);
+    assert.equal(Array.isArray(stats.repeat_buyers), true);
   });
 });

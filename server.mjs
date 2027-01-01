@@ -113,6 +113,22 @@ import {
 import { insufficientPreTradeBody } from "./pretrade.mjs";
 import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
+import { attachReceipt, publicKeyInfo, verifyReceipt } from "./receipts.mjs";
+import { renderTermsHtml, termsDocument } from "./terms.mjs";
+import { agentRegistrationFile } from "./agent-registration.mjs";
+import { createTrialLimiter as createVerifyLimiter } from "./trial.mjs";
+import { runAsUnpaid, trialAbuseGuard } from "./rpc-budget.mjs";
+import {
+  createPaymentReplayGuard,
+  paymentReplayKeyFromRequest,
+  settlementHeaderPresent,
+  wrapFacilitatorWithPaymentGuard,
+} from "./payment-guard.mjs";
+import {
+  buildReconciliationSnapshot,
+  createAnswerLedger,
+  paidAnswerCounterMiddleware,
+} from "./payment-reconciliation.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
 const PORT = Number(process.env.PORT) || 4021;
@@ -701,7 +717,7 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /launches](${PUBLIC_BASE_URL}/launches): $0.02 (20000 atomic USDC). Fresh Base DEX pools from on-chain creation logs. Optional query: chain=base|solana|all and minLiquidity=10000.
 - [GET /deep-audit](${PUBLIC_BASE_URL}/deep-audit): $0.05 (50000 atomic USDC). Composite on-chain audit: token safety, DEX pool health, live price, and holder/launch signals. Query: token=<address> (or address=) and optional chain=base|solana|ethereum|bsc|arbitrum|polygon. Auto-detects 0x vs Solana mint.
 - [GET /pre-trade](${PUBLIC_BASE_URL}/pre-trade): $0.01 (10000 atomic USDC). One-call pre-trade combo with Schema v2: schema_version 2.0, verdict, verdict_rating, reason_codes, buy_tax, sell_tax, can_sell, max_trade_size_usd, lp_locked_or_burned, owner_powers, deployer, launchpad, data_timestamp, confidence, not_checked, plus nested price, liquidity, safety, gas, simulation, and screenSummary. verdict.rating is LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana|robinhood|ink and address=<token or mint>. Robinhood Chain (4663) inspects Pons V1/V2/V3 and Uniswap v3/v4 hooks. Ink (57073) inspects Sentry V5, Hookit, and Uniswap v3/v4 hooks. Default unpaid GET /pre-trade returns HTTP 402.
-- Schema v2 reason_codes closed set: CANNOT_BUY, HONEYPOT_SELL_FAILED, HIGH_BUY_TAX, HIGH_SELL_TAX, HIGH_COMBINED_TAX, ELEVATED_TAX, NO_LIQUIDITY, LOW_LIQUIDITY, MINT_AUTHORITY_ACTIVE, FREEZE_AUTHORITY_ACTIVE, OWNER_CAN_MINT, OWNER_CAN_PAUSE, OWNER_CAN_BLACKLIST, OWNER_NOT_RENOUNCED, PROXY_CONTRACT, NO_CONTRACT_BYTECODE, LP_NOT_LOCKED_OR_BURNED, DEPLOYER_PRIOR_RUGS, SIMULATION_NOT_CHECKED, DEPLOYER_INSUFFICIENT_DATA, RPC_PARTIAL_DATA, PRICE_UNAVAILABLE, SAFETY_CHECK_FAILED, LIQUIDITY_CHECK_FAILED, impersonates_official_token, suspicious_text. buy_tax, sell_tax, and can_sell are null when simulation is not_checked. max_trade_size_usd uses constant-product impact math on verified pool liquidityUsd. lp_locked_or_burned is true when V2 LP burn is verified or a launchpad LP lock is verified on-chain; otherwise null and listed in not_checked.
+- Schema v2 reason_codes closed set: CANNOT_BUY, HONEYPOT_SELL_FAILED, HIGH_BUY_TAX, HIGH_SELL_TAX, HIGH_COMBINED_TAX, ELEVATED_TAX, NO_LIQUIDITY, LOW_LIQUIDITY, MINT_AUTHORITY_ACTIVE, FREEZE_AUTHORITY_ACTIVE, OWNER_CAN_MINT, OWNER_CAN_PAUSE, OWNER_CAN_BLACKLIST, OWNER_NOT_RENOUNCED, PROXY_CONTRACT, NO_CONTRACT_BYTECODE, LP_NOT_LOCKED_OR_BURNED, DEPLOYER_PRIOR_RUGS, SIMULATION_NOT_CHECKED, DEPLOYER_INSUFFICIENT_DATA, RPC_PARTIAL_DATA, PRICE_UNAVAILABLE, SAFETY_CHECK_FAILED, LIQUIDITY_CHECK_FAILED, impersonates_official_token, suspicious_text. buy_tax, sell_tax, and can_sell are null when simulation is not_checked. max_trade_size_usd uses constant-product impact math on verified pool liquidityUsd. lp_locked_or_burned is true when V2 LP burn is verified or a launchpad LP lock is verified on-chain; otherwise null and listed in not_checked. Known official tokens also return issuer_controls as informational fields. Issuer controls alone do not raise a known token to ELEVATED_RISK or HIGH_RISK. Pool discovery ranks Uniswap v2, every v3 fee tier, Aerodrome stable and volatile pools, and Uniswap v4 by observed liquidity.
 - [GET /pre-trade?trial=true](${PUBLIC_BASE_URL}/pre-trade?trial=true): free trial of the same JSON payload, 3 calls per client IP per UTC day. Header X-Trial: true is also accepted. Exhausted quota returns HTTP 402 with trialExhausted: true.
 - [GET /tx](${PUBLIC_BASE_URL}/tx): $0.005 (5000 atomic USDC). On-chain transaction lookup: status, block or slot, from/to, native value, fee in native units and USD, and ERC-20 Transfer logs. Query: chain=base|ethereum|bsc|arbitrum|polygon|solana|robinhood|ink and hash=<tx hash or Solana signature>.
 
@@ -712,12 +728,15 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /health](${PUBLIC_BASE_URL}/health): local liveness JSON with uptimeSeconds, version, paidRoutes, and cache status
 - [GET /status](${PUBLIC_BASE_URL}/status): free HTML status page with uptime, version, 24h p50/p95 latency, and per-chain RPC health
 - [GET /status.json](${PUBLIC_BASE_URL}/status.json): free JSON status payload with the same fields as /status
+- [GET /terms](${PUBLIC_BASE_URL}/terms): free plain-English terms page. Checks are information only, not financial advice, and accuracy is not guaranteed.
+- [GET /terms.json](${PUBLIC_BASE_URL}/terms.json): the same terms as JSON
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
 - [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 15 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.10.1
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.11.0
+- [GET /.well-known/agent-registration.json](${PUBLIC_BASE_URL}/.well-known/agent-registration.json): ERC-8004 registration file. On-chain agentId is added only after registration.
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
 - [GET /metrics](${PUBLIC_BASE_URL}/metrics): free public /pre-trade accuracy page with verdict counts by chain, HIGH_RISK rug rate, LOW_RISK misses, sample size, and methodology. Ratings stay LOW_RISK|ELEVATED_RISK|HIGH_RISK|INSUFFICIENT_DATA.
@@ -816,8 +835,12 @@ if (major < 18) {
 }
 
 const payTo = await getPayToAddress();
-const facilitatorClients = await buildFacilitatorClients();
+const paymentReplayGuard = createPaymentReplayGuard();
+const facilitatorClients = (await buildFacilitatorClients()).map((client) =>
+  wrapFacilitatorWithPaymentGuard(client, paymentReplayGuard)
+);
 const settlingFacilitator = createFallbackFacilitator(facilitatorClients);
+const answerLedger = createAnswerLedger();
 const app = express();
 app.set("trust proxy", 1);
 const funnelStats = createFunnelStats();
@@ -825,6 +848,7 @@ if (funnelLiveRefreshEnabled()) {
   applySnapshotToStats(funnelStats);
 }
 const trialLimiter = createTrialLimiter();
+const verifyLimiter = createVerifyLimiter({ limit: 30 });
 const remoteMcp = createRemoteMcp({
   version: PACKAGE_JSON.version,
   localBaseUrl: `http://127.0.0.1:${PORT}`,
@@ -832,6 +856,7 @@ const remoteMcp = createRemoteMcp({
 });
 app.use(requestBudgetMiddleware(REQUEST_BUDGET_MS));
 app.use("/mcp", express.json({ limit: "1mb" }));
+app.use("/verify", express.json({ limit: "256kb" }));
 app.use(funnelStatsMiddleware(funnelStats));
 app.use(cacheHeaderMiddleware());
 app.use(payment402MessageMiddleware());
@@ -915,6 +940,86 @@ function sendWellKnownX402(_req, res) {
 app.get("/.well-known/x402", sendWellKnownX402);
 app.get("/.well-known/x402.json", sendWellKnownX402);
 
+app.get("/.well-known/agent-registration.json", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json(agentRegistrationFile({ publicBaseUrl: PUBLIC_BASE_URL }));
+});
+
+app.get("/terms.json", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json(termsDocument({ publicBaseUrl: PUBLIC_BASE_URL }));
+});
+
+app.get("/terms", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  const doc = termsDocument({ publicBaseUrl: PUBLIC_BASE_URL });
+  const accept = String(req.headers.accept || "").toLowerCase();
+  if (String(req.query?.format || "").toLowerCase() === "json" || /(?:^|,)\s*application\/json\s*(?:;|,|$)/.test(accept)) {
+    res.json(doc);
+    return;
+  }
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(renderTermsHtml(doc));
+});
+
+app.get("/.well-known/x402-tools-signing-key", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  const info = publicKeyInfo();
+  if (!info.configured) {
+    res.json({
+      configured: false,
+      reason: "signing key not configured",
+    });
+    return;
+  }
+  res.json({
+    configured: true,
+    key_id: info.key_id,
+    alg: info.alg,
+    public_key: info.public_key,
+    fingerprint: info.fingerprint,
+    canonicalization: info.canonicalization,
+    created: info.created,
+  });
+});
+
+function readVerifyInput(req) {
+  if (req.method === "POST") {
+    return { receipt: req.body?.receipt, result: req.body?.result };
+  }
+  const decode = (value) => {
+    if (!value) return null;
+    try {
+      return JSON.parse(Buffer.from(String(value), "base64url").toString("utf8"));
+    } catch {
+      try {
+        return JSON.parse(String(value));
+      } catch {
+        return null;
+      }
+    }
+  };
+  return { receipt: decode(req.query?.receipt), result: decode(req.query?.result) };
+}
+
+function handleVerify(req, res) {
+  const quota = verifyLimiter.consume(clientIp(req));
+  if (!quota.allowed) {
+    res.status(429).json({ valid: false, reason: "verify rate limit reached" });
+    return;
+  }
+  const input = readVerifyInput(req);
+  res.set("Cache-Control", "no-store");
+  res.json(verifyReceipt(input));
+}
+
+app.post("/verify", handleVerify);
+app.get("/verify", handleVerify);
+
 app.get("/.well-known/agent.json", (_req, res) => {
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Cache-Control", "public, max-age=300");
@@ -958,7 +1063,7 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.get("/stats", async (_req, res) => {
+async function sendStats(_req, res) {
   res.set("Cache-Control", "no-store");
   res.set("Access-Control-Allow-Origin", "*");
   if (funnelLiveRefreshEnabled()) {
@@ -969,8 +1074,12 @@ app.get("/stats", async (_req, res) => {
       // Keep the snapshot and in-memory counts if the live refresh fails.
     }
   }
+  if (res.headersSent) return;
   res.json({ ...snapshotFunnelStats(funnelStats), cache: cacheStats() });
-});
+}
+
+app.get("/stats", sendStats);
+app.get("/stats.json", sendStats);
 
 async function sendStatusJson(_req, res) {
   res.set("Cache-Control", "no-store");
@@ -979,6 +1088,8 @@ async function sendStatusJson(_req, res) {
     await buildStatusSnapshot({
       stats: funnelStats,
       version: PACKAGE_JSON.version,
+      paymentReconciliation: buildReconciliationSnapshot({ ledger: answerLedger }),
+      trialGuard: trialAbuseGuard.snapshot(),
     })
   );
 }
@@ -991,6 +1102,8 @@ app.get("/status", async (req, res) => {
   const snapshot = await buildStatusSnapshot({
     stats: funnelStats,
     version: PACKAGE_JSON.version,
+    paymentReconciliation: buildReconciliationSnapshot({ ledger: answerLedger }),
+    trialGuard: trialAbuseGuard.snapshot(),
   });
   const accept = String(req.headers.accept || "").toLowerCase();
   if (String(req.query?.format || "").toLowerCase() === "json" || /(?:^|,)\s*application\/json\s*(?:;|,|$)/.test(accept)) {
@@ -1008,7 +1121,7 @@ function sendPreTradeResult(res, status, body) {
     } catch {
       // Verdict logging must never fail the paid or trial response.
     }
-    res.status(status).json({ ...body, metrics_url: "/metrics" });
+    res.status(status).json(attachReceipt({ ...body, metrics_url: "/metrics" }));
     return;
   }
   res.status(status).json(body);
@@ -1155,9 +1268,21 @@ app.use(async (req, res, next) => {
     next();
     return;
   }
+  const abuse = trialAbuseGuard.beginTrial();
+  if (!abuse.allowed) {
+    res.status(429).json({
+      error: "Trial capacity reached",
+      message:
+        abuse.reason === "concurrency"
+          ? "Too many free trial checks are running. Retry shortly, or pay for GET /pre-trade."
+          : "The free trial daily budget is exhausted. Pay for GET /pre-trade, or retry after the next UTC midnight.",
+      trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
+    });
+    return;
+  }
   recordTrialUser(funnelStats, ip);
   try {
-    const { status, body } = await withBudget(() => preTradeCheck(req.query));
+    const { status, body } = await runAsUnpaid(() => withBudget(() => preTradeCheck(req.query)));
     sendPreTradeResult(res, status, {
       ...body,
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
@@ -1173,6 +1298,8 @@ app.use(async (req, res, next) => {
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
       paid_check_includes: PAID_CHECK_INCLUDES,
     });
+  } finally {
+    trialAbuseGuard.endTrial();
   }
 });
 
@@ -1209,12 +1336,24 @@ const x402Paywall = paymentMiddleware(
   );
 
 app.use((req, res, next) => {
+  if (req.method === "GET" && !req.x402V1Settled) {
+    const key = paymentReplayKeyFromRequest(req);
+    if (key && (paymentReplayGuard.isSettled(key) || paymentReplayGuard.isInflight(key))) {
+      res.status(402).json({
+        error: "Payment required",
+        message: "This payment payload was already used or is still settling. No paid data was returned.",
+      });
+      return;
+    }
+  }
   if (req.x402V1Settled) {
     next();
     return;
   }
   return x402Paywall(req, res, next);
 });
+
+app.use(paidAnswerCounterMiddleware(answerLedger));
 
 function sendHandlerError(res, e, fallback) {
   const timedOut = e && (e.code === "BUDGET" || e.name === "TimeoutError" || e.name === "AbortError");

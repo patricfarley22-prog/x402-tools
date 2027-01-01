@@ -1,6 +1,6 @@
 {
   "name": "x402-tools",
-  "version": "1.10.1",
+  "version": "1.11.0",
   "mcpName": "io.github.patricfarley22-prog/x402-tools",
   "description": "Patric's x402 Tools: AI agents pay cents of Base USDC for crypto data APIs.",
   "license": "MIT",
@@ -41,6 +41,13 @@
     "self-test-wallets.mjs",
     "suspicious-text.mjs",
     "stock-tokens.mjs",
+    "known-tokens.mjs",
+    "payment-guard.mjs",
+    "payment-reconciliation.mjs",
+    "rpc-budget.mjs",
+    "receipts.mjs",
+    "terms.mjs",
+    "agent-registration.mjs",
     "ai-tool-manifest.mjs",
     "affiliation.mjs",
     "agent-card.mjs",
@@ -80,19 +87,20 @@
     "update-metrics": "node scripts/update-metrics.mjs",
     "update-funnel": "node scripts/update-funnel.mjs",
     "update-robinhood-assets": "node scripts/update-robinhood-assets.mjs",
-    "branding": "node scripts/generate-branding.mjs"
+    "branding": "node scripts/generate-branding.mjs",
+    "generate-signing-key": "node scripts/generate-signing-key.mjs"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
     "@coinbase/cdp-sdk": "^1.65.0",
-    "@x402/core": "latest",
-    "@x402/evm": "latest",
-    "@x402/express": "latest",
-    "@x402/extensions": "^2.35.0",
-    "@x402/fetch": "^2.35.0",
-    "@x402/svm": "^2.35.0",
+    "@x402/core": "2.35.0",
+    "@x402/evm": "2.35.0",
+    "@x402/express": "2.35.0",
+    "@x402/extensions": "2.35.0",
+    "@x402/fetch": "2.35.0",
+    "@x402/svm": "2.35.0",
     "express": "^4.21.2",
     "viem": "^2.58.15"
   }
