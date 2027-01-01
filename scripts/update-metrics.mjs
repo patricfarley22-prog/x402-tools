@@ -15,7 +15,7 @@ import {
   serializeJsonl,
   writeFileAtomic,
 } from "../metrics.mjs";
-import { findTokenPools, normalizeTradeChain, priceTokenOnChain, readChainlinkUsd } from "../onchain.mjs";
+import { findTokenPoolDiscovery, normalizeTradeChain, priceTokenOnChain, readChainlinkUsd } from "../onchain.mjs";
 import { simulateTokenTrade } from "../trade-sim.mjs";
 
 export const DEFAULT_METRICS_SOURCE_URL = "https://x402-tools.onrender.com/metrics/verdicts.jsonl";
@@ -47,11 +47,23 @@ export async function fetchRuntimeVerdicts(url = process.env.X402_METRICS_SOURCE
 }
 
 function deepestLiquidityUsd(pools) {
-  if (!Array.isArray(pools) || !pools.length) return 0;
+  if (!Array.isArray(pools) || !pools.length) return null;
   const top = Number(pools[0]?.liquidityUsd);
   if (Number.isFinite(top)) return top;
-  const total = pools.reduce((sum, pool) => sum + (Number(pool.liquidityUsd) || 0), 0);
-  return Number.isFinite(total) ? total : null;
+  return null;
+}
+
+function totalLiquidityUsd(pools) {
+  if (!Array.isArray(pools) || !pools.length) return null;
+  let total = 0;
+  let seen = false;
+  for (const pool of pools) {
+    const value = Number(pool?.liquidityUsd);
+    if (!Number.isFinite(value)) continue;
+    total += value;
+    seen = true;
+  }
+  return seen ? total : null;
 }
 
 export async function readCurrentOnchainState(record, deps = {}) {
@@ -82,6 +94,7 @@ export async function readCurrentOnchainState(record, deps = {}) {
     let current_liquidity_usd = null;
     let current_can_sell = null;
     let pools = [];
+    let migrated = false;
 
     if (typeof priceFn === "function") {
       current_price_usd = await priceFn(chain, address);
@@ -103,8 +116,21 @@ export async function readCurrentOnchainState(record, deps = {}) {
         current_liquidity_usd = liq;
       }
     } else {
-      pools = await findTokenPools(chain, address);
-      current_liquidity_usd = deepestLiquidityUsd(pools);
+      const discovery = await findTokenPoolDiscovery(chain, address);
+      pools = Array.isArray(discovery?.pools) ? discovery.pools : [];
+      current_liquidity_usd = discovery?.complete === false ? null : deepestLiquidityUsd(pools);
+      const baseline = record.baseline_liquidity_usd == null || record.baseline_liquidity_usd === "" ? null : Number(record.baseline_liquidity_usd);
+      const total = totalLiquidityUsd(pools);
+      if (
+        current_liquidity_usd != null &&
+        Number.isFinite(baseline) &&
+        baseline > 0 &&
+        current_liquidity_usd <= baseline * 0.1 &&
+        total != null &&
+        total > baseline * 0.1
+      ) {
+        migrated = true;
+      }
     }
 
     if (typeof sellFn === "function") {
@@ -125,6 +151,7 @@ export async function readCurrentOnchainState(record, deps = {}) {
       current_price_usd,
       current_liquidity_usd,
       current_can_sell,
+      migrated,
     };
   } catch {
     return {
@@ -159,6 +186,7 @@ export async function resolveRecordOutcomes(record, { now = new Date(), deps = {
     current_liquidity_usd: state.current_liquidity_usd,
     current_can_sell: state.current_can_sell,
     rpcFailed: state.rpcFailed,
+    migrated: state.migrated === true,
   });
 
   if (needs24) next.outcome_24h = outcome;
