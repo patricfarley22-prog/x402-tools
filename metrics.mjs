@@ -11,7 +11,7 @@ import { EVM_CHAINS, normalizeTradeChain } from "./onchain.mjs";
 
 export const METRICS_SCHEMA_VERSION = "1.0";
 export const VERDICT_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
-export const OUTCOME_VALUES = ["RUGGED", "OK", "UNKNOWN"];
+export const OUTCOME_VALUES = ["RUGGED", "PRICE_CRASH", "MIGRATED", "SELL_FAILED", "OK", "UNKNOWN"];
 export const VERDICT_SOURCES = ["self_sampled", "trial", "paid", "batch"];
 export const EXAMPLE_CASE_LIMIT = 5;
 export const SMALL_SAMPLE_THRESHOLD = 30;
@@ -57,6 +57,7 @@ const FORBIDDEN_RECORD_KEYS = [
 ];
 
 function finiteNumber(value) {
+  if (value == null || value === "") return null;
   const n = typeof value === "number" ? value : Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -413,7 +414,11 @@ function applyOutcome(bucket, record, field) {
   bucket.checked += 1;
   if (outcome === "RUGGED") bucket.rugged += 1;
   else if (outcome === "OK") bucket.ok += 1;
-  else bucket.unknown += 1;
+  else if (outcome === "UNKNOWN") bucket.unknown += 1;
+  else {
+    bucket.unknown += 0;
+    bucket[outcome.toLowerCase()] = (bucket[outcome.toLowerCase()] || 0) + 1;
+  }
 
   if (record.verdict === "HIGH_RISK" && (outcome === "RUGGED" || outcome === "OK")) {
     bucket.high_risk_checked += 1;
@@ -716,6 +721,7 @@ export function classifyOutcome({
   current_liquidity_usd,
   current_can_sell,
   rpcFailed = false,
+  migrated = false,
 } = {}) {
   if (rpcFailed) return "UNKNOWN";
 
@@ -723,12 +729,14 @@ export function classifyOutcome({
   const currentLiq = finiteNumber(current_liquidity_usd);
   const baselinePrice = finiteNumber(baseline_price_usd);
   const currentPrice = finiteNumber(current_price_usd);
-  const lpComparable = baselineLiq != null && baselineLiq > 0 && currentLiq != null;
-  const priceComparable = baselinePrice != null && baselinePrice > 0 && currentPrice != null;
+  if (currentLiq == null || currentPrice == null) return "UNKNOWN";
 
-  if (lpComparable && currentLiq <= baselineLiq * 0.1) return "RUGGED";
-  if (current_can_sell === false) return "RUGGED";
-  if (priceComparable && currentPrice <= baselinePrice * 0.05) return "RUGGED";
+  const lpComparable = baselineLiq != null && baselineLiq > 0;
+  const priceComparable = baselinePrice != null && baselinePrice > 0;
+
+  if (lpComparable && currentLiq <= baselineLiq * 0.1) return migrated ? "MIGRATED" : "RUGGED";
+  if (current_can_sell === false) return "SELL_FAILED";
+  if (priceComparable && currentPrice <= baselinePrice * 0.05) return "PRICE_CRASH";
 
   if (!lpComparable && !priceComparable) return "UNKNOWN";
   return "OK";

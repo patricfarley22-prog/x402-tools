@@ -5,6 +5,8 @@
 - Add paid `GET /pre-trade/batch` at $0.02 for 2 to 10 tokens on one chain. The route reuses the `/pre-trade` check, has no free trial, and returns finished rows after 10 seconds with unfinished tokens marked `not_checked`.
 - Charge the batch once when at least one token returns `LOW_RISK`, `ELEVATED_RISK`, or `HIGH_RISK`. If none do, return HTTP 503 and do not settle payment.
 - Keep the original 15 paid routes and their prices unchanged. Bump the service version to 1.12.0.
+- Rate a token under 24 hours old as `HIGH_RISK` when its pool LP is not burned or locked and the creator or one wallet controls that LP. Tokens under 24 hours old are never `LOW_RISK`. A deployer whose creation transaction was its first on that chain cannot be `LOW_RISK`.
+- Split later outcomes into `RUGGED`, `PRICE_CRASH`, `MIGRATED`, `SELL_FAILED`, `OK`, and `UNKNOWN`. Missing price or liquidity is `UNKNOWN`, not `RUGGED`.
 
 ## [1.11.2] - 2027-01-01
 

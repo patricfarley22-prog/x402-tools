@@ -122,7 +122,7 @@ describe("outcome classifier", () => {
     );
   });
 
-  it("marks RUGGED when read-only sell simulation fails", () => {
+  it("marks SELL_FAILED when read-only sell simulation fails", () => {
     assert.equal(
       classifyOutcome({
         baseline_liquidity_usd: 100000,
@@ -131,11 +131,11 @@ describe("outcome classifier", () => {
         current_price_usd: 1,
         current_can_sell: false,
       }),
-      "RUGGED"
+      "SELL_FAILED"
     );
   });
 
-  it("marks RUGGED on a verified USD price drop of at least 95 percent", () => {
+  it("marks PRICE_CRASH on a verified USD price drop of at least 95 percent", () => {
     assert.equal(
       classifyOutcome({
         baseline_liquidity_usd: 100000,
@@ -144,7 +144,37 @@ describe("outcome classifier", () => {
         current_price_usd: 0.05,
         current_can_sell: true,
       }),
-      "RUGGED"
+      "PRICE_CRASH"
+    );
+  });
+
+  it("marks missing price or liquidity as UNKNOWN, never RUGGED", () => {
+    assert.equal(
+      classifyOutcome({
+        baseline_liquidity_usd: 100000,
+        current_liquidity_usd: null,
+        baseline_price_usd: 1,
+        current_price_usd: 1,
+      }),
+      "UNKNOWN"
+    );
+    assert.equal(
+      classifyOutcome({
+        baseline_liquidity_usd: 100000,
+        current_liquidity_usd: 100000,
+        baseline_price_usd: 1,
+        current_price_usd: null,
+      }),
+      "UNKNOWN"
+    );
+    assert.equal(
+      classifyOutcome({
+        baseline_liquidity_usd: 100000,
+        current_liquidity_usd: null,
+        baseline_price_usd: 1,
+        current_price_usd: null,
+      }),
+      "UNKNOWN"
     );
   });
 

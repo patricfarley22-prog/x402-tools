@@ -220,7 +220,7 @@ async function findCreationTx(budget, address, creationBlock) {
     try {
       const receipt = await budget.call("eth_getTransactionReceipt", [tx.hash]);
       if (receiptMatchesToken(receipt, address) && tx.from) {
-        return { deployer: lower(tx.from), creation_tx: lower(tx.hash), via: "create" };
+        return { deployer: lower(tx.from), creation_tx: lower(tx.hash), via: "create", creation_nonce: hexToNumber(tx.nonce), created_at: hexToNumber(block.timestamp) };
       }
     } catch {
       // continue scanning remaining creation candidates
@@ -232,7 +232,7 @@ async function findCreationTx(budget, address, creationBlock) {
     try {
       const receipt = await budget.call("eth_getTransactionReceipt", [tx.hash]);
       if (receiptMatchesToken(receipt, address) && tx.from) {
-        return { deployer: lower(tx.from), creation_tx: lower(tx.hash), via: "receipt" };
+        return { deployer: lower(tx.from), creation_tx: lower(tx.hash), via: "receipt", creation_nonce: hexToNumber(tx.nonce), created_at: hexToNumber(block.timestamp) };
       }
     } catch {
       // factory receipts may omit contractAddress
@@ -251,7 +251,7 @@ async function findCreationTx(budget, address, creationBlock) {
     if (first?.transactionHash) {
       const tx = await budget.call("eth_getTransactionByHash", [first.transactionHash]);
       if (tx?.from) {
-        return { deployer: lower(tx.from), creation_tx: lower(tx.hash || first.transactionHash), via: "factory" };
+        return { deployer: lower(tx.from), creation_tx: lower(tx.hash || first.transactionHash), via: "factory", creation_nonce: hexToNumber(tx.nonce), created_at: hexToNumber(block.timestamp) };
       }
     }
   } catch {
@@ -271,7 +271,7 @@ async function findCreationTx(budget, address, creationBlock) {
     if (first?.transactionHash) {
       const tx = await budget.call("eth_getTransactionByHash", [first.transactionHash]);
       if (tx?.from) {
-        return { deployer: lower(tx.from), creation_tx: lower(tx.hash || first.transactionHash), via: "factory" };
+        return { deployer: lower(tx.from), creation_tx: lower(tx.hash || first.transactionHash), via: "factory", creation_nonce: hexToNumber(tx.nonce), created_at: hexToNumber(block.timestamp) };
       }
     }
   } catch {
@@ -429,12 +429,21 @@ async function inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs 
     deployerTxCount = null;
   }
 
+  const createdAt = Number.isFinite(created.created_at) ? created.created_at : null;
+  const ageFields = {
+    creation_nonce: Number.isFinite(created.creation_nonce) ? created.creation_nonce : null,
+    created_at: createdAt,
+    token_age_seconds: createdAt == null ? null : Math.max(0, Math.floor(Date.now() / 1000) - createdAt),
+    deployer_first_tx: created.creation_nonce === 0,
+  };
+
   if (deployerTxCount === 1) {
     return {
       status: "ok",
       address: created.deployer,
       creation_block: creationBlock,
       creation_tx: created.creation_tx,
+      ...ageFields,
       deployer_tx_count: 1,
       prior_tokens_found: 0,
       prior_rugs_found: 0,
@@ -458,6 +467,7 @@ async function inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs 
       address: created.deployer,
       creation_block: creationBlock,
       creation_tx: created.creation_tx,
+      ...ageFields,
       deployer_tx_count: deployerTxCount,
       prior_tokens_found: "insufficient_data",
       prior_rugs_found: "insufficient_data",
@@ -472,6 +482,7 @@ async function inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs 
       address: created.deployer,
       creation_block: creationBlock,
       creation_tx: created.creation_tx,
+      ...ageFields,
       deployer_tx_count: deployerTxCount,
       prior_tokens_found: prior.found.length,
       prior_rugs_found: prior.signals.length,
@@ -484,12 +495,13 @@ async function inspectDeployerHistoryInner({ chain, address, rpcCall, timeoutMs 
     status: "partial",
     address: created.deployer,
     creation_block: creationBlock,
-    creation_tx: created.creation_tx,
-    deployer_tx_count: deployerTxCount,
-    prior_tokens_found: "insufficient_data",
-    prior_rugs_found: "insufficient_data",
-    prior_rug_signals: [],
-    note: prior.logsReadable
+      creation_tx: created.creation_tx,
+      ...ageFields,
+      deployer_tx_count: deployerTxCount,
+      prior_tokens_found: "insufficient_data",
+      prior_rugs_found: "insufficient_data",
+      prior_rug_signals: [],
+      note: prior.logsReadable
       ? `No other deployer tokens were verified in the recent ${LOG_WINDOW_BLOCKS}-block public-RPC window. ${FREE_RPC_HISTORY_NOTE}`
       : `Factory logs could not be read in the recent public-RPC window. ${FREE_RPC_HISTORY_NOTE}`,
   };

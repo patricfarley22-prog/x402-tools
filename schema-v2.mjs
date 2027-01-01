@@ -29,6 +29,9 @@ export const REASON_CODES = Object.freeze([
   "PROXY_CONTRACT",
   "NO_CONTRACT_BYTECODE",
   "LP_NOT_LOCKED_OR_BURNED",
+  "LP_CREATOR_CONTROLLED",
+  "TOKEN_UNDER_24H",
+  "DEPLOYER_FIRST_TX",
   "DEPLOYER_PRIOR_RUGS",
   "SIMULATION_NOT_CHECKED",
   "DEPLOYER_INSUFFICIENT_DATA",
@@ -162,6 +165,39 @@ async function defaultPairCall(chain, pair, data) {
   return ethCall(chain, pair, data);
 }
 
+export async function inspectLpCreatorControl({
+  chain,
+  pairAddress,
+  deployer,
+  rpcCall,
+  timeoutMs = LP_TIMEOUT_MS,
+} = {}) {
+  const chainKey = String(chain || "").toLowerCase();
+  const pair = String(pairAddress || "").toLowerCase();
+  const holder = String(deployer || "").toLowerCase();
+  if (chainKey === "solana" || !EVM_CHAINS[chainKey] || !/^0x[a-f0-9]{40}$/.test(pair) || !/^0x[a-f0-9]{40}$/.test(holder)) {
+    return false;
+  }
+  const call =
+    typeof rpcCall === "function"
+      ? async (data) => rpcCall("eth_call", [{ to: pair, data }, "latest"])
+      : async (data) => defaultPairCall(chainKey, pair, data);
+  try {
+    return await withTimeout(
+      (async () => {
+        const supply = decodeUint(await call(TOTAL_SUPPLY));
+        const balance = decodeUint(await call(encodeBalanceOf(holder)));
+        if (supply == null || supply <= 0n || balance == null) return false;
+        return Number(balance) / Number(supply) >= 0.5;
+      })(),
+      Math.max(400, Number(timeoutMs) || LP_TIMEOUT_MS),
+      "LP creator control check"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function inspectLpLockedOrBurned({
   chain,
   pairAddress,
@@ -225,6 +261,9 @@ export function buildReasonCodes({
   deployer,
   ownerPowers,
   lpLockedOrBurned,
+  lpCreatorControlled = false,
+  tokenUnder24h = false,
+  deployerFirstTx = false,
 }) {
   const codes = [];
 
@@ -274,6 +313,9 @@ export function buildReasonCodes({
   }
 
   if (lpLockedOrBurned === false) pushCode(codes, "LP_NOT_LOCKED_OR_BURNED");
+  if (lpCreatorControlled === true) pushCode(codes, "LP_CREATOR_CONTROLLED");
+  if (tokenUnder24h === true) pushCode(codes, "TOKEN_UNDER_24H");
+  if (deployerFirstTx === true) pushCode(codes, "DEPLOYER_FIRST_TX");
 
   const rugs = deployer?.prior_rugs_found;
   if (typeof rugs === "number" && rugs > 0) pushCode(codes, "DEPLOYER_PRIOR_RUGS");
@@ -412,6 +454,9 @@ export function attachSchemaV2(body, { lpLockedOrBurned = null } = {}) {
     deployer,
     ownerPowers: owner_powers,
     lpLockedOrBurned: lp_locked_or_burned,
+    lpCreatorControlled: body?.lp_creator_controlled === true,
+    tokenUnder24h: body?.token_under_24h === true,
+    deployerFirstTx: body?.deployer_first_tx === true,
   });
   const rated = applyMetadataReasonCodes(verdict, reason_codes);
   verdict.rating = rated.rating;

@@ -18,7 +18,7 @@ import {
 } from "./onchain.mjs";
 import { notCheckedSimulation, simulateTokenTrade } from "./trade-sim.mjs";
 import { inspectDeployerHistory, insufficientDeployer } from "./deployer.mjs";
-import { attachSchemaV2, inspectLpLockedOrBurned } from "./schema-v2.mjs";
+import { attachSchemaV2, inspectLpCreatorControl, inspectLpLockedOrBurned } from "./schema-v2.mjs";
 import { inspectLaunchpad, launchpadPublicFields } from "./launchpads.mjs";
 import {
   ISSUER_CONTROLS_NOTE,
@@ -380,7 +380,19 @@ export function applySimulationToVerdict(verdict, simulation) {
   return { ...verdict, rating, reasons: reasons.slice(0, 16) };
 }
 
-export function buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken = null }) {
+export function buildVerdict({
+  chain,
+  price,
+  liquidity,
+  safety,
+  gas,
+  simulation,
+  knownToken = null,
+  tokenAgeSeconds = null,
+  lpLockedOrBurned = null,
+  lpCreatorControlled = false,
+  deployerFirstTx = false,
+}) {
   const reasons = [];
   const sectionsOk = [price?.ok, liquidity?.ok, safety?.ok, gas?.ok].filter(Boolean).length;
 
@@ -483,6 +495,23 @@ export function buildVerdict({ chain, price, liquidity, safety, gas, simulation,
     rating = chain === "solana" || (liquidity?.ok && liquidity.poolCount > 0) ? "LOW_RISK" : "ELEVATED_RISK";
   } else {
     rating = "ELEVATED_RISK";
+  }
+
+  const ageSeconds = tokenAgeSeconds == null || tokenAgeSeconds === "" ? null : Number(tokenAgeSeconds);
+  const under24h = Number.isFinite(ageSeconds) && ageSeconds >= 0 && ageSeconds < 24 * 60 * 60;
+  if (!knownToken && under24h && lpLockedOrBurned !== true && lpCreatorControlled === true && rating !== "INSUFFICIENT_DATA") {
+    rating = "HIGH_RISK";
+    pushReason(reasons, "Token is under 24 hours old and the pool LP is controlled by the creator or one wallet, and it is not burned or locked.");
+  } else if (!knownToken && under24h && rating === "LOW_RISK") {
+    rating = "ELEVATED_RISK";
+    pushReason(reasons, "Token is under 24 hours old, so the rating is capped at ELEVATED_RISK.");
+  }
+  if (!knownToken && deployerFirstTx === true && rating === "LOW_RISK") {
+    rating = "ELEVATED_RISK";
+    pushReason(reasons, "Deployer wallet had no earlier transactions on this chain.");
+  }
+  if (!knownToken && deployerFirstTx === true && under24h && rating === "ELEVATED_RISK" && lpCreatorControlled === true) {
+    rating = "HIGH_RISK";
   }
 
   let confidence = "low";
@@ -674,9 +703,33 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
       }
       let lpLockedOrBurned = await lpPromise;
       if (launchpad?.lp_locked_via_launchpad === true) lpLockedOrBurned = true;
+      const lpCreatorControlled =
+        lpLockedOrBurned === true
+          ? false
+          : await inspectLpCreatorControl({
+              chain,
+              pairAddress,
+              deployer: deployer?.address,
+              timeoutMs: Math.min(1200, sectionBudget()),
+            });
+      const tokenAgeSeconds = Number.isFinite(deployer?.token_age_seconds) ? deployer.token_age_seconds : null;
+      const tokenUnder24h = tokenAgeSeconds != null && tokenAgeSeconds < 24 * 60 * 60;
+      const deployerFirstTx = deployer?.deployer_first_tx === true || deployer?.creation_nonce === 0;
       const checkedAt = new Date().toISOString();
       const verdict = applyDeployerToVerdict(
-        buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken }),
+        buildVerdict({
+          chain,
+          price,
+          liquidity,
+          safety,
+          gas,
+          simulation,
+          knownToken,
+          tokenAgeSeconds,
+          lpLockedOrBurned,
+          lpCreatorControlled,
+          deployerFirstTx,
+        }),
         deployer
       );
       const launchpadOut = launchpadPublicFields(launchpad);
@@ -701,6 +754,9 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
           deployer,
           launchpad: launchpadOut,
           known_token: Boolean(knownToken),
+          lp_creator_controlled: lpCreatorControlled,
+          token_under_24h: tokenUnder24h,
+          deployer_first_tx: deployerFirstTx,
           issuer_controls,
           issuer_controls_note: issuerNote,
           screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer, launchpad: launchpadOut }),
