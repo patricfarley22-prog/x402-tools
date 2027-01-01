@@ -1360,92 +1360,6 @@ export const PAID_ROUTES = [
     ),
   },
   {
-    path: "/pre-trade/batch",
-    price: "$0.02",
-    atomic: "20000",
-    summary: "Batch pre-trade check",
-    description:
-      "Checks 2 to 10 tokens on one chain and returns one compact row per unique token. Query: chain and comma-separated addresses. No free trial. After 10 seconds, unfinished tokens are marked not_checked. The $0.02 charge applies once if any token returns LOW_RISK, ELEVATED_RISK, or HIGH_RISK, including partial responses. If none do, HTTP 503 is returned and payment is not settled. Cost: $0.02 (20000 atomic USDC on Base).",
-    supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
-    inputExample: {
-      chain: "base",
-      addresses: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913,0x4200000000000000000000000000000000000006",
-    },
-    inputSchema: obj(
-      {
-        chain: str("One chain name", {
-          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
-          example: "base",
-        }),
-        addresses: str("Comma-separated list of 2 to 10 token addresses or Solana mints", {
-          example: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913,0x4200000000000000000000000000000000000006",
-        }),
-      },
-      { additionalProperties: false, required: ["chain", "addresses"] }
-    ),
-    outputExample: {
-      tool: "Pre-trade batch",
-      chain: "base",
-      submitted: 2,
-      unique: 2,
-      checked: 2,
-      unchecked: 0,
-      partial: false,
-      results: [
-        {
-          address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-          status: "checked",
-          verdict_rating: "LOW_RISK",
-          reason_codes: [],
-          can_sell: true,
-          buy_tax: 0,
-          sell_tax: 0,
-          known_token: true,
-          data_timestamp: "2027-01-01T00:00:00.000Z",
-          cached: false,
-          stale: false,
-          error_code: null,
-        },
-      ],
-      note: "Market data and automated on-chain screen only, not financial advice",
-    },
-    outputSchema: obj(
-      {
-        tool: str("Tool name"),
-        chain: str("Resolved chain"),
-        submitted: int("Submitted address count before duplicate removal"),
-        unique: int("Unique address count"),
-        checked: int("Tokens with a finished check"),
-        unchecked: int("Tokens marked not_checked"),
-        partial: bool("True when any token was not checked"),
-        results: arr(
-          obj(
-            {
-              address: str("Token address or mint"),
-              status: str("checked or not_checked", { enum: ["checked", "not_checked"] }),
-              verdict_rating: str("LOW_RISK, ELEVATED_RISK, HIGH_RISK, or INSUFFICIENT_DATA", {
-                enum: ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"],
-              }),
-              reason_codes: arr(str("Closed-set reason code"), "Machine-readable reason codes"),
-              can_sell: nullable(bool("Simulated sell result, or null")),
-              buy_tax: nullable(num("Buy tax percent, or null")),
-              sell_tax: nullable(num("Sell tax percent, or null")),
-              known_token: bool("True when the address is on the official known-tokens list"),
-              data_timestamp: nullable(str("ISO-8601 UTC timestamp")),
-              cached: bool("True when the row came from cache"),
-              stale: bool("True when the cached row was older than the fresh TTL"),
-              error_code: nullable(str("BATCH_TIMEOUT or BATCH_RPC_LIMIT when the token was not checked")),
-            },
-            { additionalProperties: false }
-          ),
-          "One compact row per unique token"
-        ),
-        note: str("Disclaimer"),
-      },
-      { additionalProperties: true, required: ["tool", "chain", "submitted", "unique", "checked", "unchecked", "partial", "results", "note"] }
-    ),
-  },
-  {
     path: "/tx",
     price: "$0.005",
     atomic: "5000",
@@ -1709,7 +1623,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.12.0", paidRoutes: 16 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.12.0", paidRoutes: 15 },
               },
             },
           },
@@ -1745,7 +1659,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.12.0. Lists 16 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.12.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {

@@ -15,7 +15,7 @@ export const ROUTE_PRICE_TABLE = {
   "2000": ["/price", "/gas"],
   "5000": ["/tx"],
   "10000": ["/report", "/dex", "/dex/trending", "/pre-trade"],
-  "20000": ["/safety", "/wallet", "/dex/liquidity", "/dex/new-pairs", "/launches", "/pre-trade/batch"],
+  "20000": ["/safety", "/wallet", "/dex/liquidity", "/dex/new-pairs", "/launches"],
   "30000": ["/bundle", "/audit"],
   "50000": ["/deep-audit"],
 };

@@ -2,8 +2,7 @@
 
 ## [1.12.0] - 2027-01-01
 
-- Add paid `GET /pre-trade/batch` at $0.02 for 2 to 10 tokens on one chain. The route reuses the `/pre-trade` check, has no free trial, and returns finished rows after 10 seconds with unfinished tokens marked `not_checked`.
-- Charge the batch once when at least one token returns `LOW_RISK`, `ELEVATED_RISK`, or `HIGH_RISK`. If none do, return HTTP 503 and do not settle payment.
+- Pause `GET /pre-trade/batch`. The full batch check is out of service and returns HTTP 503. A quick screen is coming. The route is removed from discovery, OpenAPI, llms.txt, the manifest, and MCP. Version stays 1.12.0.
 - Keep the original 15 paid routes and their prices unchanged. Bump the service version to 1.12.0.
 
 ## [1.11.2] - 2027-01-01

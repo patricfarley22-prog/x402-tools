@@ -14,7 +14,7 @@ const FREE_REMOTE_TOOLS = [
   {
     name: "list_routes",
     description:
-      "$0.00 FREE. No wallet required. Lists the 16 paid x402 routes with path, price, atomic USDC amount, and the unpaid HTTP URL that returns 402 payment terms.",
+      "$0.00 FREE. No wallet required. Lists the 15 paid x402 routes with path, price, atomic USDC amount, and the unpaid HTTP URL that returns 402 payment terms.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {

@@ -57,7 +57,7 @@ export function agentCard({ publicBaseUrl, version = "1.12.0" }) {
       {
         id: "x402-discovery",
         name: "x402 discovery",
-        description: "GET /.well-known/x402 lists all 16 paid routes, prices, payTo, and Bazaar metadata.",
+        description: "GET /.well-known/x402 lists all 15 paid routes, prices, payTo, and Bazaar metadata.",
         tags: ["x402", "discovery"],
         examples: [`GET ${base}/.well-known/x402`],
       },

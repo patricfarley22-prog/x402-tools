@@ -28,7 +28,7 @@ Live storefront: [https://x402-tools.onrender.com](https://x402-tools.onrender.c
 
 ## Focus
 
-`GET /pre-trade` is the flagship endpoint, with `GET /tx` as the companion transaction lookup. The original 15 paid routes keep their paths and prices. Version 1.12.0 adds paid `GET /pre-trade/batch` at $0.02.
+`GET /pre-trade` is the flagship endpoint, with `GET /tx` as the companion transaction lookup. The original 15 paid routes keep their paths and prices. `GET /pre-trade/batch` is paused and returns HTTP 503 until a quick screen ships.
 
 Browsers hitting `GET /` get a dark-mode HTML dashboard. Machines keep the JSON catalog with `Accept: application/json` or `?format=json`.
 
@@ -48,7 +48,7 @@ Agent discovery:
 
 ## 30-second install
 
-Plug all 16 paid endpoints plus free `/preview` into Cursor, Claude Desktop, Windsurf, or any MCP client. The package is published on npm as `x402-tools`.
+Plug all 15 paid endpoints plus free `/preview` into Cursor, Claude Desktop, Windsurf, or any MCP client. The package is published on npm as `x402-tools`.
 
 ```bash
 npx -y x402-tools
@@ -160,7 +160,7 @@ node mcp/server.mjs
 node examples/quickstart.mjs
 ```
 
-The quickstart hits free `GET /preview`, lists all 16 paid routes from `GET /.well-known/x402`, and optionally pays `GET /price?symbol=ETH` when `BUYER_PRIVATE_KEY` is set.
+The quickstart hits free `GET /preview`, lists all 15 paid routes from `GET /.well-known/x402`, and optionally pays `GET /price?symbol=ETH` when `BUYER_PRIVATE_KEY` is set.
 
 ## Payment setup
 
@@ -210,7 +210,6 @@ Upstream calls use a zero-dependency in-memory TTL cache capped at 750 entries w
 | `GET /launches` | `$0.02` | optional `chain=base\|solana\|robinhood\|ink\|all`, `minLiquidity=10000` |
 | `GET /deep-audit` | `$0.05` | `token=<address>` (or `address=`), optional `chain=base\|solana\|ethereum\|bsc\|arbitrum\|polygon` |
 | `GET /pre-trade` | `$0.01` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana\|robinhood\|ink`, `address=<token or mint>` |
-| `GET /pre-trade/batch` | `$0.02` | `chain=...`, `addresses=` comma-separated list of 2 to 10 tokens on one chain |
 | `GET /tx` | `$0.005` | `chain=base\|ethereum\|bsc\|arbitrum\|polygon\|solana\|robinhood\|ink`, `hash=<tx hash or Solana signature>` |
 
 ### `/report`
@@ -332,15 +331,15 @@ On-chain transaction lookup. Required query: `chain` and `hash` (EVM transaction
 | --- | --- |
 | `GET /` | HTML storefront dashboard for browsers. JSON catalog when `Accept: application/json` or `?format=json` |
 | `GET /preview` | Top 3 Chainlink USD asset prices from the on-chain report |
-| `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 16`, facilitator names, and in-memory cache status. Does not call upstream APIs and does not include secrets |
+| `GET /health` | Local liveness JSON: `ok`, `uptimeSeconds`, `version`, `paidRoutes: 15`, facilitator names, and in-memory cache status. Does not call upstream APIs and does not include secrets |
 | `GET /status` | Free HTML status page: uptime, version, rolling 24h `p50`/`p95` latency, and per-chain RPC health |
 | `GET /status.json` | Free JSON status payload with the same fields as `/status` |
-| `GET /check` | Self-test that all 16 paid routes return 402 and `/llms.txt` is served |
+| `GET /check` | Self-test that all 15 paid routes return 402 and `/llms.txt` is served |
 | `GET /llms.txt` | Machine-readable discovery file (`text/plain; charset=utf-8`) |
 | `GET /openapi.json` | OpenAPI 3.1 spec covering every free and paid route, pricing, and `402` payment headers |
-| `GET /.well-known/x402` | x402 discovery document listing all 16 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
+| `GET /.well-known/x402` | x402 discovery document listing all 15 paid endpoints, facilitator, network, `payTo`, and Bazaar discovery metadata |
 | `GET /.well-known/x402.json` | Same discovery document as `/.well-known/x402` (`.json` alias for crawlers) |
-| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.12.0, including 16 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
+| `GET /.well-known/agent.json` | Google A2A Agent Card for x402-tools 1.12.0, including 15 paid routes, `/mcp`, `/pre-trade?trial=true`, and `/.well-known/x402` |
 | `GET /mcp` | Remote MCP endpoint info. `POST /mcp` is Streamable HTTP MCP JSON-RPC 2.0 |
 | `GET /pre-trade?trial=true` | Free pre-trade trial, 3 calls per IP per UTC day. Default unpaid `GET /pre-trade` remains HTTP 402 |
 | `GET /stats` | In-memory since-boot unpaid-vs-paid funnel counters, unique payer counts (`allTime`, `last7d`), repeat payers, paid calls per route, cache hit/miss stats, `uptimeSeconds`, rolling request plus paid-call latency `p50Ms` / `p95Ms`, and `funnel.last_7d` / `funnel.last_30d` split into `outside` and `self_test`. Trial users are counted from salted SHA-256 hashes. No payer addresses, PII, IP addresses, or secrets. Paying-wallet funnel counts survive restarts from the on-chain snapshot. Since-boot discovery, 402/200, and latency counters still reset when the instance restarts or spins down |
@@ -399,7 +398,7 @@ curl -s "https://x402-tools.onrender.com/bazaar-status"
 
 ## PayAI Bazaar indexing
 
-PayAI lists a resource after a buyer payment carries the bazaar discovery metadata. From a local checkout, index all 16 paid routes with one command:
+PayAI lists a resource after a buyer payment carries the bazaar discovery metadata. From a local checkout, index all 15 paid routes with one command:
 
 ```bash
 BUYER_PRIVATE_KEY=0x... node scripts/index-bazaar.mjs

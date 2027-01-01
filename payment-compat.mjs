@@ -25,7 +25,6 @@ const PAID_PATHS = new Set([
   "/launches",
   "/deep-audit",
   "/pre-trade",
-  "/pre-trade/batch",
   "/tx",
 ]);
 
@@ -404,24 +403,6 @@ export function createV1PaymentMiddleware({
 
     try {
       const clients = typeof getClients === "function" ? await getClients() : getClients;
-      if (req.path === "/pre-trade/batch") {
-        const verified = await verifyPaymentWithFallback({
-          clients,
-          payload,
-          requirements,
-          allowV1RejectFallback: true,
-        });
-        if (!verified.ok) {
-          res.status(402).json({
-            error: "Payment required",
-            message: verified.verifyResult?.invalidReason || "Payment verification failed",
-          });
-          return;
-        }
-        req.x402V1Verified = { payload, requirements };
-        next();
-        return;
-      }
       const result = await verifyAndSettleWithFallback({
         clients,
         payload,
