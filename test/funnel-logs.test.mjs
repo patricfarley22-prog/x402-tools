@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   blockscoutBackupEnabled,
+  funnelCoverage,
   buildRepeatBuyers,
   classifyPayer,
   fetchRpcTransfers,
@@ -89,6 +90,19 @@ describe("funnel log paging", () => {
     const other = { ...legacy, logIndex: 3, value: "2000" };
     assert.equal(mergeTransfers([legacy], [indexed]).length, 1);
     assert.equal(mergeTransfers([indexed], [other]).length, 2);
+  });
+
+  it("marks coverage incomplete when the scan has not reached the latest block", () => {
+    const coverage = funnelCoverage({
+      scannedThrough: 78051701,
+      latestBlock: 78212682,
+      scanComplete: false,
+    });
+    assert.deepEqual(coverage, {
+      scanned_to_block: 78051701,
+      latest_block: 78212682,
+      complete: false,
+    });
   });
 
   it("keeps Blockscout off unless the backup flag is set", () => {

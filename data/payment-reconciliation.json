@@ -1,7 +1,13 @@
 {
-  "updatedAt": "2027-01-01T16:45:00.000Z",
-  "coveredFrom": null,
+  "updatedAt": "2027-01-01T19:49:04.528Z",
+  "coveredFrom": "2027-01-01T16:45:00.000Z",
   "payTo": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
-  "note": "Paid-answer counts start when this process records a settled 200. Historical funnel transfers are payment counts only.",
-  "days": {}
+  "days": {
+    "2027-01-01": {
+      "answers_sent": 6,
+      "by_route": {
+        "/gas": 6
+      }
+    }
+  }
 }

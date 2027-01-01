@@ -36,7 +36,7 @@ export const PAY_TO = "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb";
 // First incoming Base USDC transfer into payTo in the committed snapshot.
 export const PAYTO_FIRST_BLOCK = 73553679;
 export const FUNNEL_SCAN_BUDGET_MS = Number(process.env.X402_FUNNEL_SCAN_BUDGET_MS) || 4_000;
-export const FUNNEL_SNAPSHOT_SCAN_BUDGET_MS = Number(process.env.X402_FUNNEL_SNAPSHOT_BUDGET_MS) || 180_000;
+export const FUNNEL_SNAPSHOT_SCAN_BUDGET_MS = Number(process.env.X402_FUNNEL_SNAPSHOT_BUDGET_MS) || 600_000;
 export const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const BLOCKSCOUT_TRANSFERS_URL =
   "https://base.blockscout.com/api/v2/addresses/0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb/token-transfers?token=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
@@ -215,6 +215,7 @@ export function loadFunnelSnapshot(filePath = FUNNEL_SNAPSHOT_PATH) {
       updatedAt: parsed.updatedAt || null,
       lastBlock: Number(parsed.lastBlock) || null,
       scannedThrough: Number(parsed.scannedThrough) || Number(parsed.lastBlock) || null,
+      latestBlock: Number(parsed.latestBlock) || Number(parsed.coverage?.latest_block) || null,
       scanComplete: parsed.scanComplete === true,
       lastTimestamp: parsed.lastTimestamp || null,
       payTo: normalizeWallet(parsed.payTo) || PAY_TO,
@@ -474,7 +475,9 @@ export async function fetchRpcTransfers({
           if (rpcCall === rpcCallWithFallback) {
             await new Promise((resolve) => setTimeout(resolve, 80));
           }
-          if (typeof onProgress === "function") onProgress({ from, end, transfers: transfers.length });
+          if (typeof onProgress === "function") {
+            onProgress({ from, end, transfers: transfers.length, rows: transfers });
+          }
           break;
         } catch (err) {
           lastError = err;
@@ -549,13 +552,15 @@ export async function fetchRpcTransfers({
       }
     }
     if (!advanced) {
-      if (transfers.length || scannedThrough >= start) break;
-      throw lastError || new Error("Base eth_getLogs paging failed");
+      if (Date.now() >= deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      continue;
     }
   }
   const merged = mergeTransfers(transfers);
   merged.scannedThrough = scannedThrough;
-  merged.scanComplete = from > end;
+  merged.latestBlock = latest;
+  merged.scanComplete = from > end && scannedThrough >= latest;
   return merged;
 }
 
@@ -577,6 +582,7 @@ export async function fetchPayToTransfers({
       source: "base-eth-getLogs",
       transfers: transfers.filter((row) => !sinceMs || row.atMs >= sinceMs),
       scannedThrough: transfers.scannedThrough || null,
+      latestBlock: transfers.latestBlock || null,
       scanComplete: transfers.scanComplete === true,
     };
   } catch (rpcError) {
@@ -612,11 +618,10 @@ export async function refreshOnchainTransfers({
     return {
       source: live.source,
       transfers,
-      lastBlock: live.scanComplete
-        ? live.scannedThrough || last?.block || snapshot?.lastBlock || null
-        : snapshot?.lastBlock || last?.block || null,
+      lastBlock: live.scannedThrough || last?.block || snapshot?.lastBlock || null,
       lastTimestamp: last?.at || snapshot?.lastTimestamp || null,
-      scannedThrough: live.scannedThrough || snapshot?.lastBlock || null,
+      scannedThrough: live.scannedThrough || snapshot?.scannedThrough || snapshot?.lastBlock || null,
+      latestBlock: live.latestBlock || snapshot?.latestBlock || null,
       scanComplete: live.scanComplete === true,
       fetchedAt: new Date().toISOString(),
     };
@@ -628,14 +633,29 @@ export async function refreshOnchainTransfers({
   });
 }
 
+export function funnelCoverage(snapshot = loadFunnelSnapshot()) {
+  const scanned = Number(snapshot?.scannedThrough || snapshot?.lastBlock) || null;
+  const latest = Number(snapshot?.latestBlock) || null;
+  const complete = Boolean(snapshot?.scanComplete && scanned && latest && scanned >= latest);
+  return {
+    scanned_to_block: scanned,
+    latest_block: latest,
+    complete,
+  };
+}
+
 export function applySnapshotToStats(stats, snapshot = loadFunnelSnapshot()) {
   if (!stats || !snapshot) return stats;
   stats.onchainTransfers = mergeTransfers(snapshot.transfers);
   stats.funnelSnapshot = {
     updatedAt: snapshot.updatedAt,
     lastBlock: snapshot.lastBlock,
+    scannedThrough: snapshot.scannedThrough,
+    latestBlock: snapshot.latestBlock,
+    scanComplete: snapshot.scanComplete === true,
     lastTimestamp: snapshot.lastTimestamp,
     source: snapshot.source,
+    coverage: funnelCoverage(snapshot),
   };
   if (!(stats.trialUsers instanceof Map)) stats.trialUsers = new Map();
   for (const row of snapshot.trialUsers) {
@@ -659,9 +679,17 @@ export function applyLiveTransfersToStats(stats, live) {
   stats.funnelSnapshot = {
     ...(stats.funnelSnapshot || {}),
     lastBlock: live.lastBlock || stats.funnelSnapshot?.lastBlock || null,
+    scannedThrough: live.scannedThrough || stats.funnelSnapshot?.scannedThrough || null,
+    latestBlock: live.latestBlock || stats.funnelSnapshot?.latestBlock || null,
+    scanComplete: live.scanComplete === true,
     lastTimestamp: live.lastTimestamp || stats.funnelSnapshot?.lastTimestamp || null,
     source: live.source || stats.funnelSnapshot?.source || null,
     fetchedAt: live.fetchedAt || null,
+    coverage: funnelCoverage({
+      scannedThrough: live.scannedThrough || stats.funnelSnapshot?.scannedThrough,
+      latestBlock: live.latestBlock || stats.funnelSnapshot?.latestBlock,
+      scanComplete: live.scanComplete === true,
+    }),
   };
   return stats;
 }

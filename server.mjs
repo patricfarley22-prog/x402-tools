@@ -113,6 +113,8 @@ import {
 import { insufficientPreTradeBody } from "./pretrade.mjs";
 import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
+import { attachReceipt, publicKeyInfo, verifyReceipt } from "./receipts.mjs";
+import { createTrialLimiter as createVerifyLimiter } from "./trial.mjs";
 import { runAsUnpaid, trialAbuseGuard } from "./rpc-budget.mjs";
 import {
   createPaymentReplayGuard,
@@ -841,6 +843,7 @@ if (funnelLiveRefreshEnabled()) {
   applySnapshotToStats(funnelStats);
 }
 const trialLimiter = createTrialLimiter();
+const verifyLimiter = createVerifyLimiter({ limit: 30 });
 const remoteMcp = createRemoteMcp({
   version: PACKAGE_JSON.version,
   localBaseUrl: `http://127.0.0.1:${PORT}`,
@@ -848,6 +851,7 @@ const remoteMcp = createRemoteMcp({
 });
 app.use(requestBudgetMiddleware(REQUEST_BUDGET_MS));
 app.use("/mcp", express.json({ limit: "1mb" }));
+app.use("/verify", express.json({ limit: "256kb" }));
 app.use(funnelStatsMiddleware(funnelStats));
 app.use(cacheHeaderMiddleware());
 app.use(payment402MessageMiddleware());
@@ -930,6 +934,61 @@ function sendWellKnownX402(_req, res) {
 
 app.get("/.well-known/x402", sendWellKnownX402);
 app.get("/.well-known/x402.json", sendWellKnownX402);
+
+app.get("/.well-known/x402-tools-signing-key", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  const info = publicKeyInfo();
+  if (!info.configured) {
+    res.json({
+      configured: false,
+      reason: "signing key not configured",
+    });
+    return;
+  }
+  res.json({
+    configured: true,
+    key_id: info.key_id,
+    alg: info.alg,
+    public_key: info.public_key,
+    fingerprint: info.fingerprint,
+    canonicalization: info.canonicalization,
+    created: info.created,
+  });
+});
+
+function readVerifyInput(req) {
+  if (req.method === "POST") {
+    return { receipt: req.body?.receipt, result: req.body?.result };
+  }
+  const decode = (value) => {
+    if (!value) return null;
+    try {
+      return JSON.parse(Buffer.from(String(value), "base64url").toString("utf8"));
+    } catch {
+      try {
+        return JSON.parse(String(value));
+      } catch {
+        return null;
+      }
+    }
+  };
+  return { receipt: decode(req.query?.receipt), result: decode(req.query?.result) };
+}
+
+function handleVerify(req, res) {
+  const quota = verifyLimiter.consume(clientIp(req));
+  if (!quota.allowed) {
+    res.status(429).json({ valid: false, reason: "verify rate limit reached" });
+    return;
+  }
+  const input = readVerifyInput(req);
+  res.set("Cache-Control", "no-store");
+  res.json(verifyReceipt(input));
+}
+
+app.post("/verify", handleVerify);
+app.get("/verify", handleVerify);
 
 app.get("/.well-known/agent.json", (_req, res) => {
   res.set("Access-Control-Allow-Origin", "*");
@@ -1032,7 +1091,7 @@ function sendPreTradeResult(res, status, body) {
     } catch {
       // Verdict logging must never fail the paid or trial response.
     }
-    res.status(status).json({ ...body, metrics_url: "/metrics" });
+    res.status(status).json(attachReceipt({ ...body, metrics_url: "/metrics" }));
     return;
   }
   res.status(status).json(body);

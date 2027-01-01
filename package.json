@@ -45,6 +45,7 @@
     "payment-guard.mjs",
     "payment-reconciliation.mjs",
     "rpc-budget.mjs",
+    "receipts.mjs",
     "ai-tool-manifest.mjs",
     "affiliation.mjs",
     "agent-card.mjs",
@@ -84,7 +85,8 @@
     "update-metrics": "node scripts/update-metrics.mjs",
     "update-funnel": "node scripts/update-funnel.mjs",
     "update-robinhood-assets": "node scripts/update-robinhood-assets.mjs",
-    "branding": "node scripts/generate-branding.mjs"
+    "branding": "node scripts/generate-branding.mjs",
+    "generate-signing-key": "node scripts/generate-signing-key.mjs"
   },
   "engines": {
     "node": ">=18"

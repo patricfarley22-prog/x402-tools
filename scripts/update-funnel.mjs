@@ -37,14 +37,52 @@ export async function updateFunnelSnapshot({
     ? Math.max(PAYTO_FIRST_BLOCK, resumeFrom - 20)
     : PAYTO_FIRST_BLOCK;
   let lastLog = 0;
+  let lastCheckpoint = fromBlock;
   const live = await fetchPayToTransfers({
     fetchImpl,
     fromBlock,
     budgetMs: FUNNEL_SNAPSHOT_SCAN_BUDGET_MS,
-    onProgress: ({ from, end, transfers }) => {
-      if (from - lastLog < 5000 && from < end) return;
-      lastLog = from;
-      console.error(`funnel scan block ${from}/${end} transfers=${transfers}`);
+    onProgress: ({ from, end, transfers, rows }) => {
+      if (from - lastLog >= 5000 || from >= end) {
+        lastLog = from;
+        console.error(`funnel scan block ${from}/${end} transfers=${transfers}`);
+      }
+      if (from - lastCheckpoint < 2000 && from < end) return;
+      lastCheckpoint = from;
+      const merged = mergeTransfers(previous?.transfers || [], rows || []).filter(
+        (row) => row.to === PAY_TO.toLowerCase()
+      );
+      const last = merged[merged.length - 1] || null;
+      writeAtomic(
+        filePath,
+        `${JSON.stringify(
+          {
+            updatedAt: new Date().toISOString(),
+            lastBlock: from - 1,
+            lastTimestamp: last?.at || previous?.lastTimestamp || null,
+            scannedThrough: from - 1,
+            latestBlock: end,
+            scanComplete: false,
+            coverage: { scanned_to_block: from - 1, latest_block: end, complete: false },
+            payTo: PAY_TO,
+            usdc: BASE_USDC,
+            source: "base-eth-getLogs",
+            transfers: merged.map((row) => ({
+              txHash: row.txHash,
+              logIndex: row.logIndex,
+              from: row.from,
+              to: row.to,
+              value: row.value,
+              block: row.block,
+              at: row.at,
+            })),
+            trialUsers: previous?.trialUsers || [],
+            funnel: computeOnchainFunnel(merged, { now }),
+          },
+          null,
+          2
+        )}\n`
+      );
     },
   });
   const transfers = mergeTransfers(previous?.transfers || [], live.transfers).filter(
@@ -56,7 +94,13 @@ export async function updateFunnelSnapshot({
     lastBlock: live.scannedThrough || last?.block || previous?.lastBlock || null,
     lastTimestamp: last?.at || previous?.lastTimestamp || null,
     scannedThrough: live.scannedThrough || previous?.lastBlock || null,
+    latestBlock: live.latestBlock || previous?.latestBlock || null,
     scanComplete: live.scanComplete === true,
+    coverage: {
+      scanned_to_block: live.scannedThrough || previous?.scannedThrough || null,
+      latest_block: live.latestBlock || previous?.latestBlock || null,
+      complete: live.scanComplete === true,
+    },
     payTo: PAY_TO,
     usdc: BASE_USDC,
     source: live.source,

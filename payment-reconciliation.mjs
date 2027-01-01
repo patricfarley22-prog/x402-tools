@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadFunnelSnapshot, PAY_TO } from "./funnel-onchain.mjs";
+import { funnelCoverage, loadFunnelSnapshot, PAY_TO } from "./funnel-onchain.mjs";
 import { isPaidPath } from "./payment-compat.mjs";
 import { settlementHeaderPresent } from "./payment-guard.mjs";
 import { wantsTrial } from "./trial.mjs";
@@ -86,20 +86,27 @@ export function reconcileDay({
   answersSent = 0,
   paymentsReceived = 0,
   coveredFrom = null,
+  coverage = null,
 } = {}) {
   const answers = Number(answersSent) || 0;
   const payments = Number(paymentsReceived) || 0;
-  const status = answers > payments ? "alert" : "ok";
+  const complete = coverage?.complete === true;
+  let status = "ok";
+  if (answers > payments) status = "alert";
+  else if (!complete) status = "incomplete";
   return {
     date: day,
     answers_sent: answers,
     payments_received: payments,
     status,
     coveredFrom,
+    coverage: coverage || { scanned_to_block: null, latest_block: null, complete: false },
     note:
       status === "alert"
         ? "Paid answers sent exceeded USDC Transfer events into payTo for this UTC day."
-        : "Paid answers sent did not exceed USDC Transfer events into payTo for this UTC day.",
+        : status === "incomplete"
+          ? "Payment log coverage is incomplete, so this day is not marked ok."
+          : "Paid answers sent did not exceed USDC Transfer events into payTo for this UTC day.",
   };
 }
 
@@ -117,6 +124,7 @@ export function buildReconciliationSnapshot({
     answersSent: answers.answers_sent,
     paymentsReceived: countPaymentsForDay(day, rows),
     coveredFrom: ledger?.coveredFrom?.() || null,
+    coverage: funnelCoverage(snapshot),
   });
 }
 

@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2027-01-01T18:29:09.343Z",
-  "lastBlock": 77642464,
+  "updatedAt": "2027-01-01T19:48:12.367Z",
+  "lastBlock": 78051701,
   "lastTimestamp": "2026-12-31T09:00:01.000Z",
-  "scannedThrough": 77642464,
+  "scannedThrough": 78051701,
   "scanComplete": false,
   "payTo": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
   "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
@@ -476,5 +476,11 @@
         "repeat_wallets_2plus_days": 0
       }
     }
+  },
+  "latestBlock": 78212682,
+  "coverage": {
+    "scanned_to_block": 78051701,
+    "latest_block": 78212682,
+    "complete": false
   }
 }

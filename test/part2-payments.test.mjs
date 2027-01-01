@@ -45,8 +45,9 @@ describe("payment replay guard", () => {
 
 describe("answers vs payments", () => {
   it("alerts only when answers sent exceed payments received", () => {
-    assert.equal(reconcileDay({ day: "2026-12-31", answersSent: 2, paymentsReceived: 3 }).status, "ok");
-    assert.equal(reconcileDay({ day: "2026-12-31", answersSent: 4, paymentsReceived: 3 }).status, "alert");
+    assert.equal(reconcileDay({ day: "2026-12-31", answersSent: 2, paymentsReceived: 3, coverage: { complete: true } }).status, "ok");
+    assert.equal(reconcileDay({ day: "2026-12-31", answersSent: 2, paymentsReceived: 3, coverage: { complete: false } }).status, "incomplete");
+    assert.equal(reconcileDay({ day: "2026-12-31", answersSent: 4, paymentsReceived: 3, coverage: { complete: true } }).status, "alert");
     assert.equal(
       countPaymentsForDay("2026-12-31", [
         { day: "2026-12-31" },
