@@ -47,7 +47,7 @@ export const ROUTE_PAYMENT_ATOMIC = new Set(
 );
 
 const VERIFICATION_CONFIG_PATH = path.join(ROOT, "config", "verification-wallets.json");
-const USER_AGENT = "Mozilla/5.0 (compatible; x402-tools/1.10.1)";
+const USER_AGENT = "Mozilla/5.0 (compatible; x402-tools/1.11.0)";
 
 export function parseWalletList(value) {
   return String(value || "")
