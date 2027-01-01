@@ -1320,6 +1320,9 @@ export const PAID_ROUTES = [
           },
           { additionalProperties: false, required: ["can_mint", "can_pause", "can_blacklist", "owner_renounced"] }
         ),
+        known_token: bool("True when the address is on the official known-tokens list"),
+        issuer_controls: arr(str("Issuer control name"), "Informational issuer powers such as blacklist, pause, or upgradeable"),
+        issuer_controls_note: nullable(str("Plain note that issuer controls are normal for a regulated stablecoin")),
         data_timestamp: str("ISO-8601 UTC timestamp"),
         confidence: str("Same as verdict.confidence", { enum: ["high", "medium", "low"] }),
         not_checked: arr(str("Unchecked field name"), "Skipped or unverified checks"),

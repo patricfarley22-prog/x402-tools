@@ -2,6 +2,7 @@
 
 import { encodeAbiParameters, keccak256 } from "viem";
 import { CACHE_TTLS, cachedCompute, cachedJson } from "./cache.mjs";
+import { knownStableQuotes } from "./known-tokens.mjs";
 
 export const RPC_TIMEOUT_MS = 4_000;
 export const RPC_HEDGE_MS = 450;
@@ -43,7 +44,12 @@ const SELECTORS = {
   liquidity: "0x1a686502",
   token0: "0x0dfe1681",
   token1: "0xd21220a7",
+  fee: "0xddca3f43",
+  balanceOf: "0x70a08231",
 };
+
+export const V3_FEE_TIERS = [100, 500, 3000, 10000];
+const ZEPPELINOS_IMPLEMENTATION_SLOT = "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3";
 
 const BYTECODE_SELECTORS = {
   mint: ["40c10f19", "a0712d68", "4e6ec247"],
@@ -652,10 +658,11 @@ function bytecodeFlags(code) {
 
 export async function inspectEvmToken(chain, address, { includePools = true } = {}) {
   const token = String(address).toLowerCase();
-  const [code, implSlot, adminSlot] = await Promise.all([
+  const [code, implSlot, adminSlot, zosSlot] = await Promise.all([
     evmRpc(chain, "eth_getCode", [token, "latest"], { ttlMs: CACHE_TTLS.metadata }),
     evmRpc(chain, "eth_getStorageAt", [token, EIP1967_IMPLEMENTATION_SLOT, "latest"], { ttlMs: CACHE_TTLS.metadata }).catch(() => "0x"),
     evmRpc(chain, "eth_getStorageAt", [token, EIP1967_ADMIN_SLOT, "latest"], { ttlMs: CACHE_TTLS.metadata }).catch(() => "0x"),
+    evmRpc(chain, "eth_getStorageAt", [token, ZEPPELINOS_IMPLEMENTATION_SLOT, "latest"], { ttlMs: CACHE_TTLS.metadata }).catch(() => "0x"),
   ]);
   if (!code || code === "0x" || code === "0x0") {
     const err = new Error("No contract bytecode at this address.");
@@ -663,7 +670,14 @@ export async function inspectEvmToken(chain, address, { includePools = true } = 
     throw err;
   }
   const flags = bytecodeFlags(code);
-  const implementation = decodeAddress(implSlot || "0x", 0);
+  const implementation1967 = decodeAddress(implSlot || "0x", 0);
+  const implementationZos = decodeAddress(zosSlot || "0x", 0);
+  const implementation =
+    implementation1967 && implementation1967 !== ZERO_ADDRESS
+      ? implementation1967
+      : implementationZos && implementationZos !== ZERO_ADDRESS
+        ? implementationZos
+        : null;
   const admin = decodeAddress(adminSlot || "0x", 0);
   const [meta, owner, pools] = await Promise.all([
     readErc20Meta(chain, token),
@@ -676,8 +690,8 @@ export async function inspectEvmToken(chain, address, { includePools = true } = 
     ...meta,
     owner,
     ownerRenounced: owner ? DEAD_ADDRESSES.has(owner) : null,
-    proxy: flags.eip1167 || (implementation && implementation !== ZERO_ADDRESS),
-    implementation: implementation !== ZERO_ADDRESS ? implementation : null,
+    proxy: flags.eip1167 || Boolean(implementation),
+    implementation,
     proxyAdmin: admin !== ZERO_ADDRESS ? admin : null,
     ...flags,
     pools,
@@ -759,13 +773,15 @@ async function readV2Pool(chain, pair, factory) {
   };
 }
 
-async function readV3Pool(chain, pool, factory) {
-  const [token0, token1, slot0, liquidity] = await Promise.all([
+async function readV3Pool(chain, pool, factory, fee = null) {
+  const [token0, token1, slot0, liquidity, feeRaw] = await Promise.all([
     ethCall(chain, pool, SELECTORS.token0, CACHE_TTLS.dex),
     ethCall(chain, pool, SELECTORS.token1, CACHE_TTLS.dex),
     ethCall(chain, pool, SELECTORS.slot0, CACHE_TTLS.dex),
     ethCall(chain, pool, SELECTORS.liquidity, CACHE_TTLS.dex).catch(() => "0x"),
+    fee == null ? ethCall(chain, pool, SELECTORS.fee, CACHE_TTLS.dex).catch(() => "0x") : Promise.resolve(null),
   ]);
+  const decodedFee = fee != null ? Number(fee) : feeRaw && feeRaw !== "0x" ? Number(decodeUint(feeRaw, 0)) : null;
   return {
     pairAddress: pool.toLowerCase(),
     dexId: factory.dex,
@@ -774,36 +790,38 @@ async function readV3Pool(chain, pool, factory) {
     token1: decodeAddress(token1, 0),
     sqrtPriceX96: decodeUint(slot0, 0),
     liquidity: liquidity && liquidity !== "0x" ? decodeUint(liquidity, 0) : 0n,
+    fee: Number.isFinite(decodedFee) ? decodedFee : null,
   };
 }
 
-async function lookupFactoryPool(chain, factory, tokenA, tokenB) {
+async function lookupFactoryPools(chain, factory, tokenA, tokenB) {
   const a = encodeAddressArg(tokenA);
   const b = encodeAddressArg(tokenB);
   if (factory.kind === "v2") {
     const raw = await ethCall(chain, factory.address, SELECTORS.getPair + a + b, CACHE_TTLS.dex);
     const pair = decodeAddress(raw, 0);
-    if (!pair || pair === ZERO_ADDRESS) return null;
-    return readV2Pool(chain, pair, factory);
+    if (!pair || pair === ZERO_ADDRESS) return [];
+    return [await readV2Pool(chain, pair, factory)];
   }
   if (factory.kind === "v3") {
-    const fees = [500, 3000, 10000];
     const settled = await Promise.allSettled(
-      fees.map((fee) => ethCall(chain, factory.address, SELECTORS.getPool + a + b + encodeUintArg(fee), CACHE_TTLS.dex))
+      V3_FEE_TIERS.map((fee) => ethCall(chain, factory.address, SELECTORS.getPool + a + b + encodeUintArg(fee), CACHE_TTLS.dex))
     );
     let lastError = null;
     let sawSuccess = false;
-    for (const item of settled) {
+    const pools = [];
+    for (let i = 0; i < settled.length; i += 1) {
+      const item = settled[i];
       if (item.status !== "fulfilled") {
         lastError = item.reason;
         continue;
       }
       sawSuccess = true;
       const pool = decodeAddress(item.value, 0);
-      if (pool && pool !== ZERO_ADDRESS) return readV3Pool(chain, pool, factory);
+      if (pool && pool !== ZERO_ADDRESS) pools.push(await readV3Pool(chain, pool, factory, V3_FEE_TIERS[i]));
     }
     if (!sawSuccess && lastError) throw lastError;
-    return null;
+    return pools;
   }
   if (factory.kind === "aero") {
     const stables = [0, 1];
@@ -814,6 +832,7 @@ async function lookupFactoryPool(chain, factory, tokenA, tokenB) {
     );
     let lastError = null;
     let sawSuccess = false;
+    const pools = [];
     for (const item of settled) {
       if (item.status !== "fulfilled") {
         lastError = item.reason;
@@ -823,15 +842,36 @@ async function lookupFactoryPool(chain, factory, tokenA, tokenB) {
       const pool = decodeAddress(item.value, 0);
       if (pool && pool !== ZERO_ADDRESS) {
         try {
-          return await readV2Pool(chain, pool, factory);
+          pools.push(await readV2Pool(chain, pool, factory));
         } catch {
-          return await readV3Pool(chain, pool, factory);
+          pools.push(await readV3Pool(chain, pool, factory));
         }
       }
     }
     if (!sawSuccess && lastError) throw lastError;
+    return pools;
   }
-  return null;
+  return [];
+}
+
+export function rankDiscoveredPools(pools) {
+  const list = Array.isArray(pools) ? [...pools] : [];
+  list.sort((a, b) => {
+    const liqDiff = (Number(b.liquidityUsd) || 0) - (Number(a.liquidityUsd) || 0);
+    if (liqDiff) return liqDiff;
+    const aLive = a?.kind === "v2" ? (a.reserve0 > 0n && a.reserve1 > 0n) : (a?.liquidity || 0n) > 0n;
+    const bLive = b?.kind === "v2" ? (b.reserve0 > 0n && b.reserve1 > 0n) : (b?.liquidity || 0n) > 0n;
+    return Number(bLive) - Number(aLive);
+  });
+  return list;
+}
+
+export function poolHasTradableLiquidity(pool) {
+  if (!pool) return false;
+  if (pool.kind === "v2") return pool.reserve0 > 0n && pool.reserve1 > 0n;
+  if (pool.liquidity > 0n) return true;
+  const usd = Number(pool.liquidityUsd);
+  return Number.isFinite(usd) && usd > 0;
 }
 
 const V4_GET_SLOT0 = "0xc815641c";
@@ -917,7 +957,7 @@ async function mapLimit(items, limit, fn) {
 
 function v4CandidateKeys(chain, token, extraKeys = []) {
   const cfg = EVM_CHAINS[chain];
-  const quotes = [...new Set([ZERO_ADDRESS, cfg.wrapped, cfg.usdc].map((v) => String(v).toLowerCase()))];
+  const quotes = [...new Set([ZERO_ADDRESS, cfg.wrapped, cfg.usdc, ...knownStableQuotes(chain)].map((v) => String(v).toLowerCase()))];
   const hooks = [...new Set([ZERO_ADDRESS, ...(cfg.v4Hooks || [])].map((v) => String(v).toLowerCase()))];
   const keys = [];
   for (const key of extraKeys) {
@@ -970,21 +1010,27 @@ async function findV4Pools(chain, token, extraKeys = []) {
 async function findTokenPoolsUncached(chain, token, extraV4Keys = []) {
   const cfg = EVM_CHAINS[chain];
   if (!cfg) return [];
-  const quotes = [...new Set([cfg.wrapped, cfg.usdc].map((v) => v.toLowerCase()))];
+  const quotes = [...new Set([cfg.wrapped, cfg.usdc, ...knownStableQuotes(chain)].map((v) => String(v).toLowerCase()))];
   const lookups = [];
   for (const factory of cfg.factories) {
     for (const quote of quotes) {
       if (quote === token.toLowerCase()) continue;
-      lookups.push(lookupFactoryPool(chain, factory, token, quote));
+      lookups.push(lookupFactoryPools(chain, factory, token, quote));
     }
   }
   const settled = await Promise.allSettled(lookups);
   const found = [];
+  const seen = new Set();
   let failures = 0;
   let lastError = null;
   for (const item of settled) {
     if (item.status === "fulfilled") {
-      if (item.value) found.push(item.value);
+      for (const pool of item.value || []) {
+        const id = String(pool?.pairAddress || "").toLowerCase();
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        found.push(pool);
+      }
     } else {
       failures += 1;
       lastError = item.reason;
@@ -1004,8 +1050,8 @@ async function findTokenPoolsUncached(chain, token, extraV4Keys = []) {
     throw lastError || new Error("Public RPC unavailable for DEX pool reads");
   }
   const priced = await Promise.all(found.map((pool) => enrichPool(chain, pool, token)));
-  priced.sort((a, b) => (b.liquidityUsd || 0) - (a.liquidityUsd || 0));
-  return priced;
+  const live = priced.filter((pool) => poolHasTradableLiquidity(pool) || Number(pool.liquidityUsd) > 0);
+  return rankDiscoveredPools(live.length ? live : priced);
 }
 
 export async function findTokenPools(chain, token, { extraV4Keys = [] } = {}) {
@@ -1036,11 +1082,13 @@ async function quoteUsd(chain, address) {
     const stable = cfg.stableSymbol || "USDC";
     if (stable !== "USDC") {
       const feed = await readChainlinkUsd(stable, chain === "base" ? "base" : "ethereum");
-      return feed?.priceUsd ?? null;
+      return feed?.priceUsd ?? 1;
     }
     const usdc = await readChainlinkUsd("USDC", chain === "base" ? "base" : "ethereum");
     return usdc?.priceUsd ?? 1;
   }
+  const knownStable = knownStableQuotes(chain).some((addr) => String(addr).toLowerCase() === lower);
+  if (knownStable) return 1;
   const meta = await readErc20Meta(chain, address).catch(() => null);
   if (meta?.symbol) {
     const feed = await readChainlinkUsd(meta.symbol, chain === "base" ? "base" : "ethereum");
@@ -1069,8 +1117,25 @@ async function enrichPool(chain, pool, queriedToken) {
     const ratio = Number(pool.sqrtPriceX96) / 2 ** 96;
     priceToken1PerToken0 = ratio * ratio * 10 ** (dec0 - dec1);
     const [usd0, usd1] = await Promise.all([quoteUsd(chain, pool.token0), quoteUsd(chain, pool.token1)]);
-    if (usd0 != null && usd1 != null && pool.liquidity > 0n) {
-      liquidityUsd = null;
+    if (pool.kind === "v3" && pool.pairAddress) {
+      const [bal0, bal1] = await Promise.all([
+        ethCall(chain, pool.token0, SELECTORS.balanceOf + encodeAddressArg(pool.pairAddress), CACHE_TTLS.dex).catch(() => "0x"),
+        ethCall(chain, pool.token1, SELECTORS.balanceOf + encodeAddressArg(pool.pairAddress), CACHE_TTLS.dex).catch(() => "0x"),
+      ]);
+      const r0 = Number(decodeUint(bal0, 0)) / 10 ** dec0;
+      const r1 = Number(decodeUint(bal1, 0)) / 10 ** dec1;
+      if (usd0 != null && usd1 != null) liquidityUsd = r0 * usd0 + r1 * usd1;
+      else if (usd0 != null) liquidityUsd = r0 * usd0 * 2;
+      else if (usd1 != null) liquidityUsd = r1 * usd1 * 2;
+    } else if (pool.liquidity > 0n) {
+      const sqrtP = Number(pool.sqrtPriceX96) / 2 ** 96;
+      if (sqrtP > 0) {
+        const r0 = Number(pool.liquidity) / sqrtP / 10 ** dec0;
+        const r1 = (Number(pool.liquidity) * sqrtP) / 10 ** dec1;
+        if (usd0 != null && usd1 != null) liquidityUsd = r0 * usd0 + r1 * usd1;
+        else if (usd0 != null) liquidityUsd = r0 * usd0 * 2;
+        else if (usd1 != null) liquidityUsd = r1 * usd1 * 2;
+      }
     }
   }
 
@@ -1099,6 +1164,10 @@ async function enrichPool(chain, pool, queriedToken) {
     fdv: null,
     marketCap: null,
     kind: pool.kind,
+    fee: pool.fee ?? null,
+    liquidity: pool.liquidity ?? null,
+    reserve0: pool.reserve0 ?? null,
+    reserve1: pool.reserve1 ?? null,
   };
 }
 

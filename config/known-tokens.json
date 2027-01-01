@@ -1,0 +1,283 @@
+{
+  "note": "Official stablecoins and canonical wrapped native tokens for supported chains. Every address is taken from the issuer or the chain's own documentation. No third-party token lists.",
+  "issuer_controls_note": "Issuer controls like these are normal for a regulated stablecoin.",
+  "tokens": {
+    "base": [
+      {
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "kind": "stablecoin",
+        "issuer": "Circle",
+        "source_url": "https://developers.circle.com/stablecoins/usdc-contract-addresses",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "EURC",
+        "name": "Euro Coin",
+        "address": "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42",
+        "kind": "stablecoin",
+        "issuer": "Circle",
+        "source_url": "https://developers.circle.com/stablecoins/eurc-contract-addresses",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "WETH",
+        "name": "Wrapped Ether",
+        "address": "0x4200000000000000000000000000000000000006",
+        "kind": "wrapped_native",
+        "issuer": "Base / OP Stack predeploy",
+        "source_url": "https://docs.base.org/specifications/reference/base-contracts",
+        "issuer_controls": []
+      }
+    ],
+    "ethereum": [
+      {
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+        "kind": "stablecoin",
+        "issuer": "Circle",
+        "source_url": "https://developers.circle.com/stablecoins/usdc-contract-addresses",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "EURC",
+        "name": "Euro Coin",
+        "address": "0x1aBaEA1f7C830bD89Acc67eC4af516284b1bC33c",
+        "kind": "stablecoin",
+        "issuer": "Circle",
+        "source_url": "https://developers.circle.com/stablecoins/eurc-contract-addresses",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "address": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+        "kind": "stablecoin",
+        "issuer": "Tether",
+        "source_url": "https://tether.to/en/supported-protocols/",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "USDG",
+        "name": "Global Dollar",
+        "address": "0xe343167631d89B6Ffc58B88d6b7fB0228795491D",
+        "kind": "stablecoin",
+        "issuer": "Paxos",
+        "source_url": "https://docs.paxos.com/guides/stablecoin/usdg/mainnet",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "WETH",
+        "name": "Wrapped Ether",
+        "address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+        "kind": "wrapped_native",
+        "issuer": "Canonical WETH9",
+        "source_url": "https://ethereum.org/wrapped-eth/",
+        "issuer_controls": []
+      }
+    ],
+    "bsc": [
+      {
+        "symbol": "WBNB",
+        "name": "Wrapped BNB",
+        "address": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+        "kind": "wrapped_native",
+        "issuer": "BNB Chain",
+        "source_url": "https://docs.bnbchain.org/bnb-smart-chain/benchmark/design-reference/",
+        "issuer_controls": []
+      }
+    ],
+    "arbitrum": [
+      {
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "address": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+        "kind": "stablecoin",
+        "issuer": "Circle",
+        "source_url": "https://developers.circle.com/stablecoins/usdc-contract-addresses",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "USDT0",
+        "name": "USDT0",
+        "address": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",
+        "kind": "stablecoin",
+        "issuer": "USDT0",
+        "source_url": "https://docs.usdt0.to/technical-documentation/deployments",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "USDG",
+        "name": "Global Dollar",
+        "address": "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+        "kind": "stablecoin",
+        "issuer": "Paxos",
+        "source_url": "https://docs.paxos.com/guides/stablecoin/usdg/mainnet",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "WETH",
+        "name": "Wrapped Ether",
+        "address": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+        "kind": "wrapped_native",
+        "issuer": "Arbitrum",
+        "source_url": "https://docs.arbitrum.io/build-decentralized-apps/reference/contract-addresses",
+        "issuer_controls": []
+      }
+    ],
+    "polygon": [
+      {
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "address": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+        "kind": "stablecoin",
+        "issuer": "Circle",
+        "source_url": "https://developers.circle.com/stablecoins/usdc-contract-addresses",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "USDT0",
+        "name": "USDT0",
+        "address": "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
+        "kind": "stablecoin",
+        "issuer": "USDT0",
+        "source_url": "https://docs.usdt0.to/technical-documentation/deployments",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "WETH",
+        "name": "PoS-WETH",
+        "address": "0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619",
+        "kind": "bridged",
+        "issuer": "Polygon PoS bridge",
+        "source_url": "https://docs.polygon.technology/pos/reference/mapped-tokens",
+        "issuer_controls": []
+      }
+    ],
+    "solana": [
+      {
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "kind": "stablecoin",
+        "issuer": "Circle",
+        "source_url": "https://developers.circle.com/stablecoins/usdc-contract-addresses",
+        "issuer_controls": ["blacklist", "pause", "mint", "freeze"]
+      },
+      {
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "address": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "kind": "stablecoin",
+        "issuer": "Tether",
+        "source_url": "https://tether.to/en/supported-protocols/",
+        "issuer_controls": ["blacklist", "pause", "mint", "freeze"]
+      },
+      {
+        "symbol": "USDG",
+        "name": "Global Dollar",
+        "address": "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH",
+        "kind": "stablecoin",
+        "issuer": "Paxos",
+        "source_url": "https://docs.paxos.com/guides/stablecoin/usdg/mainnet",
+        "issuer_controls": ["blacklist", "pause", "mint", "freeze"]
+      },
+      {
+        "symbol": "PYUSD",
+        "name": "PayPal USD",
+        "address": "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+        "kind": "stablecoin",
+        "issuer": "PayPal",
+        "source_url": "https://solana.com/developers/docs/payments/how-payments-work",
+        "issuer_controls": ["blacklist", "pause", "mint", "freeze"]
+      },
+      {
+        "symbol": "SOL",
+        "name": "Wrapped SOL",
+        "address": "So11111111111111111111111111111111111111112",
+        "kind": "wrapped_native",
+        "issuer": "Solana Token Program native mint",
+        "source_url": "https://solana.com/developers/docs/tokens/basics/sync-native",
+        "issuer_controls": []
+      }
+    ],
+    "robinhood": [
+      {
+        "symbol": "USDG",
+        "name": "Global Dollar",
+        "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "kind": "stablecoin",
+        "issuer": "Paxos",
+        "source_url": "https://docs.paxos.com/guides/stablecoin/usdg/mainnet",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "WETH",
+        "name": "Wrapped Ether",
+        "address": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+        "kind": "wrapped_native",
+        "issuer": "Robinhood Chain",
+        "source_url": "https://docs.robinhood.com/chain/contracts/",
+        "issuer_controls": ["upgradeable"]
+      }
+    ],
+    "ink": [
+      {
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "address": "0x2D270e6886d130D724215A266106e6832161EAEd",
+        "kind": "stablecoin",
+        "issuer": "Circle",
+        "source_url": "https://developers.circle.com/stablecoins/usdc-contract-addresses",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "EURC",
+        "name": "Euro Coin",
+        "address": "0x7956dB5b0e49d12CF9f1216BBb8f60e2D719A63f",
+        "kind": "stablecoin",
+        "issuer": "Circle",
+        "source_url": "https://developers.circle.com/stablecoins/eurc-contract-addresses",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "USDC.e",
+        "name": "Bridged USDC",
+        "address": "0xF1815bd50389c46847f0Bda824eC8da914045D14",
+        "kind": "bridged_stablecoin",
+        "issuer": "Ink standard bridge (not Circle-issued native USDC)",
+        "source_url": "https://docs.inkonchain.com/useful-information/ink-contracts",
+        "issuer_controls": ["upgradeable"]
+      },
+      {
+        "symbol": "USDT0",
+        "name": "USDT0",
+        "address": "0x0200C29006150606B650577BBE7B6248F58470c1",
+        "kind": "stablecoin",
+        "issuer": "USDT0",
+        "source_url": "https://docs.usdt0.to/technical-documentation/deployments",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "USDG",
+        "name": "Global Dollar",
+        "address": "0xe343167631d89B6Ffc58B88d6b7fB0228795491D",
+        "kind": "stablecoin",
+        "issuer": "Paxos",
+        "source_url": "https://docs.paxos.com/guides/stablecoin/usdg/mainnet",
+        "issuer_controls": ["blacklist", "pause", "upgradeable", "mint"]
+      },
+      {
+        "symbol": "WETH",
+        "name": "Wrapped Ether",
+        "address": "0x4200000000000000000000000000000000000006",
+        "kind": "wrapped_native",
+        "issuer": "Ink / OP Stack predeploy",
+        "source_url": "https://docs.inkonchain.com/useful-information/ink-contracts",
+        "issuer_controls": []
+      }
+    ]
+  }
+}

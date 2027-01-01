@@ -20,6 +20,11 @@ import { notCheckedSimulation, simulateTokenTrade } from "./trade-sim.mjs";
 import { inspectDeployerHistory, insufficientDeployer } from "./deployer.mjs";
 import { attachSchemaV2, inspectLpLockedOrBurned } from "./schema-v2.mjs";
 import { inspectLaunchpad, launchpadPublicFields } from "./launchpads.mjs";
+import {
+  ISSUER_CONTROLS_NOTE,
+  issuerControlsForKnownToken,
+  lookupKnownToken,
+} from "./known-tokens.mjs";
 
 export const SCREEN_NOTE = "Market data and automated on-chain screen only, not financial advice";
 export const VERDICT_DISCLAIMER =
@@ -117,9 +122,11 @@ async function loadLiquidity(chain, address, extraV4Keys = []) {
   return {
     poolCount: pools.length,
     totalLiquidityUsd: pools.length ? round(totalLiquidityUsd, 2) : null,
-    topPools: pools.slice(0, 5).map((pool) => ({
+    topPools: pools.slice(0, 8).map((pool) => ({
       pairAddress: pool.pairAddress,
       dexId: pool.dexId,
+      kind: pool.kind || null,
+      fee: pool.fee ?? null,
       priceUsd: pool.priceUsd,
       liquidityUsd: pool.liquidityUsd,
       baseToken: pool.baseToken,
@@ -127,6 +134,40 @@ async function loadLiquidity(chain, address, extraV4Keys = []) {
     })),
     source: "On-chain Uniswap/Aerodrome/PancakeSwap factory and pool reads",
   };
+}
+
+const ISSUER_WARNING_RE =
+  /mint selector|pause selector|blacklist selector|proxy pattern|Owner is still set|DELEGATECALL opcode/i;
+
+export function applyKnownTokenSafety(safety, known) {
+  if (!safety?.ok || !known) return safety;
+  const redFlags = (safety.redFlags || []).filter((flag) => /liquidity|bytecode|sell|buy|tax/i.test(flag));
+  const warnings = (safety.warnings || []).filter((flag) => !ISSUER_WARNING_RE.test(flag));
+  let riskLevel = "LOW";
+  let verdict = "PASS";
+  if (redFlags.length) {
+    riskLevel = "HIGH";
+    verdict = "SKIP";
+  } else if (warnings.length) {
+    riskLevel = "MEDIUM";
+    verdict = "CAUTION";
+  }
+  return { ...safety, redFlags, warnings, riskLevel, verdict };
+}
+
+function pickSimulationPool(liquidity) {
+  const pools = Array.isArray(liquidity?.topPools) ? liquidity.topPools : [];
+  return pools.find((pool) => pool?.kind === "v2" || pool?.kind === "v3" || /v2|v3/.test(String(pool?.dexId || ""))) || pools[0] || null;
+}
+
+export function shouldSkipThinRouterSimulation(liquidity, simulationPool) {
+  const deepest = liquidity?.topPools?.[0] || null;
+  if (!deepest || !simulationPool) return false;
+  if (deepest.kind !== "v4") return false;
+  if (simulationPool.kind === "v4") return false;
+  const deepLiq = Number(deepest.liquidityUsd) || 0;
+  const simLiq = Number(simulationPool.liquidityUsd) || 0;
+  return deepLiq >= LOW_LIQUIDITY_USD && simLiq < LOW_LIQUIDITY_USD;
 }
 
 function safetyFromInspection(inspection, pool) {
@@ -322,7 +363,7 @@ export function applySimulationToVerdict(verdict, simulation) {
   return { ...verdict, rating, reasons: reasons.slice(0, 16) };
 }
 
-export function buildVerdict({ chain, price, liquidity, safety, gas, simulation }) {
+export function buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken = null }) {
   const reasons = [];
   const sectionsOk = [price?.ok, liquidity?.ok, safety?.ok, gas?.ok].filter(Boolean).length;
 
@@ -395,8 +436,14 @@ export function buildVerdict({ chain, price, liquidity, safety, gas, simulation 
     liquidity.poolCount > 0 &&
     Number(liquidity.totalLiquidityUsd) > 0 &&
     Number(liquidity.totalLiquidityUsd) < LOW_LIQUIDITY_USD;
+  const issuerOnly =
+    Boolean(knownToken) &&
+    safety?.ok &&
+    !(safety.redFlags || []).length &&
+    (safety.verdict === "PASS" || safety.riskLevel === "LOW" || safety.riskLevel === "MEDIUM");
   const elevatedSignals =
     safety?.ok &&
+    !issuerOnly &&
     (safety.verdict === "CAUTION" ||
       safety.riskLevel === "MEDIUM" ||
       safety.proxy === true ||
@@ -413,7 +460,7 @@ export function buildVerdict({ chain, price, liquidity, safety, gas, simulation 
     rating = "INSUFFICIENT_DATA";
   } else if (elevatedSignals || lowLiquidity) {
     rating = "ELEVATED_RISK";
-  } else if (safety.verdict === "PASS" || safety.riskLevel === "LOW") {
+  } else if (safety.verdict === "PASS" || safety.riskLevel === "LOW" || issuerOnly) {
     rating = chain === "solana" || (liquidity?.ok && liquidity.poolCount > 0) ? "LOW_RISK" : "ELEVATED_RISK";
   } else {
     rating = "ELEVATED_RISK";
@@ -500,6 +547,7 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
   }
 
   const token = chain === "solana" ? addressRaw : addressRaw.toLowerCase();
+  const knownToken = lookupKnownToken(chain, token);
   const cacheKey = `pretrade:${chain}:${token}`;
   let body;
   try {
@@ -568,39 +616,58 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
         if (refreshed?.ok) liquidity = refreshed;
       }
       let safety = safetyRaw;
+      const deepestPool = liquidity?.ok ? liquidity.topPools?.[0] || null : null;
+      const simulationPool = liquidity?.ok ? pickSimulationPool(liquidity) : null;
       if (safety?.ok && safety.inspection) {
-        const pool = liquidity?.ok ? liquidity.topPools?.[0] || null : null;
-        safety = { ok: true, ...safetyFromInspection(safety.inspection, pool) };
+        safety = { ok: true, ...safetyFromInspection(safety.inspection, deepestPool) };
       } else if (safety?.inspection) {
         const { inspection, ...rest } = safety;
         safety = rest;
       }
-      const pairAddress = liquidity?.ok ? liquidity.topPools?.[0]?.pairAddress || null : null;
+      if (safety?.ok) safety = applyKnownTokenSafety(safety, knownToken);
+      const pairAddress = deepestPool?.pairAddress || null;
       const lpPromise = withDeadline(
         inspectLpLockedOrBurned({ chain, pairAddress, timeoutMs: Math.min(1200, sectionBudget()) }).catch(() => null),
         Math.min(1200, sectionBudget()),
         null
       );
       let simulation;
-      try {
-        simulation = await withDeadline(
-          simulateTokenTrade({
-            chain,
-            address: token,
-            pool: liquidity?.ok ? liquidity.topPools?.[0] || null : null,
-            timeoutMs: Math.min(1600, sectionBudget()),
-          }),
-          Math.min(1600, Math.max(200, remainingMs(deadlineMs))),
-          notCheckedSimulation("Buy/sell simulation was not checked: timed out.")
+      if (shouldSkipThinRouterSimulation(liquidity, simulationPool)) {
+        simulation = notCheckedSimulation(
+          "Buy/sell simulation was not checked: the deepest pool is Uniswap v4, and the remaining v2/v3 router pools are too thin to measure tax.",
+          simulationPool?.pairAddress || null
         );
-      } catch (err) {
-        simulation = notCheckedSimulation(`Buy/sell simulation was not checked: ${String(err?.message || err)}.`);
+      } else {
+        try {
+          simulation = await withDeadline(
+            simulateTokenTrade({
+              chain,
+              address: token,
+              pool: simulationPool,
+              timeoutMs: Math.min(1600, sectionBudget()),
+            }),
+            Math.min(1600, Math.max(200, remainingMs(deadlineMs))),
+            notCheckedSimulation("Buy/sell simulation was not checked: timed out.")
+          );
+        } catch (err) {
+          simulation = notCheckedSimulation(`Buy/sell simulation was not checked: ${String(err?.message || err)}.`);
+        }
       }
       let lpLockedOrBurned = await lpPromise;
       if (launchpad?.lp_locked_via_launchpad === true) lpLockedOrBurned = true;
       const checkedAt = new Date().toISOString();
-      const verdict = applyDeployerToVerdict(buildVerdict({ chain, price, liquidity, safety, gas, simulation }), deployer);
+      const verdict = applyDeployerToVerdict(
+        buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken }),
+        deployer
+      );
       const launchpadOut = launchpadPublicFields(launchpad);
+      const issuer_controls = knownToken ? issuerControlsForKnownToken(knownToken, safety) : [];
+      const issuerNote =
+        knownToken && issuer_controls.length
+          ? knownToken.kind === "stablecoin" || knownToken.kind === "bridged_stablecoin"
+            ? ISSUER_CONTROLS_NOTE
+            : "Issuer or chain controls are listed for information and do not by themselves raise the risk rating."
+          : null;
       return attachSchemaV2(
         {
           tool: "Pre-trade combo",
@@ -614,6 +681,9 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
           simulation,
           deployer,
           launchpad: launchpadOut,
+          known_token: Boolean(knownToken),
+          issuer_controls,
+          issuer_controls_note: issuerNote,
           screenSummary: buildScreenSummary({ chain, price, liquidity, safety, gas, simulation, deployer, launchpad: launchpadOut }),
           verdict,
           sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],

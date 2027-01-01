@@ -47,6 +47,7 @@ const RUNTIME_FILES = [
   "self-test-wallets.mjs",
   "suspicious-text.mjs",
   "stock-tokens.mjs",
+  "known-tokens.mjs",
   "ai-tool-manifest.mjs",
   "affiliation.mjs",
   "agent-card.mjs",
