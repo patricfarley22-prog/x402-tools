@@ -946,6 +946,12 @@ app.get("/.well-known/agent-registration.json", (_req, res) => {
   res.json(agentRegistrationFile({ publicBaseUrl: PUBLIC_BASE_URL }));
 });
 
+app.get("/register-agent", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.sendFile(new URL("./pages/register-agent.html", import.meta.url).pathname);
+});
+
 app.get("/terms.json", (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.set("Access-Control-Allow-Origin", "*");
