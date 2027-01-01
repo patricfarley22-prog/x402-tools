@@ -1,7 +1,7 @@
 # Outcome definitions
 
 Locked: 2027-01-01
-Commit: pending-lock
+Commit: 6ffc864edfc6b3cd86d61ee6b85c34133bb4cf2c
 
 These rules grade what happened to a token after a check. They are locked before any regrade and before any verdict change. Do not change a definition after looking at results.
 

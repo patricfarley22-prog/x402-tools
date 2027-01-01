@@ -7,7 +7,7 @@ describe("locked outcome definitions", () => {
     const text = fs.readFileSync(new URL("../docs/outcome-definitions.md", import.meta.url), "utf8");
     assert.match(text, /^# Outcome definitions/m);
     assert.match(text, /Locked: 2027-01-01/);
-    assert.match(text, /Commit: [0-9a-f]{7,40}|Commit: pending-lock/);
+    assert.match(text, /Commit: 6ffc864edfc6b3cd86d61ee6b85c34133bb4cf2c/);
     assert.match(text, /### RUG/);
     assert.match(text, /80% or more of the check-time liquidity is gone/);
     assert.match(text, /sell tax raised above 50%/);
