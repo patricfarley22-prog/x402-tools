@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {
   blockscoutBackupEnabled,
   funnelCoverage,
@@ -144,5 +145,26 @@ describe("repeat buyers and buckets", () => {
       }),
       "verification"
     );
+  });
+
+  it("never lists self-test wallets in repeat buyers or monitor labels", () => {
+    const selfTest = "0xe232a31052363e22737a057853cd3a38a1c5373e";
+    const buyers = buildRepeatBuyers(
+      [
+        { txHash: "0xa", logIndex: 0, from: selfTest, to: PAY_TO, value: "10000", block: 1, at: "2026-12-22T11:45:23.000Z" },
+        { txHash: "0xb", logIndex: 0, from: selfTest, to: PAY_TO, value: "20000", block: 2, at: "2026-12-22T11:45:26.000Z" },
+        { txHash: "0xc", logIndex: 0, from: OUTSIDE, to: PAY_TO, value: "2000", block: 3, at: "2026-12-27T13:10:56.000Z" },
+        { txHash: "0xd", logIndex: 0, from: OUTSIDE, to: PAY_TO, value: "10000", block: 4, at: "2026-12-28T13:10:56.000Z" },
+      ],
+      {
+        selfTestWallets: new Set([selfTest]),
+        verificationWallets: new Set(),
+      }
+    );
+    assert.equal(buyers.some((row) => String(row.wallet).includes("e232") || row.label === "monitor" && String(row.evidence || "").includes("29 payments")), false);
+    assert.equal(buyers.length, 1);
+    assert.equal(buyers[0].wallet, "0xeda6…d776");
+    const labels = JSON.parse(fs.readFileSync(new URL("../config/buyer-labels.json", import.meta.url), "utf8"));
+    assert.equal(Object.prototype.hasOwnProperty.call(labels.wallets, selfTest), false);
   });
 });
