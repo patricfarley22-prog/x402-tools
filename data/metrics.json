@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2027-01-01T19:53:14.200Z",
+  "generated_at": "2027-01-01T21:01:09.889Z",
   "total_verdicts": 74,
   "self_sampled_verdicts": 66,
   "dates_covered": {
@@ -30,7 +30,7 @@
       "high_risk": 14,
       "insufficient_data": 0,
       "high_risk_flagged": 14,
-      "high_risk_rugged_or_unsellable": 1,
+      "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 1,
       "self_sampled": 23,
       "dates_covered": {
@@ -58,7 +58,7 @@
     "none": {
       "total": 69,
       "high_risk_flagged": 38,
-      "high_risk_rugged_or_unsellable": 5,
+      "high_risk_rugged_or_unsellable": 4,
       "low_risk_misses": 6,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
@@ -104,18 +104,24 @@
   },
   "outcomes_24h": {
     "checked": 66,
+    "rug": 13,
+    "died": 0,
+    "alive": 12,
     "rugged": 13,
-    "ok": 29,
-    "unknown": 24,
-    "high_risk_checked": 22,
-    "high_risk_rugged": 5,
-    "high_risk_rug_rate": 0.2273,
+    "ok": 12,
+    "unknown": 41,
+    "high_risk_checked": 8,
+    "high_risk_rugged": 4,
+    "high_risk_rug_rate": 0.5,
     "low_risk_checked": 13,
     "low_risk_misses": 6,
     "low_risk_miss_rate": 0.4615
   },
   "outcomes_7d": {
     "checked": 0,
+    "rug": 0,
+    "died": 0,
+    "alive": 0,
     "rugged": 0,
     "ok": 0,
     "unknown": 0,
@@ -128,7 +134,7 @@
   },
   "misses": {
     "low_risk_later_rugged": 6,
-    "note": "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUGGED."
+    "note": "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUG. DIED is reported separately and is not a miss."
   },
   "example_cases": [
     {
@@ -168,9 +174,9 @@
       ],
       "timestamp": "2026-12-31T15:32:23.503Z",
       "source": "self_sampled",
-      "outcome_24h": "OK",
+      "outcome_24h": "UNKNOWN",
       "outcome_7d": null,
-      "what_happened_next": "OK",
+      "what_happened_next": "UNKNOWN",
       "explorer_url": "https://explorer.inkonchain.com/token/0x92e12dfe8e9e69ff9fb355357a8c5722f11f8d39"
     },
     {
@@ -229,9 +235,9 @@
       ],
       "timestamp": "2026-12-30T15:22:35.704Z",
       "source": "self_sampled",
-      "outcome_24h": "RUGGED",
+      "outcome_24h": "RUG",
       "outcome_7d": null,
-      "what_happened_next": "RUGGED",
+      "what_happened_next": "RUG",
       "explorer_url": "https://basescan.org/token/0x243594320df4c3822df496c4b1af672d6fdde02f"
     }
   ],

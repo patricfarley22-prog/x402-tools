@@ -11,7 +11,7 @@ import { EVM_CHAINS, normalizeTradeChain } from "./onchain.mjs";
 
 export const METRICS_SCHEMA_VERSION = "1.0";
 export const VERDICT_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
-export const OUTCOME_VALUES = ["RUGGED", "OK", "UNKNOWN"];
+export const OUTCOME_VALUES = ["RUG", "DIED", "ALIVE", "UNKNOWN"];
 export const VERDICT_SOURCES = ["self_sampled", "trial", "paid", "batch"];
 export const EXAMPLE_CASE_LIMIT = 5;
 export const SMALL_SAMPLE_THRESHOLD = 30;
@@ -57,6 +57,7 @@ const FORBIDDEN_RECORD_KEYS = [
 ];
 
 function finiteNumber(value) {
+  if (value == null || value === "") return null;
   const n = typeof value === "number" ? value : Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -390,6 +391,9 @@ export function selectExampleCases(records, { now = new Date(), limit = EXAMPLE_
 function emptyOutcomeBucket() {
   return {
     checked: 0,
+    rug: 0,
+    died: 0,
+    alive: 0,
     rugged: 0,
     ok: 0,
     unknown: 0,
@@ -411,17 +415,22 @@ function applyOutcome(bucket, record, field) {
   const outcome = record[field];
   if (!OUTCOME_VALUES.includes(outcome)) return false;
   bucket.checked += 1;
-  if (outcome === "RUGGED") bucket.rugged += 1;
-  else if (outcome === "OK") bucket.ok += 1;
-  else bucket.unknown += 1;
+  if (outcome === "RUG") {
+    bucket.rug += 1;
+    bucket.rugged += 1;
+  } else if (outcome === "DIED") bucket.died += 1;
+  else if (outcome === "ALIVE") {
+    bucket.alive += 1;
+    bucket.ok += 1;
+  } else bucket.unknown += 1;
 
-  if (record.verdict === "HIGH_RISK" && (outcome === "RUGGED" || outcome === "OK")) {
+  if (record.verdict === "HIGH_RISK" && (outcome === "RUG" || outcome === "DIED" || outcome === "ALIVE")) {
     bucket.high_risk_checked += 1;
-    if (outcome === "RUGGED") bucket.high_risk_rugged += 1;
+    if (outcome === "RUG") bucket.high_risk_rugged += 1;
   }
-  if (record.verdict === "LOW_RISK" && (outcome === "RUGGED" || outcome === "OK")) {
+  if (record.verdict === "LOW_RISK" && (outcome === "RUG" || outcome === "DIED" || outcome === "ALIVE")) {
     bucket.low_risk_checked += 1;
-    if (outcome === "RUGGED") bucket.low_risk_misses += 1;
+    if (outcome === "RUG") bucket.low_risk_misses += 1;
   }
   return true;
 }
@@ -474,11 +483,11 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
     by_verdict[record.verdict] += 1;
 
     const later = resolvedOutcome(record);
-    if (record.verdict === "HIGH_RISK" && later === "RUGGED") {
+    if (record.verdict === "HIGH_RISK" && later === "RUG") {
       by_chain[chain].high_risk_rugged_or_unsellable += 1;
       by_launchpad[launchpad].high_risk_rugged_or_unsellable += 1;
     }
-    if (record.verdict === "LOW_RISK" && later === "RUGGED") {
+    if (record.verdict === "LOW_RISK" && later === "RUG") {
       by_chain[chain].low_risk_misses += 1;
       by_launchpad[launchpad].low_risk_misses += 1;
       misses += 1;
@@ -509,7 +518,7 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
     outcomes_7d,
     misses: {
       low_risk_later_rugged: misses,
-      note: "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUGGED.",
+      note: "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUG. DIED is reported separately and is not a miss.",
     },
     example_cases: selectExampleCases(cleanRecords, { now }),
     sample_size,
@@ -555,9 +564,10 @@ function outcomeTable(title, bucket) {
     <table>
       <tbody>
         <tr><th>Checked</th><td>${bucket.checked}</td></tr>
-        <tr><th>Rugged</th><td>${bucket.rugged}</td></tr>
-        <tr><th>OK</th><td>${bucket.ok}</td></tr>
-        <tr><th>Unknown</th><td>${bucket.unknown}</td></tr>
+        <tr><th>RUG</th><td>${bucket.rug ?? bucket.rugged}</td></tr>
+        <tr><th>DIED</th><td>${bucket.died ?? 0}</td></tr>
+        <tr><th>ALIVE</th><td>${bucket.alive ?? bucket.ok}</td></tr>
+        <tr><th>UNKNOWN</th><td>${bucket.unknown}</td></tr>
         <tr><th>HIGH_RISK checked</th><td>${bucket.high_risk_checked}</td></tr>
         <tr><th>HIGH_RISK rugged</th><td>${bucket.high_risk_rugged}</td></tr>
         <tr><th>HIGH_RISK rug rate</th><td>${escapeHtml(formatRate(bucket.high_risk_rug_rate))}</td></tr>
@@ -686,7 +696,7 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
     </table>
 
     <h2>Outcomes</h2>
-    <p>HIGH_RISK rug rate is rugged HIGH_RISK verdicts divided by HIGH_RISK verdicts that later resolved RUGGED or OK. LOW_RISK misses are LOW_RISK verdicts that later resolved RUGGED.</p>
+    <p>HIGH_RISK rug rate is HIGH_RISK verdicts that later resolved RUG, divided by HIGH_RISK verdicts that later resolved RUG, DIED, or ALIVE. LOW_RISK misses are LOW_RISK verdicts that later resolved RUG. DIED is a separate bucket and is not a miss.</p>
     ${outcomeTable("24 hour outcomes", data.outcomes_24h)}
     ${outcomeTable("7 day outcomes", data.outcomes_7d)}
 
@@ -697,9 +707,11 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
       <li>Logs omit IP addresses, payer wallets, auth headers, and secrets.</li>
       <li>A scheduled GitHub Action snapshots runtime rows into <code>data/verdicts.jsonl</code> because Render free-tier disk is ephemeral.</li>
       <li>After 24 hours and 7 days, the checker re-reads public JSON-RPC, Chainlink feeds, and DEX pool contracts, including Robinhood Chain and Ink.</li>
-      <li><code>RUGGED</code> if verified LP dropped at least 90% versus baseline liquidity, or a read-only sell simulation fails, or verified USD price dropped at least 95% versus baseline price.</li>
-      <li><code>OK</code> if those on-chain checks succeeded and no rug condition triggered.</li>
-      <li><code>UNKNOWN</code> if the public RPC failed or the baseline was not comparable.</li>
+      <li>Locked rules are in <code>docs/outcome-definitions.md</code>.</li>
+      <li><code>RUG</code> if 80% or more of check-time liquidity is gone, or selling becomes impossible, or the deployer or top linked wallets sell 30% or more of supply in the window.</li>
+      <li><code>DIED</code> if price fell 80% or more, liquidity stayed, and selling still worked.</li>
+      <li><code>ALIVE</code> for every other resolved case.</li>
+      <li><code>UNKNOWN</code> if the needed readings are missing. Missing data is never <code>RUG</code>.</li>
     </ul>
     <p>Machine-readable metrics: <a href="${escapeHtml(base)}/metrics.json">${escapeHtml(base)}/metrics.json</a></p>
     <p>Committed verdict log: <a href="https://github.com/patricfarley22-prog/x402-tools/blob/main/data/verdicts.jsonl">data/verdicts.jsonl</a></p>
@@ -715,6 +727,8 @@ export function classifyOutcome({
   current_price_usd,
   current_liquidity_usd,
   current_can_sell,
+  current_sell_tax,
+  deployer_sold_supply_pct,
   rpcFailed = false,
 } = {}) {
   if (rpcFailed) return "UNKNOWN";
@@ -723,13 +737,20 @@ export function classifyOutcome({
   const currentLiq = finiteNumber(current_liquidity_usd);
   const baselinePrice = finiteNumber(baseline_price_usd);
   const currentPrice = finiteNumber(current_price_usd);
+  const sellTax = finiteNumber(current_sell_tax);
+  const soldPct = finiteNumber(deployer_sold_supply_pct);
   const lpComparable = baselineLiq != null && baselineLiq > 0 && currentLiq != null;
   const priceComparable = baselinePrice != null && baselinePrice > 0 && currentPrice != null;
+  const sellKnown = typeof current_can_sell === "boolean";
 
-  if (lpComparable && currentLiq <= baselineLiq * 0.1) return "RUGGED";
-  if (current_can_sell === false) return "RUGGED";
-  if (priceComparable && currentPrice <= baselinePrice * 0.05) return "RUGGED";
+  if (lpComparable && currentLiq <= baselineLiq * 0.2) return "RUG";
+  if (current_can_sell === false) return "RUG";
+  if (sellTax != null && sellTax > 50) return "RUG";
+  if (soldPct != null && soldPct >= 30) return "RUG";
 
-  if (!lpComparable && !priceComparable) return "UNKNOWN";
-  return "OK";
+  if (!priceComparable || !lpComparable || !sellKnown) return "UNKNOWN";
+
+  const liquidityStayed = currentLiq > baselineLiq * 0.2;
+  if (currentPrice <= baselinePrice * 0.2 && liquidityStayed && current_can_sell === true) return "DIED";
+  return "ALIVE";
 }

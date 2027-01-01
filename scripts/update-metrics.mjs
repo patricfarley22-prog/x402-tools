@@ -15,7 +15,7 @@ import {
   serializeJsonl,
   writeFileAtomic,
 } from "../metrics.mjs";
-import { findTokenPools, normalizeTradeChain, priceTokenOnChain, readChainlinkUsd } from "../onchain.mjs";
+import { findTokenPoolDiscovery, normalizeTradeChain, priceTokenOnChain, readChainlinkUsd } from "../onchain.mjs";
 import { simulateTokenTrade } from "../trade-sim.mjs";
 
 export const DEFAULT_METRICS_SOURCE_URL = "https://x402-tools.onrender.com/metrics/verdicts.jsonl";
@@ -81,6 +81,7 @@ export async function readCurrentOnchainState(record, deps = {}) {
     let current_price_usd = null;
     let current_liquidity_usd = null;
     let current_can_sell = null;
+    let current_sell_tax = null;
     let pools = [];
 
     if (typeof priceFn === "function") {
@@ -103,8 +104,13 @@ export async function readCurrentOnchainState(record, deps = {}) {
         current_liquidity_usd = liq;
       }
     } else {
-      pools = await findTokenPools(chain, address);
-      current_liquidity_usd = deepestLiquidityUsd(pools);
+      const discovery = await findTokenPoolDiscovery(chain, address);
+      if (discovery?.complete === false) {
+        current_liquidity_usd = null;
+      } else {
+        pools = discovery?.pools || [];
+        current_liquidity_usd = deepestLiquidityUsd(pools);
+      }
     }
 
     if (typeof sellFn === "function") {
@@ -117,6 +123,7 @@ export async function readCurrentOnchainState(record, deps = {}) {
         timeoutMs: 5500,
       });
       current_can_sell = simulation?.status === "checked" && typeof simulation.can_sell === "boolean" ? simulation.can_sell : null;
+      current_sell_tax = simulation?.status === "checked" ? simulation.sell_tax ?? simulation.sellTax ?? null : null;
     }
 
     const anyRead = current_price_usd != null || current_liquidity_usd != null || typeof current_can_sell === "boolean";
@@ -125,6 +132,7 @@ export async function readCurrentOnchainState(record, deps = {}) {
       current_price_usd,
       current_liquidity_usd,
       current_can_sell,
+      current_sell_tax,
     };
   } catch {
     return {
@@ -158,6 +166,8 @@ export async function resolveRecordOutcomes(record, { now = new Date(), deps = {
     current_price_usd: state.current_price_usd,
     current_liquidity_usd: state.current_liquidity_usd,
     current_can_sell: state.current_can_sell,
+    current_sell_tax: state.current_sell_tax,
+    deployer_sold_supply_pct: state.deployer_sold_supply_pct,
     rpcFailed: state.rpcFailed,
   });
 

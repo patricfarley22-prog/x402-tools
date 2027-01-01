@@ -377,8 +377,8 @@ describe("metrics by_chain tracking", () => {
         sellFn: async () => true,
       },
     });
-    assert.equal(resolved.outcome_24h, "OK");
-    assert.equal(resolved.outcome_7d, "OK");
+    assert.equal(resolved.outcome_24h, "ALIVE");
+    assert.equal(resolved.outcome_7d, "ALIVE");
   });
 });
 

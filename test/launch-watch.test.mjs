@@ -109,7 +109,7 @@ describe("outcome resolution and proof metrics", () => {
         sellFn: async () => false,
       },
     });
-    assert.equal(resolved.outcome_24h, "RUGGED");
+    assert.equal(resolved.outcome_24h, "RUG");
     assert.equal(resolved.source, "self_sampled");
   });
 
@@ -122,7 +122,7 @@ describe("outcome resolution and proof metrics", () => {
         verdict: "HIGH_RISK",
         reason_codes: ["HONEYPOT_SELL_FAILED"],
         timestamp: "2026-12-20T00:00:00.000Z",
-        outcome_24h: "RUGGED",
+        outcome_24h: "RUG",
         source: "self_sampled",
         launchpad: "sentry",
         name: "Ink Sample",
@@ -135,7 +135,7 @@ describe("outcome resolution and proof metrics", () => {
         verdict: "LOW_RISK",
         reason_codes: [],
         timestamp: "2026-12-21T00:00:00.000Z",
-        outcome_24h: "RUGGED",
+        outcome_24h: "RUG",
         source: "self_sampled",
         launchpad: "pons",
         symbol: "HOOD",
