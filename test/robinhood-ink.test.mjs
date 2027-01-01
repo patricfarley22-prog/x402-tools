@@ -238,7 +238,7 @@ describe("RPC fallback", () => {
     try {
       const result = await evmRpc("ink", "eth_blockNumber", [], { ttlMs: 1, timeoutMs: 1000 });
       assert.equal(result, "0xdef");
-      assert.equal(seen.includes("https://rpc-qnd.inkonchain.com") || seen.includes("https://ink.drpc.org"), true);
+      assert.equal(seen.includes("https://rpc-ten.inkonchain.com") || seen.includes("https://ink.drpc.org"), true);
     } finally {
       globalThis.fetch = originalFetch;
     }

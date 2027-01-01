@@ -21,12 +21,12 @@ This note records the outside sources `x402-tools` calls, as checked on 26 Decem
    - On 26 December 2026 the URL returned HTTP 401 `API key disabled`.
    - This release switches the default Polygon RPC to `https://polygon.drpc.org`, which [Polygon RPC docs](https://docs.polygon.technology/pos/reference/rpc-endpoints) list as a public endpoint.
 
-4. **`https://cloudflare-eth.com`**
-   - Still the default Ethereum RPC, with `1rpc.io` and `eth.drpc.org` fallbacks.
-   - [Cloudflare's migration guide](https://developers.cloudflare.com/web3/reference/migration-guide/) says legacy `cloudflare-eth.com` hostnames are being deprecated. A 26 December 2026 `eth_blockNumber` call still returned a block number. Treat this endpoint as unstable.
+4. **`https://eth.drpc.org`**
+   - Default Ethereum RPC after `cloudflare-eth.com` was removed. [Cloudflare's migration guide](https://developers.cloudflare.com/web3/reference/migration-guide/) says the legacy hostname is being deprecated.
+   - Second healthy Ethereum fallback is `https://rpc.flashbots.net`.
 
 5. **`https://1rpc.io/...`**
-   - Used as a fallback RPC. [1RPC pricing](https://www.1rpc.io/) lists the public plan at 200 requests/day. That quota is too small for a busy fallback. A 26 December 2026 call from this environment also returned a plan usage-limit error on `1rpc.io/base` during an earlier scan.
+   - Last-resort fallback only. [1RPC pricing](https://www.1rpc.io/) lists the public plan at 200 requests/day. That quota is too small for a busy fallback.
 
 6. **Public chain RPCs in general**
    - Base, Solana, Robinhood Chain, Arbitrum, and Ink public endpoints are documented as free and rate-limited, and several of those docs say they are not for production traffic. The service uses them because the budget is $0, with fallbacks and short caches.
@@ -49,8 +49,9 @@ Chainlink prices are read from on-chain aggregator contracts through the public 
 | `https://base.drpc.org` | Base RPC fallback | Same RPC cache | dRPC free public node | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting) |
 | `https://1rpc.io/base` | Base RPC fallback | Same RPC cache | Public plan listed at 200 requests/day | [1RPC](https://www.1rpc.io/), [1RPC terms](https://www.1rpc.io/tou) |
 | `https://base.blockscout.com/api/v2/addresses/.../token-transfers` | `/stats` paying-wallet transfers | 5 minute cache; JSON-RPC fallback | Review needed: Base API paid-plan docs vs public explorer host | [Blockscout Base API](https://docs.blockscout.com/base-api), [API terms](https://dev.blockscout.com/terms-and-conditions) |
-| `https://cloudflare-eth.com` | Ethereum JSON-RPC and Chainlink reads | Short RPC cache, hedged fallback | Review needed: legacy hostname deprecation | [Cloudflare migration guide](https://developers.cloudflare.com/web3/reference/migration-guide/) |
-| `https://1rpc.io/eth` | Ethereum RPC fallback | Same RPC cache | Public plan listed at 200 requests/day | [1RPC](https://www.1rpc.io/) |
+| `https://eth.drpc.org` | Ethereum JSON-RPC and Chainlink reads | Short RPC cache, hedged fallback | dRPC free public node | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting) |
+| `https://rpc.flashbots.net` | Ethereum RPC fallback | Same RPC cache | Public Flashbots Protect RPC | [Flashbots docs](https://docs.flashbots.net/) |
+| `https://1rpc.io/eth` | Ethereum last-resort RPC | Same RPC cache | Public plan listed at 200 requests/day | [1RPC](https://www.1rpc.io/) |
 | `https://eth.drpc.org` | Ethereum RPC fallback | Same RPC cache | dRPC free public node | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting) |
 | `https://bsc-dataseed.bnbchain.org` | BNB Chain JSON-RPC | Short RPC cache, hedged fallback | Official public endpoint, 10K requests / 5 min; `eth_getLogs` disabled on listed mainnet endpoints | [BNB Chain JSON-RPC](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/) |
 | `https://bsc.drpc.org` | BNB Chain RPC fallback | Same RPC cache | dRPC free public node | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting) |
@@ -61,10 +62,10 @@ Chainlink prices are read from on-chain aggregator contracts through the public 
 | `https://polygon.drpc.org` | Polygon JSON-RPC default | Short RPC cache, hedged fallback | Listed by Polygon as a public RPC; dRPC free-tier limits apply | [Polygon RPC endpoints](https://docs.polygon.technology/pos/reference/rpc-endpoints) |
 | `https://1rpc.io/matic` | Polygon RPC fallback | Same RPC cache | Public plan listed at 200 requests/day | [1RPC](https://www.1rpc.io/) |
 | `https://rpc-gel.inkonchain.com` | Ink JSON-RPC | Short RPC cache, hedged fallback | Official public endpoint | [Ink network information](https://docs.inkonchain.com/general/network-information) |
-| `https://rpc-qnd.inkonchain.com` | Ink RPC fallback | Same RPC cache | Official public endpoint | [Ink RPC](https://docs.inkonchain.com/tools/rpc) |
+| `https://rpc-ten.inkonchain.com` | Ink RPC fallback | Same RPC cache | Official public Tenderly endpoint listed by Ink docs | [Ink RPC](https://docs.inkonchain.com/tools/rpc) |
 | `https://ink.drpc.org` | Ink RPC fallback | Same RPC cache | Listed by Ink docs; dRPC free-tier limits apply | [Ink RPC](https://docs.inkonchain.com/tools/rpc) |
 | `https://api.mainnet-beta.solana.com` | Solana JSON-RPC | Short RPC cache, hedged fallback | Official public endpoint, rate-limited, docs say not for production | [Solana clusters](https://solana.com/developers/docs/references/clusters) |
-| `https://solana.drpc.org` | Solana RPC fallback | Same RPC cache | dRPC free public node; a November 2026 third-party probe reported HTTP 400 on this host | [dRPC rate limiting](https://drpc.org/docs/howitworks/ratelimiting) |
+| `https://solana-mainnet.gateway.tatum.io` | Solana RPC fallback | Same RPC cache | Public gateway that answered getSlot without a key during this check | [Solana clusters](https://solana.com/developers/docs/references/clusters) |
 | Chainlink aggregator contracts | USD prices via `eth_call` on public RPC | Price cache 60s | On-chain public reads, not a separate HTTP API | [Chainlink data feeds](https://docs.chain.link/data-feeds) |
 | `https://api.cdp.coinbase.com/platform/v2/x402` | CDP facilitator verify/settle when CDP credentials are set | Called only on paid settlement | Documented CDP API; requires CDP credentials | [CDP facilitator](https://docs.cdp.coinbase.com/x402/seller/facilitator), [CDP terms](https://www.coinbase.com/legal/developer-platform/terms-of-service) |
 | `https://api.cdp.coinbase.com/platform/v2/x402/discovery/merchant` | `/bazaar-status` CDP listing lookup | Short cache | Public discovery endpoint used by `/bazaar-status` | [CDP terms](https://www.coinbase.com/legal/developer-platform/terms-of-service) |

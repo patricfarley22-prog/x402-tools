@@ -113,6 +113,18 @@ import {
 import { insufficientPreTradeBody } from "./pretrade.mjs";
 import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
+import { runAsUnpaid, trialAbuseGuard } from "./rpc-budget.mjs";
+import {
+  createPaymentReplayGuard,
+  paymentReplayKeyFromRequest,
+  settlementHeaderPresent,
+  wrapFacilitatorWithPaymentGuard,
+} from "./payment-guard.mjs";
+import {
+  buildReconciliationSnapshot,
+  createAnswerLedger,
+  paidAnswerCounterMiddleware,
+} from "./payment-reconciliation.mjs";
 
 // ---------------- Settings (Base mainnet USDC) ----------------
 const PORT = Number(process.env.PORT) || 4021;
@@ -816,8 +828,12 @@ if (major < 18) {
 }
 
 const payTo = await getPayToAddress();
-const facilitatorClients = await buildFacilitatorClients();
+const paymentReplayGuard = createPaymentReplayGuard();
+const facilitatorClients = (await buildFacilitatorClients()).map((client) =>
+  wrapFacilitatorWithPaymentGuard(client, paymentReplayGuard)
+);
 const settlingFacilitator = createFallbackFacilitator(facilitatorClients);
+const answerLedger = createAnswerLedger();
 const app = express();
 app.set("trust proxy", 1);
 const funnelStats = createFunnelStats();
@@ -979,6 +995,8 @@ async function sendStatusJson(_req, res) {
     await buildStatusSnapshot({
       stats: funnelStats,
       version: PACKAGE_JSON.version,
+      paymentReconciliation: buildReconciliationSnapshot({ ledger: answerLedger }),
+      trialGuard: trialAbuseGuard.snapshot(),
     })
   );
 }
@@ -991,6 +1009,8 @@ app.get("/status", async (req, res) => {
   const snapshot = await buildStatusSnapshot({
     stats: funnelStats,
     version: PACKAGE_JSON.version,
+    paymentReconciliation: buildReconciliationSnapshot({ ledger: answerLedger }),
+    trialGuard: trialAbuseGuard.snapshot(),
   });
   const accept = String(req.headers.accept || "").toLowerCase();
   if (String(req.query?.format || "").toLowerCase() === "json" || /(?:^|,)\s*application\/json\s*(?:;|,|$)/.test(accept)) {
@@ -1155,9 +1175,21 @@ app.use(async (req, res, next) => {
     next();
     return;
   }
+  const abuse = trialAbuseGuard.beginTrial();
+  if (!abuse.allowed) {
+    res.status(429).json({
+      error: "Trial capacity reached",
+      message:
+        abuse.reason === "concurrency"
+          ? "Too many free trial checks are running. Retry shortly, or pay for GET /pre-trade."
+          : "The free trial daily budget is exhausted. Pay for GET /pre-trade, or retry after the next UTC midnight.",
+      trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
+    });
+    return;
+  }
   recordTrialUser(funnelStats, ip);
   try {
-    const { status, body } = await withBudget(() => preTradeCheck(req.query));
+    const { status, body } = await runAsUnpaid(() => withBudget(() => preTradeCheck(req.query)));
     sendPreTradeResult(res, status, {
       ...body,
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
@@ -1173,6 +1205,8 @@ app.use(async (req, res, next) => {
       trial: { remaining: quota.remaining, limit: quota.limit, resetUtc: quota.resetUtc },
       paid_check_includes: PAID_CHECK_INCLUDES,
     });
+  } finally {
+    trialAbuseGuard.endTrial();
   }
 });
 
@@ -1209,12 +1243,24 @@ const x402Paywall = paymentMiddleware(
   );
 
 app.use((req, res, next) => {
+  if (req.method === "GET" && !req.x402V1Settled) {
+    const key = paymentReplayKeyFromRequest(req);
+    if (key && (paymentReplayGuard.isSettled(key) || paymentReplayGuard.isInflight(key))) {
+      res.status(402).json({
+        error: "Payment required",
+        message: "This payment payload was already used or is still settling. No paid data was returned.",
+      });
+      return;
+    }
+  }
   if (req.x402V1Settled) {
     next();
     return;
   }
   return x402Paywall(req, res, next);
 });
+
+app.use(paidAnswerCounterMiddleware(answerLedger));
 
 function sendHandlerError(res, e, fallback) {
   const timedOut = e && (e.code === "BUDGET" || e.name === "TimeoutError" || e.name === "AbortError");

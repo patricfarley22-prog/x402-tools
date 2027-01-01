@@ -1,6 +1,7 @@
 data/*.jsonl
 data/verdicts-runtime.jsonl
 data/funnel.json
+data/payment-reconciliation.json
 examples/
 test/
 docs/

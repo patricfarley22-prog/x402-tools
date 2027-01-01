@@ -17,7 +17,7 @@ describe("data source inventory", () => {
     assert.match(text, /at most once per 24 hours/);
     assert.match(text, /base\.blockscout\.com/);
     assert.match(text, /polygon-rpc\.com/);
-    assert.match(text, /cloudflare-eth\.com/);
+    assert.match(text, /eth\.drpc\.org/);
     assert.match(text, /1rpc\.io/);
     assert.equal(text.includes("SAFE"), false);
   });

@@ -32,6 +32,7 @@ let cdpServer;
 let rpcServer;
 const facilitatorHits = { cdp: [], payai: [] };
 let cdpMode = "ok";
+let payaiMode = "ok";
 
 function decodePaymentRequired(header) {
   return JSON.parse(Buffer.from(header, "base64").toString("utf8"));
@@ -74,6 +75,13 @@ function startFacilitator({ port, name, modeRef }) {
       return;
     }
     if (url.pathname === "/settle") {
+      if (mode === "settle-fail") {
+        json(res, 200, { success: false, errorReason: "settle_failed" });
+        return;
+      }
+      if (mode === "settle-timeout") {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
       json(res, 200, {
         success: true,
         payer: "0x1111111111111111111111111111111111111111",
@@ -112,7 +120,13 @@ async function waitForReady(base) {
   throw new Error(`server did not start at ${base}`);
 }
 
-function v1Header() {
+let nonceCounter = 1;
+function nextNonce() {
+  nonceCounter += 1;
+  return "0x" + nonceCounter.toString(16).padStart(64, "0");
+}
+
+function v1Header(nonce = nextNonce()) {
   return encodePaymentHeader({
     x402Version: 1,
     scheme: "exact",
@@ -125,13 +139,13 @@ function v1Header() {
         value: "2000",
         validAfter: "0",
         validBefore: "1999999999",
-        nonce: "0x" + "22".repeat(32),
+        nonce,
       },
     },
   });
 }
 
-function v2Header(accepted) {
+function v2Header(accepted, nonce = nextNonce()) {
   return encodePaymentHeader({
     x402Version: 2,
     accepted,
@@ -143,7 +157,7 @@ function v2Header(accepted) {
         value: accepted.amount || accepted.maxAmountRequired || "2000",
         validAfter: "0",
         validBefore: "1999999999",
-        nonce: "0x" + "22".repeat(32),
+        nonce,
       },
     },
   });
@@ -235,7 +249,7 @@ describe("x402 v1/v2 helpers", () => {
 
 describe("HTTP x402 v1/v2 settlement and 402 messages", () => {
   before(async () => {
-    payaiServer = await startFacilitator({ port: PAYAI_PORT, name: "payai", modeRef: () => "ok" });
+    payaiServer = await startFacilitator({ port: PAYAI_PORT, name: "payai", modeRef: () => payaiMode });
     cdpServer = await startFacilitator({ port: CDP_PORT, name: "cdp", modeRef: () => cdpMode });
     appChild = spawn(process.execPath, ["server.mjs"], {
       cwd: ROOT.pathname,
@@ -246,6 +260,7 @@ describe("HTTP x402 v1/v2 settlement and 402 messages", () => {
         CDP_API_KEY_SECRET: "cdp-test-secret",
         CDP_FACILITATOR_URL: `http://127.0.0.1:${CDP_PORT}`,
         PAYAI_FACILITATOR_URL: `http://127.0.0.1:${PAYAI_PORT}`,
+        X402_SETTLE_TIMEOUT_MS: "400",
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -364,6 +379,51 @@ describe("HTTP x402 v1/v2 settlement and 402 messages", () => {
     const payload = JSON.parse(body.result.content[0].text);
     assert.equal(payload.ok, true);
     assert.equal(payload.paid, true);
+  });
+
+  it("returns no paid data when settle fails", async () => {
+    cdpMode = "settle-fail";
+    payaiMode = "settle-fail";
+    const required = await unpaidGas();
+    const res = await fetch(`${BASE}/gas?chain=base`, {
+      headers: { "PAYMENT-SIGNATURE": v2Header(required.accepts[0]) },
+    });
+    const text = await res.text();
+    assert.notEqual(res.status, 200);
+    assert.equal(text.includes("gasPriceGwei") || text.includes("gasPriceWei"), false);
+    cdpMode = "ok";
+    payaiMode = "ok";
+  });
+
+  it("returns no paid data when settle times out", async () => {
+    cdpMode = "settle-timeout";
+    payaiMode = "settle-timeout";
+    const required = await unpaidGas();
+    const res = await fetch(`${BASE}/gas?chain=base`, {
+      headers: { "PAYMENT-SIGNATURE": v2Header(required.accepts[0]) },
+    });
+    const text = await res.text();
+    assert.notEqual(res.status, 200);
+    assert.equal(text.includes("gasPriceGwei") || text.includes("gasPriceWei"), false);
+    cdpMode = "ok";
+    payaiMode = "ok";
+  });
+
+  it("rejects a replayed payment without returning paid data", async () => {
+    cdpMode = "ok";
+    const required = await unpaidGas();
+    const header = v2Header(required.accepts[0]);
+    const first = await fetch(`${BASE}/gas?chain=base`, {
+      headers: { "PAYMENT-SIGNATURE": header },
+    });
+    assert.equal(first.status, 200, await first.clone().text());
+    const replay = await fetch(`${BASE}/gas?chain=base`, {
+      headers: { "PAYMENT-SIGNATURE": header },
+    });
+    const text = await replay.text();
+    assert.equal(replay.status, 402);
+    assert.equal(text.includes("gasPriceGwei") || text.includes("gasPriceWei"), false);
+    assert.match(text, /already used|still settling|Payment required/i);
   });
 });
 

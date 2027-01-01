@@ -3,6 +3,7 @@
 import { encodeAbiParameters, keccak256 } from "viem";
 import { CACHE_TTLS, cachedCompute, cachedJson } from "./cache.mjs";
 import { knownStableQuotes } from "./known-tokens.mjs";
+import { trialAbuseGuard } from "./rpc-budget.mjs";
 
 export const RPC_TIMEOUT_MS = 4_000;
 export const RPC_HEDGE_MS = 450;
@@ -78,6 +79,7 @@ export const EVM_CHAINS = {
       "https://base.drpc.org",
       "https://1rpc.io/base",
     ]),
+    rpcLastResort: ["https://1rpc.io/base"],
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     wrapped: "0x4200000000000000000000000000000000000006",
@@ -90,12 +92,13 @@ export const EVM_CHAINS = {
   },
   ethereum: {
     id: 1,
-    rpc: envRpc("ETH_RPC_URL", "https://cloudflare-eth.com"),
+    rpc: envRpc("ETH_RPC_URL", "https://eth.drpc.org"),
     rpcFallbacks: envRpcFallbacks("ETH_RPC_FALLBACKS", [
-      "https://cloudflare-eth.com",
-      "https://1rpc.io/eth",
       "https://eth.drpc.org",
+      "https://rpc.flashbots.net",
+      "https://1rpc.io/eth",
     ]),
+    rpcLastResort: ["https://1rpc.io/eth"],
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     wrapped: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
@@ -113,6 +116,7 @@ export const EVM_CHAINS = {
       "https://bsc.drpc.org",
       "https://1rpc.io/bnb",
     ]),
+    rpcLastResort: ["https://1rpc.io/bnb"],
     nativeSymbol: "BNB",
     nativeFeed: "BNB",
     wrapped: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
@@ -130,6 +134,7 @@ export const EVM_CHAINS = {
       "https://arbitrum.drpc.org",
       "https://1rpc.io/arb",
     ]),
+    rpcLastResort: ["https://1rpc.io/arb"],
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     wrapped: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
@@ -143,8 +148,10 @@ export const EVM_CHAINS = {
     rpc: envRpc("POLYGON_RPC_URL", "https://polygon.drpc.org"),
     rpcFallbacks: envRpcFallbacks("POLYGON_RPC_FALLBACKS", [
       "https://polygon.drpc.org",
+      "https://tenderly.rpc.polygon.community",
       "https://1rpc.io/matic",
     ]),
+    rpcLastResort: ["https://1rpc.io/matic"],
     nativeSymbol: "POL",
     nativeFeed: "MATIC",
     wrapped: "0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270",
@@ -161,6 +168,7 @@ export const EVM_CHAINS = {
       "https://rpc.mainnet.chain.robinhood.com",
       "https://robinhood.drpc.org",
     ]),
+    rpcLastResort: [],
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     explorer: "https://robinhoodchain.blockscout.com",
@@ -187,9 +195,10 @@ export const EVM_CHAINS = {
     rpc: envRpc("INK_RPC_URL", "https://rpc-gel.inkonchain.com"),
     rpcFallbacks: envRpcFallbacks("INK_RPC_FALLBACKS", [
       "https://rpc-gel.inkonchain.com",
-      "https://rpc-qnd.inkonchain.com",
+      "https://rpc-ten.inkonchain.com",
       "https://ink.drpc.org",
     ]),
+    rpcLastResort: [],
     nativeSymbol: "ETH",
     nativeFeed: "ETH",
     explorer: "https://explorer.inkonchain.com",
@@ -220,7 +229,7 @@ export const EVM_CHAINS = {
 export const SOLANA_RPC = envRpc("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com");
 export const SOLANA_RPC_FALLBACKS = envRpcFallbacks("SOLANA_RPC_FALLBACKS", [
   "https://api.mainnet-beta.solana.com",
-  "https://solana.drpc.org",
+  "https://solana-mainnet.gateway.tatum.io",
 ]);
 
 export function solanaRpcUrls() {
@@ -344,7 +353,9 @@ export function normalizeEvmChain(raw) {
 export function chainRpcUrls(chain) {
   const cfg = EVM_CHAINS[chain];
   if (!cfg) return [];
-  return [...new Set([cfg.rpc, ...(cfg.rpcFallbacks || [])].filter(Boolean))];
+  const last = new Set((cfg.rpcLastResort || []).map((url) => String(url)));
+  const urls = [...new Set([cfg.rpc, ...(cfg.rpcFallbacks || [])].filter(Boolean))];
+  return [...urls.filter((url) => !last.has(url)), ...urls.filter((url) => last.has(url))];
 }
 
 function round(n, digits = 6) {
@@ -499,10 +510,22 @@ export async function rpcCallWithFallback(urls, method, params, options = {}) {
 export async function evmRpc(chain, method, params, options) {
   const cfg = EVM_CHAINS[chain];
   if (!cfg) throw new Error(`Unknown EVM chain ${chain}`);
+  const budget = trialAbuseGuard.consumeUnpaidRpc(chain);
+  if (!budget.allowed) {
+    const err = new Error(`Unpaid RPC budget exhausted for ${chain}`);
+    err.code = "UNPAID_RPC_BUDGET";
+    throw err;
+  }
   return rpcCallWithFallback(chainRpcUrls(chain), method, params, options);
 }
 
 export async function solanaRpc(method, params, options) {
+  const budget = trialAbuseGuard.consumeUnpaidRpc("solana");
+  if (!budget.allowed) {
+    const err = new Error("Unpaid RPC budget exhausted for solana");
+    err.code = "UNPAID_RPC_BUDGET";
+    throw err;
+  }
   return rpcCallWithFallback(solanaRpcUrls(), method, params, {
     ttlMs: CACHE_TTLS.safety,
     timeoutMs: SOLANA_RPC_TIMEOUT_MS,
@@ -521,6 +544,17 @@ function chainHealthFromUrls(chain, urls) {
     latencyMs: active?.latencyMs ?? null,
     activeRpc: healthy?.url || urls[0] || null,
     fallbackRpc: urls.find((url) => url !== (healthy?.url || urls[0])) || null,
+    rpcs: urls.map((url) => {
+      const row = rpcHealthByUrl.get(url);
+      return {
+        url,
+        status: row ? (row.ok ? "ok" : "degraded") : "unknown",
+        latencyMs: row?.latencyMs ?? null,
+        lastResort: Boolean(
+          (chain !== "solana" && (EVM_CHAINS[chain]?.rpcLastResort || []).includes(url))
+        ),
+      };
+    }),
     checkedAt: active?.checkedAt || null,
   };
 }

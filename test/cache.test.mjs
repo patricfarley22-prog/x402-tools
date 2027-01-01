@@ -190,7 +190,7 @@ describe("in-memory TTL cache", () => {
 
   it("uses shorter TTLs for live market data than for safety data", () => {
     assert.equal(ttlForUrl("https://mainnet.base.org"), 60_000);
-    assert.equal(ttlForUrl("https://cloudflare-eth.com"), 60_000);
+    assert.equal(ttlForUrl("https://eth.drpc.org"), 60_000);
     assert.equal(ttlForUrl("https://bsc-dataseed.bnbchain.org"), 60_000);
     assert.equal(ttlForUrl("https://arb1.arbitrum.io/rpc"), 60_000);
     assert.equal(ttlForUrl("https://api.mainnet-beta.solana.com"), 180_000);
@@ -214,7 +214,7 @@ describe("in-memory TTL cache", () => {
     }
     const urls = [
       "https://mainnet.base.org",
-      "https://cloudflare-eth.com",
+      "https://eth.drpc.org",
       "https://bsc-dataseed.bnbchain.org",
       "https://arb1.arbitrum.io/rpc",
       "https://polygon.drpc.org",
