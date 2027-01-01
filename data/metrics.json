@@ -1,68 +1,68 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2027-01-01T06:57:13.221Z",
-  "total_verdicts": 66,
-  "self_sampled_verdicts": 58,
+  "generated_at": "2027-01-01T19:53:14.200Z",
+  "total_verdicts": 74,
+  "self_sampled_verdicts": 66,
   "dates_covered": {
     "from": "2026-12-26T01:43:37.876Z",
-    "to": "2026-12-31T15:32:23.503Z"
+    "to": "2027-01-01T15:56:38.805Z"
   },
   "by_chain": {
     "base": {
-      "total": 25,
-      "low_risk": 12,
-      "elevated_risk": 5,
+      "total": 27,
+      "low_risk": 13,
+      "elevated_risk": 6,
       "high_risk": 8,
       "insufficient_data": 0,
       "high_risk_flagged": 8,
       "high_risk_rugged_or_unsellable": 4,
       "low_risk_misses": 5,
-      "self_sampled": 17,
+      "self_sampled": 19,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2026-12-31T15:32:23.503Z"
+        "to": "2027-01-01T15:56:38.805Z"
       }
     },
     "robinhood": {
-      "total": 20,
+      "total": 23,
       "low_risk": 1,
-      "elevated_risk": 7,
-      "high_risk": 12,
+      "elevated_risk": 8,
+      "high_risk": 14,
       "insufficient_data": 0,
-      "high_risk_flagged": 12,
+      "high_risk_flagged": 14,
       "high_risk_rugged_or_unsellable": 1,
       "low_risk_misses": 1,
-      "self_sampled": 20,
+      "self_sampled": 23,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2026-12-31T15:32:23.503Z"
+        "to": "2027-01-01T15:56:38.805Z"
       }
     },
     "ink": {
-      "total": 21,
+      "total": 24,
       "low_risk": 0,
       "elevated_risk": 0,
-      "high_risk": 18,
+      "high_risk": 21,
       "insufficient_data": 3,
-      "high_risk_flagged": 18,
+      "high_risk_flagged": 21,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
-      "self_sampled": 21,
+      "self_sampled": 24,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2026-12-31T15:32:23.503Z"
+        "to": "2027-01-01T15:56:38.805Z"
       }
     }
   },
   "by_launchpad": {
     "none": {
-      "total": 62,
-      "high_risk_flagged": 34,
+      "total": 69,
+      "high_risk_flagged": 38,
       "high_risk_rugged_or_unsellable": 5,
       "low_risk_misses": 6,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2026-12-31T15:32:23.503Z"
+        "to": "2027-01-01T15:56:38.805Z"
       }
     },
     "pons": {
@@ -84,22 +84,32 @@
         "from": "2026-12-27T14:43:33.033Z",
         "to": "2026-12-31T15:32:23.503Z"
       }
+    },
+    "sentry": {
+      "total": 1,
+      "high_risk_flagged": 1,
+      "high_risk_rugged_or_unsellable": 0,
+      "low_risk_misses": 0,
+      "dates_covered": {
+        "from": "2027-01-01T15:56:38.805Z",
+        "to": "2027-01-01T15:56:38.805Z"
+      }
     }
   },
   "by_verdict": {
-    "LOW_RISK": 13,
-    "ELEVATED_RISK": 12,
-    "HIGH_RISK": 38,
+    "LOW_RISK": 14,
+    "ELEVATED_RISK": 14,
+    "HIGH_RISK": 43,
     "INSUFFICIENT_DATA": 3
   },
   "outcomes_24h": {
-    "checked": 57,
-    "rugged": 12,
-    "ok": 25,
-    "unknown": 20,
-    "high_risk_checked": 21,
+    "checked": 66,
+    "rugged": 13,
+    "ok": 29,
+    "unknown": 24,
+    "high_risk_checked": 22,
     "high_risk_rugged": 5,
-    "high_risk_rug_rate": 0.2381,
+    "high_risk_rug_rate": 0.2273,
     "low_risk_checked": 13,
     "low_risk_misses": 6,
     "low_risk_miss_rate": 0.4615
@@ -122,6 +132,86 @@
   },
   "example_cases": [
     {
+      "id": "33b968d461263569de2ecb74de27a7f48ac848b8feee0f81cb93835cfb7e2041",
+      "chain": "robinhood",
+      "address": "0x730c05dc243c5064cf1463c6b72d8f58b8d21e18",
+      "name": "MoonCoin",
+      "symbol": "MOONCOIN",
+      "launchpad": null,
+      "verdict": "HIGH_RISK",
+      "reason_codes": [
+        "PRICE_UNAVAILABLE",
+        "RPC_PARTIAL_DATA",
+        "NO_LIQUIDITY",
+        "OWNER_NOT_RENOUNCED",
+        "SIMULATION_NOT_CHECKED",
+        "DEPLOYER_INSUFFICIENT_DATA"
+      ],
+      "timestamp": "2026-12-31T15:32:23.503Z",
+      "source": "self_sampled",
+      "outcome_24h": "UNKNOWN",
+      "outcome_7d": null,
+      "what_happened_next": "UNKNOWN",
+      "explorer_url": "https://robinhoodchain.blockscout.com/token/0x730c05dc243c5064cf1463c6b72d8f58b8d21e18"
+    },
+    {
+      "id": "5d62a46d7dc8f8ebc855b309edff2e32f982549de655866f6a2f649763cfb690",
+      "chain": "ink",
+      "address": "0x92e12dfe8e9e69ff9fb355357a8c5722f11f8d39",
+      "name": "leanboy",
+      "symbol": "$LEANBOY",
+      "launchpad": null,
+      "verdict": "HIGH_RISK",
+      "reason_codes": [
+        "CANNOT_BUY",
+        "DEPLOYER_INSUFFICIENT_DATA"
+      ],
+      "timestamp": "2026-12-31T15:32:23.503Z",
+      "source": "self_sampled",
+      "outcome_24h": "OK",
+      "outcome_7d": null,
+      "what_happened_next": "OK",
+      "explorer_url": "https://explorer.inkonchain.com/token/0x92e12dfe8e9e69ff9fb355357a8c5722f11f8d39"
+    },
+    {
+      "id": "6927b939aff398aaea39922295a03eb37dfe2ed1da1af5cfc860947561431492",
+      "chain": "ink",
+      "address": "0xd9c0bda084b16922ba632a7409091f04e9f4a838",
+      "name": "REDITUS",
+      "symbol": "REDI",
+      "launchpad": "hookit",
+      "verdict": "HIGH_RISK",
+      "reason_codes": [
+        "CANNOT_BUY",
+        "DEPLOYER_INSUFFICIENT_DATA"
+      ],
+      "timestamp": "2026-12-31T15:32:23.503Z",
+      "source": "self_sampled",
+      "outcome_24h": "UNKNOWN",
+      "outcome_7d": null,
+      "what_happened_next": "UNKNOWN",
+      "explorer_url": "https://explorer.inkonchain.com/token/0xd9c0bda084b16922ba632a7409091f04e9f4a838"
+    },
+    {
+      "id": "bb2c9d9e982b8e3bfd6e62062a51ac31eb494c59bcca4b15a82ecb516ea59979",
+      "chain": "ink",
+      "address": "0x8884c7625cb05a9fd0aa553ec98963937ac48aac",
+      "name": "Addy",
+      "symbol": "Addy",
+      "launchpad": null,
+      "verdict": "HIGH_RISK",
+      "reason_codes": [
+        "CANNOT_BUY",
+        "DEPLOYER_INSUFFICIENT_DATA"
+      ],
+      "timestamp": "2026-12-31T15:32:23.503Z",
+      "source": "self_sampled",
+      "outcome_24h": "UNKNOWN",
+      "outcome_7d": null,
+      "what_happened_next": "UNKNOWN",
+      "explorer_url": "https://explorer.inkonchain.com/token/0x8884c7625cb05a9fd0aa553ec98963937ac48aac"
+    },
+    {
       "id": "aca117fd6ec641dfe6a3c29ea1be5a6a134a812d303e822098307d46726fcf68",
       "chain": "base",
       "address": "0x243594320df4c3822df496c4b1af672d6fdde02f",
@@ -143,94 +233,8 @@
       "outcome_7d": null,
       "what_happened_next": "RUGGED",
       "explorer_url": "https://basescan.org/token/0x243594320df4c3822df496c4b1af672d6fdde02f"
-    },
-    {
-      "id": "4f6d53ad65c1d65cd3a8c1cb3acb433350f03b5595d679ade979e04cd5cebaba",
-      "chain": "robinhood",
-      "address": "0x998c66a61778635485e25f3b4aa5f2d924e9665a",
-      "name": "Pooh",
-      "symbol": "POOH",
-      "launchpad": "pons",
-      "verdict": "HIGH_RISK",
-      "reason_codes": [
-        "PRICE_UNAVAILABLE",
-        "RPC_PARTIAL_DATA",
-        "NO_LIQUIDITY",
-        "SIMULATION_NOT_CHECKED",
-        "DEPLOYER_INSUFFICIENT_DATA"
-      ],
-      "timestamp": "2026-12-30T15:22:35.704Z",
-      "source": "self_sampled",
-      "outcome_24h": "UNKNOWN",
-      "outcome_7d": null,
-      "what_happened_next": "UNKNOWN",
-      "explorer_url": "https://robinhoodchain.blockscout.com/token/0x998c66a61778635485e25f3b4aa5f2d924e9665a"
-    },
-    {
-      "id": "8bea64e42aa50b8f47019b643d5f6e0a56262c4d82c3a728e0e5e4455bd9fbb0",
-      "chain": "robinhood",
-      "address": "0x6b6534c3b33fd8c16a66609e02dfb5f85bc41e18",
-      "name": "The Rush Whale",
-      "symbol": "RUSHWHALE",
-      "launchpad": null,
-      "verdict": "HIGH_RISK",
-      "reason_codes": [
-        "PRICE_UNAVAILABLE",
-        "RPC_PARTIAL_DATA",
-        "NO_LIQUIDITY",
-        "OWNER_NOT_RENOUNCED",
-        "SIMULATION_NOT_CHECKED",
-        "DEPLOYER_INSUFFICIENT_DATA"
-      ],
-      "timestamp": "2026-12-30T15:22:35.704Z",
-      "source": "self_sampled",
-      "outcome_24h": "UNKNOWN",
-      "outcome_7d": null,
-      "what_happened_next": "UNKNOWN",
-      "explorer_url": "https://robinhoodchain.blockscout.com/token/0x6b6534c3b33fd8c16a66609e02dfb5f85bc41e18"
-    },
-    {
-      "id": "6d0b2271d82bf25876a18273d9ec6f2d2984daa08734456f88c4000cb25d1371",
-      "chain": "ink",
-      "address": "0xeca15dbaa901217dca3fe7deacff46f0b1d0a3a4",
-      "name": "Noellecoin",
-      "symbol": "Noelle",
-      "launchpad": null,
-      "verdict": "HIGH_RISK",
-      "reason_codes": [
-        "CANNOT_BUY",
-        "DEPLOYER_INSUFFICIENT_DATA"
-      ],
-      "timestamp": "2026-12-30T15:22:35.704Z",
-      "source": "self_sampled",
-      "outcome_24h": "OK",
-      "outcome_7d": null,
-      "what_happened_next": "OK",
-      "explorer_url": "https://explorer.inkonchain.com/token/0xeca15dbaa901217dca3fe7deacff46f0b1d0a3a4"
-    },
-    {
-      "id": "b5db3ee289cf49f76a0c5c6257b49bb16bce4d8a10c79abac405bf01e4209634",
-      "chain": "ink",
-      "address": "0xb9f8d9d1b090c95d9869714f2a0373dd23f874a0",
-      "name": "KINK",
-      "symbol": "KINK",
-      "launchpad": null,
-      "verdict": "HIGH_RISK",
-      "reason_codes": [
-        "PRICE_UNAVAILABLE",
-        "RPC_PARTIAL_DATA",
-        "NO_LIQUIDITY",
-        "SIMULATION_NOT_CHECKED",
-        "DEPLOYER_INSUFFICIENT_DATA"
-      ],
-      "timestamp": "2026-12-30T15:22:35.704Z",
-      "source": "self_sampled",
-      "outcome_24h": "UNKNOWN",
-      "outcome_7d": null,
-      "what_happened_next": "UNKNOWN",
-      "explorer_url": "https://explorer.inkonchain.com/token/0xb9f8d9d1b090c95d9869714f2a0373dd23f874a0"
     }
   ],
-  "sample_size": 57,
+  "sample_size": 66,
   "small_sample_note": null
 }

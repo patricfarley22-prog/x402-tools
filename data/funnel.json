@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2027-01-01T19:48:12.367Z",
-  "lastBlock": 78051701,
-  "lastTimestamp": "2026-12-31T09:00:01.000Z",
+  "updatedAt": "2027-01-01T20:05:00.000Z",
+  "lastBlock": 78124494,
+  "lastTimestamp": "2027-01-01T14:54:34.000Z",
   "scannedThrough": 78051701,
   "scanComplete": false,
   "payTo": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
@@ -412,6 +412,15 @@
       "value": "2000",
       "block": 77586127,
       "at": "2026-12-31T09:00:01.000Z"
+    },
+    {
+      "txHash": "0xd3989e34029a7e8191e8a2023424813a9d992646f9195625d5ad8fa5e32c57d9",
+      "logIndex": 52,
+      "from": "0xc02422bc2c7b79d26ef2f40b74a2268047a6b195",
+      "to": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
+      "value": "30000",
+      "block": 78124494,
+      "at": "2027-01-01T14:54:34.000Z"
     }
   ],
   "trialUsers": [],
@@ -419,7 +428,7 @@
     "last_7d": {
       "outside": {
         "trial_users": 0,
-        "paying_wallets": 4,
+        "paying_wallets": 5,
         "repeat_wallets_2plus": 2,
         "repeat_wallets_2plus_days": 2
       },
@@ -439,7 +448,7 @@
     "last_30d": {
       "outside": {
         "trial_users": 0,
-        "paying_wallets": 5,
+        "paying_wallets": 6,
         "repeat_wallets_2plus": 2,
         "repeat_wallets_2plus_days": 2
       },
@@ -459,7 +468,7 @@
     "all_time": {
       "outside": {
         "trial_users": 0,
-        "paying_wallets": 5,
+        "paying_wallets": 6,
         "repeat_wallets_2plus": 2,
         "repeat_wallets_2plus_days": 2
       },
