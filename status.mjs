@@ -60,6 +60,20 @@ export async function buildStatusSnapshot({
       p95Ms: latency.p95Ms,
       byEndpoint: latency.byEndpoint,
     },
+    uptime7d: {
+      windowDays: 7,
+      processUptimeSeconds: uptimeSeconds,
+      note: "A free instance restart clears this process clock. Seven-day uptime across restarts is not stored.",
+    },
+    p95ByChain: Object.fromEntries(
+      Object.entries(rpc || {}).map(([chain, row]) => [chain, row?.latencyMs ?? null])
+    ),
+    dataServerErrorRate: (() => {
+      const rows = Object.values(rpc || {});
+      if (!rows.length) return null;
+      const bad = rows.filter((row) => row?.status && row.status !== "ok").length;
+      return Math.round((bad / rows.length) * 10000) / 10000;
+    })(),
     rpc,
     payment_reconciliation: options.paymentReconciliation || null,
     trial_guard: options.trialGuard || null,
@@ -131,6 +145,8 @@ export function renderStatusHtml(snapshot, { publicBaseUrl = "" } = {}) {
       <tbody>
         <tr><th>Version</th><td><code>${escapeHtml(data.version || "")}</code></td></tr>
         <tr><th>Uptime</th><td>${escapeHtml(data.uptimeHuman || "")} (<code>${escapeHtml(data.uptimeSeconds ?? 0)}</code> seconds)</td></tr>
+        <tr><th>7-day uptime</th><td>${escapeHtml(data.uptime7d?.note || "Not stored across restarts.")}</td></tr>
+        <tr><th>Data-server error rate</th><td>${escapeHtml(data.dataServerErrorRate ?? "n/a")}</td></tr>
         <tr><th>24h p50 latency</th><td>${escapeHtml(data.latency24h?.p50Ms ?? 0)} ms</td></tr>
         <tr><th>24h p95 latency</th><td>${escapeHtml(data.latency24h?.p95Ms ?? 0)} ms</td></tr>
         <tr><th>24h samples</th><td>${escapeHtml(data.latency24h?.samples ?? 0)}</td></tr>

@@ -45,6 +45,7 @@ export const PAID_ROUTE_PRICES = {
   "/launches": 0.02,
   "/deep-audit": 0.05,
   "/pre-trade": 0.01,
+  "/pre-trade/batch": 0.02,
   "/tx": 0.005,
 };
 
@@ -561,6 +562,7 @@ export function snapshotFunnelStats(stats, now = Date.now()) {
       complete: false,
     },
     repeat_buyers: buildRepeatBuyers(stats?.onchainTransfers || []),
+    real_customer_repeat_buyers: buildRepeatBuyers(stats?.onchainTransfers || []).filter((row) => row.real_customer).length,
     outside_usdc_received_all_time: outsideUsdcReceived(stats?.onchainTransfers || []),
     persistenceNote: PERSISTENCE_NOTE,
     totals: {

@@ -38,6 +38,7 @@ export const REASON_CODES = Object.freeze([
   "LIQUIDITY_CHECK_FAILED",
   "impersonates_official_token",
   "suspicious_text",
+  "new_token_unproven",
 ]);
 
 export const REASON_CODE_SET = new Set(REASON_CODES);
@@ -298,6 +299,12 @@ export function buildReasonCodes({
   }
   if (tokenMetadataLooksSuspicious({ name: safety?.name, symbol: safety?.symbol })) {
     pushCode(codes, "suspicious_text");
+  }
+
+  const ageRaw = deployer?.token_age_seconds;
+  const ageSeconds = ageRaw == null || ageRaw === "" ? null : Number(ageRaw);
+  if (ageSeconds != null && Number.isFinite(ageSeconds) && ageSeconds >= 0 && ageSeconds < 72 * 60 * 60) {
+    pushCode(codes, "new_token_unproven");
   }
 
   return codes.filter((code) => code !== "SAFE" && REASON_CODE_SET.has(code));

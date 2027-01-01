@@ -11,7 +11,7 @@ import { EVM_CHAINS, normalizeTradeChain } from "./onchain.mjs";
 
 export const METRICS_SCHEMA_VERSION = "1.0";
 export const VERDICT_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
-export const OUTCOME_VALUES = ["RUGGED", "OK", "UNKNOWN"];
+export const OUTCOME_VALUES = ["RUG", "DIED", "ALIVE", "UNKNOWN"];
 export const VERDICT_SOURCES = ["self_sampled", "trial", "paid", "batch"];
 export const EXAMPLE_CASE_LIMIT = 5;
 export const SMALL_SAMPLE_THRESHOLD = 30;
@@ -57,6 +57,7 @@ const FORBIDDEN_RECORD_KEYS = [
 ];
 
 function finiteNumber(value) {
+  if (value == null || value === "") return null;
   const n = typeof value === "number" ? value : Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -390,6 +391,9 @@ export function selectExampleCases(records, { now = new Date(), limit = EXAMPLE_
 function emptyOutcomeBucket() {
   return {
     checked: 0,
+    rug: 0,
+    died: 0,
+    alive: 0,
     rugged: 0,
     ok: 0,
     unknown: 0,
@@ -411,19 +415,134 @@ function applyOutcome(bucket, record, field) {
   const outcome = record[field];
   if (!OUTCOME_VALUES.includes(outcome)) return false;
   bucket.checked += 1;
-  if (outcome === "RUGGED") bucket.rugged += 1;
-  else if (outcome === "OK") bucket.ok += 1;
-  else bucket.unknown += 1;
+  if (outcome === "RUG") {
+    bucket.rug += 1;
+    bucket.rugged += 1;
+  } else if (outcome === "DIED") bucket.died += 1;
+  else if (outcome === "ALIVE") {
+    bucket.alive += 1;
+    bucket.ok += 1;
+  } else bucket.unknown += 1;
 
-  if (record.verdict === "HIGH_RISK" && (outcome === "RUGGED" || outcome === "OK")) {
+  if (record.verdict === "HIGH_RISK" && (outcome === "RUG" || outcome === "DIED" || outcome === "ALIVE")) {
     bucket.high_risk_checked += 1;
-    if (outcome === "RUGGED") bucket.high_risk_rugged += 1;
+    if (outcome === "RUG") bucket.high_risk_rugged += 1;
   }
-  if (record.verdict === "LOW_RISK" && (outcome === "RUGGED" || outcome === "OK")) {
+  if (record.verdict === "LOW_RISK" && (outcome === "RUG" || outcome === "DIED" || outcome === "ALIVE")) {
     bucket.low_risk_checked += 1;
-    if (outcome === "RUGGED") bucket.low_risk_misses += 1;
+    if (outcome === "RUG") bucket.low_risk_misses += 1;
   }
   return true;
+}
+
+function rateBucket() {
+  return { rug: 0, resolved: 0, rate: null };
+}
+
+function addResolved(bucket, outcome) {
+  if (outcome !== "RUG" && outcome !== "DIED" && outcome !== "ALIVE") return;
+  bucket.resolved += 1;
+  if (outcome === "RUG") bucket.rug += 1;
+  bucket.rate = rateOrNull(bucket.rug, bucket.resolved);
+}
+
+export function buildCalibration(records) {
+  const rows = (records || []).map((row) => sanitizeVerdictRecord(row));
+  const selfSampledByChain = { base: 0, robinhood: 0, ink: 0 };
+  const seen = { base: new Set(), robinhood: new Set(), ink: new Set() };
+  const baseline = {
+    h24: { all: rateBucket(), by_chain: {}, by_launchpad: {} },
+    d7: { all: rateBucket(), by_chain: {}, by_launchpad: {} },
+  };
+  const byRating = {
+    h24: { LOW_RISK: rateBucket(), ELEVATED_RISK: rateBucket(), HIGH_RISK: rateBucket() },
+    d7: { LOW_RISK: rateBucket(), ELEVATED_RISK: rateBucket(), HIGH_RISK: rateBucket() },
+  };
+  let rugs = 0;
+  let rugsFlagged = 0;
+  const misses = [];
+
+  for (const record of rows) {
+    if (record.source === "self_sampled" && seen[record.chain]) {
+      seen[record.chain].add(record.address);
+    }
+    const launchpad = launchpadKey(record);
+    for (const [window, field] of [
+      ["h24", "outcome_24h"],
+      ["d7", "outcome_7d"],
+    ]) {
+      const outcome = record[field];
+      if (record.source === "self_sampled") {
+        addResolved(baseline[window].all, outcome);
+        if (!baseline[window].by_chain[record.chain]) baseline[window].by_chain[record.chain] = rateBucket();
+        addResolved(baseline[window].by_chain[record.chain], outcome);
+        if (!baseline[window].by_launchpad[launchpad]) baseline[window].by_launchpad[launchpad] = rateBucket();
+        addResolved(baseline[window].by_launchpad[launchpad], outcome);
+      }
+      if (byRating[window][record.verdict]) addResolved(byRating[window][record.verdict], outcome);
+    }
+    const later = resolvedOutcome(record);
+    if (later === "RUG") {
+      rugs += 1;
+      if (record.verdict === "ELEVATED_RISK" || record.verdict === "HIGH_RISK") rugsFlagged += 1;
+      if (record.verdict === "LOW_RISK" || record.verdict === "ELEVATED_RISK") {
+        misses.push({
+          id: record.id,
+          chain: record.chain,
+          address: record.address,
+          symbol: record.symbol,
+          verdict: record.verdict,
+          outcome_24h: record.outcome_24h,
+          outcome_7d: record.outcome_7d,
+          timestamp: record.timestamp,
+          explorer_url: explorerTokenUrl(record.chain, record.address),
+          verdict_log: "/metrics/verdicts.jsonl",
+        });
+      }
+    }
+  }
+
+  for (const chain of Object.keys(selfSampledByChain)) selfSampledByChain[chain] = seen[chain].size;
+
+  const low7 = byRating.d7.LOW_RISK;
+  const base7 = baseline.d7.all;
+  const target = base7.rate == null ? null : Math.round((base7.rate / 3) * 10000) / 10000;
+  const pass =
+    low7.resolved >= 50 &&
+    base7.resolved > 0 &&
+    low7.rate != null &&
+    target != null &&
+    low7.rate < target;
+
+  return {
+    sample_target_per_chain: 100,
+    self_sampled_unique_by_chain: selfSampledByChain,
+    baseline_24h: baseline.h24,
+    baseline_7d: baseline.d7,
+    by_rating_24h: byRating.h24,
+    by_rating_7d: byRating.d7,
+    rugs,
+    rugs_flagged_elevated_or_high: rugsFlagged,
+    rug_flag_rate: rateOrNull(rugsFlagged, rugs),
+    misses,
+    pass_bar: {
+      met: pass,
+      low_risk_7d_n: low7.resolved,
+      low_risk_7d_rug_rate: low7.rate,
+      baseline_7d_rug_rate: base7.rate,
+      target_low_risk_7d_rug_rate: target,
+      rule: "Outreach can resume only when the LOW_RISK 7-day RUG rate is under one-third of the all-launch baseline and n is at least 50.",
+      note: pass
+        ? "Pass bar is met."
+        : "Pass bar is not met yet. Sample size or elapsed 7-day outcomes are still short, or the LOW_RISK rate is not clearly below the baseline.",
+    },
+    proof: {
+      verdict_log: "/metrics/verdicts.jsonl",
+      verify: "/verify",
+      signing_key: "/.well-known/x402-tools-signing-key",
+      note: "Paid and trial /pre-trade answers include a signed receipt with a timestamp. Self-sampled Launch Watch rows are timestamped in the verdict log and are never counted as sales.",
+    },
+  };
 }
 
 export function smallSampleNote(sampleSize) {
@@ -474,11 +593,11 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
     by_verdict[record.verdict] += 1;
 
     const later = resolvedOutcome(record);
-    if (record.verdict === "HIGH_RISK" && later === "RUGGED") {
+    if (record.verdict === "HIGH_RISK" && later === "RUG") {
       by_chain[chain].high_risk_rugged_or_unsellable += 1;
       by_launchpad[launchpad].high_risk_rugged_or_unsellable += 1;
     }
-    if (record.verdict === "LOW_RISK" && later === "RUGGED") {
+    if (record.verdict === "LOW_RISK" && later === "RUG") {
       by_chain[chain].low_risk_misses += 1;
       by_launchpad[launchpad].low_risk_misses += 1;
       misses += 1;
@@ -509,8 +628,9 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
     outcomes_7d,
     misses: {
       low_risk_later_rugged: misses,
-      note: "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUGGED.",
+      note: "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUG. DIED is reported separately and is not a miss.",
     },
+    calibration: buildCalibration(cleanRecords),
     example_cases: selectExampleCases(cleanRecords, { now }),
     sample_size,
     small_sample_note: smallSampleNote(sample_size),
@@ -555,9 +675,10 @@ function outcomeTable(title, bucket) {
     <table>
       <tbody>
         <tr><th>Checked</th><td>${bucket.checked}</td></tr>
-        <tr><th>Rugged</th><td>${bucket.rugged}</td></tr>
-        <tr><th>OK</th><td>${bucket.ok}</td></tr>
-        <tr><th>Unknown</th><td>${bucket.unknown}</td></tr>
+        <tr><th>RUG</th><td>${bucket.rug ?? bucket.rugged}</td></tr>
+        <tr><th>DIED</th><td>${bucket.died ?? 0}</td></tr>
+        <tr><th>ALIVE</th><td>${bucket.alive ?? bucket.ok}</td></tr>
+        <tr><th>UNKNOWN</th><td>${bucket.unknown}</td></tr>
         <tr><th>HIGH_RISK checked</th><td>${bucket.high_risk_checked}</td></tr>
         <tr><th>HIGH_RISK rugged</th><td>${bucket.high_risk_rugged}</td></tr>
         <tr><th>HIGH_RISK rug rate</th><td>${escapeHtml(formatRate(bucket.high_risk_rug_rate))}</td></tr>
@@ -566,6 +687,36 @@ function outcomeTable(title, bucket) {
         <tr><th>LOW_RISK miss rate</th><td>${escapeHtml(formatRate(bucket.low_risk_miss_rate))}</td></tr>
       </tbody>
     </table>`;
+}
+
+function formatPct(rate) {
+  if (rate == null) return "n/a";
+  return `${Math.round(rate * 1000) / 10}%`;
+}
+
+function calibrationHtml(calibration) {
+  const data = calibration || buildCalibration([]);
+  const ratingLine = (label, bucket) =>
+    `${label}: ${formatPct(bucket?.rate)} rugged (n=${bucket?.resolved ?? 0})`;
+  const missRows = (data.misses || [])
+    .slice(0, 20)
+    .map(
+      (row) =>
+        `<tr><td>${escapeHtml(row.symbol || row.address)}</td><td>${escapeHtml(row.chain)}</td><td>${escapeHtml(row.verdict)}</td><td>${escapeHtml(row.outcome_24h || "")}</td><td>${escapeHtml(row.outcome_7d || "")}</td><td><a href="${escapeHtml(row.explorer_url || "")}">explorer</a> · <a href="${escapeHtml(row.verdict_log)}">verdict log</a></td></tr>`
+    )
+    .join("");
+  return `<section class="note">
+    <h2>Calibration</h2>
+    <p>Self-sampled unique tokens: Base ${data.self_sampled_unique_by_chain?.base ?? 0}, Robinhood Chain ${data.self_sampled_unique_by_chain?.robinhood ?? 0}, Ink ${data.self_sampled_unique_by_chain?.ink ?? 0}. Target is 100 per chain. These rows are never counted as sales.</p>
+    <p>All launches, 24h: ${formatPct(data.baseline_24h?.all?.rate)} rugged (n=${data.baseline_24h?.all?.resolved ?? 0}). All launches, 7d: ${formatPct(data.baseline_7d?.all?.rate)} rugged (n=${data.baseline_7d?.all?.resolved ?? 0}).</p>
+    <p>24h: ${ratingLine("LOW_RISK", data.by_rating_24h?.LOW_RISK)}. ${ratingLine("ELEVATED_RISK", data.by_rating_24h?.ELEVATED_RISK)}. ${ratingLine("HIGH_RISK", data.by_rating_24h?.HIGH_RISK)}.</p>
+    <p>7d: ${ratingLine("LOW_RISK", data.by_rating_7d?.LOW_RISK)}. ${ratingLine("ELEVATED_RISK", data.by_rating_7d?.ELEVATED_RISK)}. ${ratingLine("HIGH_RISK", data.by_rating_7d?.HIGH_RISK)}.</p>
+    <p>Of ${data.rugs ?? 0} resolved RUG outcomes, ${data.rugs_flagged_elevated_or_high ?? 0} were rated ELEVATED_RISK or HIGH_RISK beforehand.</p>
+    <p>${escapeHtml(data.pass_bar?.note || "")}</p>
+    <p>Proof: <a href="${escapeHtml(data.proof?.verdict_log || "/metrics/verdicts.jsonl")}">verdict log</a>, <a href="${escapeHtml(data.proof?.verify || "/verify")}">receipt verify</a>, <a href="${escapeHtml(data.proof?.signing_key || "/.well-known/x402-tools-signing-key")}">signing key</a>. ${escapeHtml(data.proof?.note || "")}</p>
+    <h3>Misses</h3>
+    <table><thead><tr><th>Token</th><th>Chain</th><th>Verdict</th><th>24h</th><th>7d</th><th>Proof</th></tr></thead><tbody>${missRows || `<tr><td colspan="6">No LOW_RISK or ELEVATED_RISK RUG misses in the current log.</td></tr>`}</tbody></table>
+  </section>`;
 }
 
 export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
@@ -647,6 +798,7 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
   <main>
     <p class="muted"><a href="/">Storefront</a> · <a href="/metrics.json">/metrics.json</a> · <a href="/metrics/verdicts.jsonl">/metrics/verdicts.jsonl</a> · <a href="/terms">/terms</a></p>
     <h1>/pre-trade accuracy metrics</h1>
+    ${calibrationHtml(data.calibration)}
     <p>This page reports logged <code>GET /pre-trade</code> verdict counts and later on-chain outcomes. Ratings stay <code>LOW_RISK</code>, <code>ELEVATED_RISK</code>, <code>HIGH_RISK</code>, or <code>INSUFFICIENT_DATA</code>. Every number comes from logged verdict rows.</p>
     <p class="muted">${escapeHtml(METRICS_DISCLAIMER)}</p>
     <p>Generated at <code>${escapeHtml(data.generated_at)}</code>. Schema <code>${escapeHtml(data.schema_version)}</code>. Dates covered: <code>${escapeHtml(data.dates_covered?.from || "n/a")}</code> through <code>${escapeHtml(data.dates_covered?.to || "n/a")}</code>.</p>
@@ -686,7 +838,7 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
     </table>
 
     <h2>Outcomes</h2>
-    <p>HIGH_RISK rug rate is rugged HIGH_RISK verdicts divided by HIGH_RISK verdicts that later resolved RUGGED or OK. LOW_RISK misses are LOW_RISK verdicts that later resolved RUGGED.</p>
+    <p>HIGH_RISK rug rate is HIGH_RISK verdicts that later resolved RUG, divided by HIGH_RISK verdicts that later resolved RUG, DIED, or ALIVE. LOW_RISK misses are LOW_RISK verdicts that later resolved RUG. DIED is a separate bucket and is not a miss.</p>
     ${outcomeTable("24 hour outcomes", data.outcomes_24h)}
     ${outcomeTable("7 day outcomes", data.outcomes_7d)}
 
@@ -697,9 +849,11 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
       <li>Logs omit IP addresses, payer wallets, auth headers, and secrets.</li>
       <li>A scheduled GitHub Action snapshots runtime rows into <code>data/verdicts.jsonl</code> because Render free-tier disk is ephemeral.</li>
       <li>After 24 hours and 7 days, the checker re-reads public JSON-RPC, Chainlink feeds, and DEX pool contracts, including Robinhood Chain and Ink.</li>
-      <li><code>RUGGED</code> if verified LP dropped at least 90% versus baseline liquidity, or a read-only sell simulation fails, or verified USD price dropped at least 95% versus baseline price.</li>
-      <li><code>OK</code> if those on-chain checks succeeded and no rug condition triggered.</li>
-      <li><code>UNKNOWN</code> if the public RPC failed or the baseline was not comparable.</li>
+      <li>Locked rules are in <code>docs/outcome-definitions.md</code>.</li>
+      <li><code>RUG</code> if 80% or more of check-time liquidity is gone, or selling becomes impossible, or the deployer or top linked wallets sell 30% or more of supply in the window.</li>
+      <li><code>DIED</code> if price fell 80% or more, liquidity stayed, and selling still worked.</li>
+      <li><code>ALIVE</code> for every other resolved case.</li>
+      <li><code>UNKNOWN</code> if the needed readings are missing. Missing data is never <code>RUG</code>.</li>
     </ul>
     <p>Machine-readable metrics: <a href="${escapeHtml(base)}/metrics.json">${escapeHtml(base)}/metrics.json</a></p>
     <p>Committed verdict log: <a href="https://github.com/patricfarley22-prog/x402-tools/blob/main/data/verdicts.jsonl">data/verdicts.jsonl</a></p>
@@ -715,6 +869,8 @@ export function classifyOutcome({
   current_price_usd,
   current_liquidity_usd,
   current_can_sell,
+  current_sell_tax,
+  deployer_sold_supply_pct,
   rpcFailed = false,
 } = {}) {
   if (rpcFailed) return "UNKNOWN";
@@ -723,13 +879,20 @@ export function classifyOutcome({
   const currentLiq = finiteNumber(current_liquidity_usd);
   const baselinePrice = finiteNumber(baseline_price_usd);
   const currentPrice = finiteNumber(current_price_usd);
+  const sellTax = finiteNumber(current_sell_tax);
+  const soldPct = finiteNumber(deployer_sold_supply_pct);
   const lpComparable = baselineLiq != null && baselineLiq > 0 && currentLiq != null;
   const priceComparable = baselinePrice != null && baselinePrice > 0 && currentPrice != null;
+  const sellKnown = typeof current_can_sell === "boolean";
 
-  if (lpComparable && currentLiq <= baselineLiq * 0.1) return "RUGGED";
-  if (current_can_sell === false) return "RUGGED";
-  if (priceComparable && currentPrice <= baselinePrice * 0.05) return "RUGGED";
+  if (lpComparable && currentLiq <= baselineLiq * 0.2) return "RUG";
+  if (current_can_sell === false) return "RUG";
+  if (sellTax != null && sellTax > 50) return "RUG";
+  if (soldPct != null && soldPct >= 30) return "RUG";
 
-  if (!lpComparable && !priceComparable) return "UNKNOWN";
-  return "OK";
+  if (!priceComparable || !lpComparable || !sellKnown) return "UNKNOWN";
+
+  const liquidityStayed = currentLiq > baselineLiq * 0.2;
+  if (currentPrice <= baselinePrice * 0.2 && liquidityStayed && current_can_sell === true) return "DIED";
+  return "ALIVE";
 }

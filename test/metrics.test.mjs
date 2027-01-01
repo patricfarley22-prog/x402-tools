@@ -109,20 +109,20 @@ describe("verdict logging privacy", () => {
 });
 
 describe("outcome classifier", () => {
-  it("marks RUGGED on a verified LP drop of at least 90 percent", () => {
+  it("marks RUG on a verified LP drop of at least 80 percent", () => {
     assert.equal(
       classifyOutcome({
         baseline_liquidity_usd: 100000,
-        current_liquidity_usd: 10000,
+        current_liquidity_usd: 20000,
         baseline_price_usd: 1,
         current_price_usd: 1,
         current_can_sell: true,
       }),
-      "RUGGED"
+      "RUG"
     );
   });
 
-  it("marks RUGGED when read-only sell simulation fails", () => {
+  it("marks RUG when read-only sell simulation fails or sell tax is above 50", () => {
     assert.equal(
       classifyOutcome({
         baseline_liquidity_usd: 100000,
@@ -131,24 +131,35 @@ describe("outcome classifier", () => {
         current_price_usd: 1,
         current_can_sell: false,
       }),
-      "RUGGED"
+      "RUG"
     );
-  });
-
-  it("marks RUGGED on a verified USD price drop of at least 95 percent", () => {
     assert.equal(
       classifyOutcome({
         baseline_liquidity_usd: 100000,
         current_liquidity_usd: 95000,
         baseline_price_usd: 1,
-        current_price_usd: 0.05,
+        current_price_usd: 1,
         current_can_sell: true,
+        current_sell_tax: 51,
       }),
-      "RUGGED"
+      "RUG"
     );
   });
 
-  it("marks OK when on-chain checks succeed and no rug condition triggers", () => {
+  it("marks DIED when price fell 80 percent and liquidity and selling stayed", () => {
+    assert.equal(
+      classifyOutcome({
+        baseline_liquidity_usd: 100000,
+        current_liquidity_usd: 95000,
+        baseline_price_usd: 1,
+        current_price_usd: 0.2,
+        current_can_sell: true,
+      }),
+      "DIED"
+    );
+  });
+
+  it("marks ALIVE when on-chain checks succeed and no rug or death condition triggers", () => {
     assert.equal(
       classifyOutcome({
         baseline_liquidity_usd: 100000,
@@ -157,12 +168,22 @@ describe("outcome classifier", () => {
         current_price_usd: 0.8,
         current_can_sell: true,
       }),
-      "OK"
+      "ALIVE"
     );
   });
 
-  it("marks UNKNOWN when RPC failed or the baseline is not comparable", () => {
+  it("marks UNKNOWN when data is missing and never treats missing data as RUG", () => {
     assert.equal(classifyOutcome({ rpcFailed: true, baseline_price_usd: 1, current_price_usd: 1 }), "UNKNOWN");
+    assert.equal(
+      classifyOutcome({
+        baseline_price_usd: 1,
+        baseline_liquidity_usd: 100000,
+        current_price_usd: null,
+        current_liquidity_usd: null,
+        current_can_sell: true,
+      }),
+      "UNKNOWN"
+    );
     assert.equal(
       classifyOutcome({
         baseline_price_usd: null,
@@ -186,8 +207,8 @@ describe("metrics aggregation math", () => {
         verdict: "HIGH_RISK",
         reason_codes: ["HONEYPOT_SELL_FAILED"],
         timestamp: "2026-12-01T00:00:00.000Z",
-        outcome_24h: "RUGGED",
-        outcome_7d: "RUGGED",
+        outcome_24h: "RUG",
+        outcome_7d: "RUG",
       },
       {
         id: "2",
@@ -196,8 +217,8 @@ describe("metrics aggregation math", () => {
         verdict: "HIGH_RISK",
         reason_codes: [],
         timestamp: "2026-12-01T00:00:00.000Z",
-        outcome_24h: "OK",
-        outcome_7d: "OK",
+        outcome_24h: "ALIVE",
+        outcome_7d: "ALIVE",
       },
       {
         id: "3",
@@ -206,8 +227,8 @@ describe("metrics aggregation math", () => {
         verdict: "LOW_RISK",
         reason_codes: [],
         timestamp: "2026-12-01T00:00:00.000Z",
-        outcome_24h: "RUGGED",
-        outcome_7d: "OK",
+        outcome_24h: "RUG",
+        outcome_7d: "ALIVE",
       },
       {
         id: "4",
@@ -240,6 +261,8 @@ describe("metrics aggregation math", () => {
     assert.equal(metrics.outcomes_7d.low_risk_misses, 0);
     assert.equal(metrics.sample_size, 4);
     assert.match(metrics.small_sample_note, /below 30/);
+    assert.equal(metrics.calibration.pass_bar.met, false);
+    assert.equal(metrics.calibration.by_rating_24h.LOW_RISK.rug, 1);
     assert.equal(JSON.stringify(metrics).includes("SAFE"), false);
   });
 
@@ -251,7 +274,7 @@ describe("metrics aggregation math", () => {
       verdict: "ELEVATED_RISK",
       reason_codes: [],
       timestamp: "2026-12-01T00:00:00.000Z",
-      outcome_24h: "OK",
+      outcome_24h: "ALIVE",
     }));
     const metrics = aggregateMetrics(records, { now: new Date("2026-12-26T00:00:00.000Z") });
     assert.equal(metrics.sample_size, 30);
@@ -266,7 +289,7 @@ describe("metrics aggregation math", () => {
         address: WETH,
         verdict: "LOW_RISK",
         timestamp: "2026-12-01T00:00:00.000Z",
-        outcome_24h: "OK",
+        outcome_24h: "ALIVE",
       }),
     ];
     const runtime = [
@@ -287,7 +310,7 @@ describe("metrics aggregation math", () => {
     ];
     const merged = mergeVerdicts(committed, runtime);
     assert.equal(merged.length, 2);
-    assert.equal(merged.find((row) => row.id === "same").outcome_24h, "OK");
+    assert.equal(merged.find((row) => row.id === "same").outcome_24h, "ALIVE");
   });
 });
 

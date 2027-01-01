@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2027-01-01T19:53:14.200Z",
+  "generated_at": "2027-01-01T21:08:18.739Z",
   "total_verdicts": 74,
   "self_sampled_verdicts": 66,
   "dates_covered": {
@@ -30,7 +30,7 @@
       "high_risk": 14,
       "insufficient_data": 0,
       "high_risk_flagged": 14,
-      "high_risk_rugged_or_unsellable": 1,
+      "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 1,
       "self_sampled": 23,
       "dates_covered": {
@@ -58,7 +58,7 @@
     "none": {
       "total": 69,
       "high_risk_flagged": 38,
-      "high_risk_rugged_or_unsellable": 5,
+      "high_risk_rugged_or_unsellable": 4,
       "low_risk_misses": 6,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
@@ -104,18 +104,24 @@
   },
   "outcomes_24h": {
     "checked": 66,
+    "rug": 13,
+    "died": 0,
+    "alive": 12,
     "rugged": 13,
-    "ok": 29,
-    "unknown": 24,
-    "high_risk_checked": 22,
-    "high_risk_rugged": 5,
-    "high_risk_rug_rate": 0.2273,
+    "ok": 12,
+    "unknown": 41,
+    "high_risk_checked": 8,
+    "high_risk_rugged": 4,
+    "high_risk_rug_rate": 0.5,
     "low_risk_checked": 13,
     "low_risk_misses": 6,
     "low_risk_miss_rate": 0.4615
   },
   "outcomes_7d": {
     "checked": 0,
+    "rug": 0,
+    "died": 0,
+    "alive": 0,
     "rugged": 0,
     "ok": 0,
     "unknown": 0,
@@ -128,7 +134,269 @@
   },
   "misses": {
     "low_risk_later_rugged": 6,
-    "note": "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUGGED."
+    "note": "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUG. DIED is reported separately and is not a miss."
+  },
+  "calibration": {
+    "sample_target_per_chain": 100,
+    "self_sampled_unique_by_chain": {
+      "base": 19,
+      "robinhood": 23,
+      "ink": 23
+    },
+    "baseline_24h": {
+      "all": {
+        "rug": 13,
+        "resolved": 17,
+        "rate": 0.7647
+      },
+      "by_chain": {
+        "base": {
+          "rug": 11,
+          "resolved": 15,
+          "rate": 0.7333
+        },
+        "robinhood": {
+          "rug": 2,
+          "resolved": 2,
+          "rate": 1
+        },
+        "ink": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        }
+      },
+      "by_launchpad": {
+        "none": {
+          "rug": 13,
+          "resolved": 17,
+          "rate": 0.7647
+        },
+        "pons": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        },
+        "hookit": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        },
+        "sentry": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        }
+      }
+    },
+    "baseline_7d": {
+      "all": {
+        "rug": 0,
+        "resolved": 0,
+        "rate": null
+      },
+      "by_chain": {
+        "base": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        },
+        "robinhood": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        },
+        "ink": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        }
+      },
+      "by_launchpad": {
+        "none": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        },
+        "pons": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        },
+        "hookit": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        },
+        "sentry": {
+          "rug": 0,
+          "resolved": 0,
+          "rate": null
+        }
+      }
+    },
+    "by_rating_24h": {
+      "LOW_RISK": {
+        "rug": 6,
+        "resolved": 13,
+        "rate": 0.4615
+      },
+      "ELEVATED_RISK": {
+        "rug": 3,
+        "resolved": 4,
+        "rate": 0.75
+      },
+      "HIGH_RISK": {
+        "rug": 4,
+        "resolved": 8,
+        "rate": 0.5
+      }
+    },
+    "by_rating_7d": {
+      "LOW_RISK": {
+        "rug": 0,
+        "resolved": 0,
+        "rate": null
+      },
+      "ELEVATED_RISK": {
+        "rug": 0,
+        "resolved": 0,
+        "rate": null
+      },
+      "HIGH_RISK": {
+        "rug": 0,
+        "resolved": 0,
+        "rate": null
+      }
+    },
+    "rugs": 13,
+    "rugs_flagged_elevated_or_high": 7,
+    "rug_flag_rate": 0.5385,
+    "misses": [
+      {
+        "id": "00c72b7f40fc9d58f2ed8da05a1dfc949c4dc8caedf0c64bd509e5545fba5bd9",
+        "chain": "base",
+        "address": "0x6657697fa3c0ff5b2d1b9de07257eb2216f0d80c",
+        "symbol": "TRUMP2028",
+        "verdict": "LOW_RISK",
+        "outcome_24h": "RUG",
+        "outcome_7d": null,
+        "timestamp": "2026-12-26T17:15:03.300Z",
+        "explorer_url": "https://basescan.org/token/0x6657697fa3c0ff5b2d1b9de07257eb2216f0d80c",
+        "verdict_log": "/metrics/verdicts.jsonl"
+      },
+      {
+        "id": "4b8b0d1f394c30a04ac8166c4299f53c62bc6a84675518e44d27e7c65cfaf2ab",
+        "chain": "base",
+        "address": "0x5c213a686315f2a87a45837b5bc6186f448f3a7c",
+        "symbol": "TRUMP",
+        "verdict": "LOW_RISK",
+        "outcome_24h": "RUG",
+        "outcome_7d": null,
+        "timestamp": "2026-12-26T17:16:20.848Z",
+        "explorer_url": "https://basescan.org/token/0x5c213a686315f2a87a45837b5bc6186f448f3a7c",
+        "verdict_log": "/metrics/verdicts.jsonl"
+      },
+      {
+        "id": "77c88ec5856d8a8bb12e69705425de6f66bf45cba8f5976d447dfd01e7d95f94",
+        "chain": "base",
+        "address": "0xd525c3aa30bb7aeb2c3f5eeadfbad3c3a8a585e8",
+        "symbol": "ANTS",
+        "verdict": "LOW_RISK",
+        "outcome_24h": "RUG",
+        "outcome_7d": null,
+        "timestamp": "2026-12-27T14:43:33.033Z",
+        "explorer_url": "https://basescan.org/token/0xd525c3aa30bb7aeb2c3f5eeadfbad3c3a8a585e8",
+        "verdict_log": "/metrics/verdicts.jsonl"
+      },
+      {
+        "id": "24897b8942d6f379f8e7110c551f0438a8efa444f518c46aad8edc95e2a32a35",
+        "chain": "base",
+        "address": "0x54ffdd29d910f69ce9d7dfb3fa4ffb27e8cd3e3c",
+        "symbol": "LAUNCHPAD",
+        "verdict": "ELEVATED_RISK",
+        "outcome_24h": "RUG",
+        "outcome_7d": null,
+        "timestamp": "2026-12-29T15:53:35.551Z",
+        "explorer_url": "https://basescan.org/token/0x54ffdd29d910f69ce9d7dfb3fa4ffb27e8cd3e3c",
+        "verdict_log": "/metrics/verdicts.jsonl"
+      },
+      {
+        "id": "a6d27bc1321e9894e794b57db9a9a8c68d4ccf653c6bc39f6cabb3ed35f95b02",
+        "chain": "base",
+        "address": "0x445096821f8f5f29926a0b60b1c7f9401fd4d310",
+        "symbol": "Clanker",
+        "verdict": "LOW_RISK",
+        "outcome_24h": "RUG",
+        "outcome_7d": null,
+        "timestamp": "2026-12-30T15:22:35.704Z",
+        "explorer_url": "https://basescan.org/token/0x445096821f8f5f29926a0b60b1c7f9401fd4d310",
+        "verdict_log": "/metrics/verdicts.jsonl"
+      },
+      {
+        "id": "4616179bba994c372856fafc8f85cf7a508a931b8e8ac88e3a8bc21b9f2beb57",
+        "chain": "base",
+        "address": "0x3b8e2bc079f17262b1c531466725e7ddc3a0767d",
+        "symbol": "KIM",
+        "verdict": "LOW_RISK",
+        "outcome_24h": "RUG",
+        "outcome_7d": null,
+        "timestamp": "2026-12-30T15:22:35.704Z",
+        "explorer_url": "https://basescan.org/token/0x3b8e2bc079f17262b1c531466725e7ddc3a0767d",
+        "verdict_log": "/metrics/verdicts.jsonl"
+      },
+      {
+        "id": "dbb0ba942fbf6abe4dd0d9274aaa7020cbe9bdc042ecc65c65a93b4265a3a26c",
+        "chain": "robinhood",
+        "address": "0x97d8c14c777977862bf055d62e76eb03be9bdb73",
+        "symbol": "NOVA",
+        "verdict": "LOW_RISK",
+        "outcome_24h": "RUG",
+        "outcome_7d": null,
+        "timestamp": "2026-12-30T15:22:35.704Z",
+        "explorer_url": "https://robinhoodchain.blockscout.com/token/0x97d8c14c777977862bf055d62e76eb03be9bdb73",
+        "verdict_log": "/metrics/verdicts.jsonl"
+      },
+      {
+        "id": "342b2981af2078c0ec93e5288775ee24d5d51fe6182769cfd158e84eb1f403cd",
+        "chain": "base",
+        "address": "0xd6e6a9332d2349ee62cefeb1243d18b900ef37dd",
+        "symbol": "BSTR",
+        "verdict": "ELEVATED_RISK",
+        "outcome_24h": "RUG",
+        "outcome_7d": null,
+        "timestamp": "2026-12-31T15:32:23.503Z",
+        "explorer_url": "https://basescan.org/token/0xd6e6a9332d2349ee62cefeb1243d18b900ef37dd",
+        "verdict_log": "/metrics/verdicts.jsonl"
+      },
+      {
+        "id": "9264121f89f428c5e5f9f4edcc07e6bb5563fc6a624217c42f29d57479af1b50",
+        "chain": "robinhood",
+        "address": "0x1d11f0496982706c5e14a514d4e79f2e6bde4516",
+        "symbol": "DJT",
+        "verdict": "ELEVATED_RISK",
+        "outcome_24h": "RUG",
+        "outcome_7d": null,
+        "timestamp": "2026-12-31T15:32:23.503Z",
+        "explorer_url": "https://robinhoodchain.blockscout.com/token/0x1d11f0496982706c5e14a514d4e79f2e6bde4516",
+        "verdict_log": "/metrics/verdicts.jsonl"
+      }
+    ],
+    "pass_bar": {
+      "met": false,
+      "low_risk_7d_n": 0,
+      "low_risk_7d_rug_rate": null,
+      "baseline_7d_rug_rate": null,
+      "target_low_risk_7d_rug_rate": null,
+      "rule": "Outreach can resume only when the LOW_RISK 7-day RUG rate is under one-third of the all-launch baseline and n is at least 50.",
+      "note": "Pass bar is not met yet. Sample size or elapsed 7-day outcomes are still short, or the LOW_RISK rate is not clearly below the baseline."
+    },
+    "proof": {
+      "verdict_log": "/metrics/verdicts.jsonl",
+      "verify": "/verify",
+      "signing_key": "/.well-known/x402-tools-signing-key",
+      "note": "Paid and trial /pre-trade answers include a signed receipt with a timestamp. Self-sampled Launch Watch rows are timestamped in the verdict log and are never counted as sales."
+    }
   },
   "example_cases": [
     {
@@ -168,9 +436,9 @@
       ],
       "timestamp": "2026-12-31T15:32:23.503Z",
       "source": "self_sampled",
-      "outcome_24h": "OK",
+      "outcome_24h": "UNKNOWN",
       "outcome_7d": null,
-      "what_happened_next": "OK",
+      "what_happened_next": "UNKNOWN",
       "explorer_url": "https://explorer.inkonchain.com/token/0x92e12dfe8e9e69ff9fb355357a8c5722f11f8d39"
     },
     {
@@ -229,9 +497,9 @@
       ],
       "timestamp": "2026-12-30T15:22:35.704Z",
       "source": "self_sampled",
-      "outcome_24h": "RUGGED",
+      "outcome_24h": "RUG",
       "outcome_7d": null,
-      "what_happened_next": "RUGGED",
+      "what_happened_next": "RUG",
       "explorer_url": "https://basescan.org/token/0x243594320df4c3822df496c4b1af672d6fdde02f"
     }
   ],

@@ -1,0 +1,17 @@
+{
+  "note": "Repeat buyer labels from public payment patterns. monitor wallets stay listed on /stats and are left out of the real-customer count. unknown means the other on-chain activity could not be fully read.",
+  "wallets": {
+    "0x8ec901f7e2710163387d70950f680f1ea2269d15": {
+      "label": "monitor",
+      "evidence": "4 payments on 3 UTC days, every payment 2000 atomic USDC, the /price or /gas amount. No mixed route pattern."
+    },
+    "0xeda6e1203f26d0e68a0d57c10317ae03a093d776": {
+      "label": "unknown",
+      "evidence": "7 payments on 5 UTC days across 2000, 5000, and 10000 atomic USDC. Other wallet activity was not fully listed from public RPC."
+    },
+    "0xe232a31052363e22737a057853cd3a38a1c5373e": {
+      "label": "monitor",
+      "evidence": "29 payments on 2 UTC days, many routes within a few minutes. That pattern matches a listing or health check, not a trader paying before buys."
+    }
+  }
+}

@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { PAID_ROUTES } from "../discovery.mjs";
 import { TOOLS } from "../mcp/catalog.mjs";
-import { buildScreenSummary, buildVerdict, preTradeCheck, SCREEN_NOTE, VERDICT_DISCLAIMER } from "../pretrade.mjs";
+import { applyNewTokenCap, buildScreenSummary, buildVerdict, preTradeCheck, scoreConfidence, SCREEN_NOTE, VERDICT_DISCLAIMER } from "../pretrade.mjs";
 import { PRETRADE_CHAINS } from "../onchain.mjs";
 
 const PORT = 14025;
@@ -96,6 +96,21 @@ describe("pre-trade validation and screen summary", () => {
     });
     assert.equal(unknown.rating, "INSUFFICIENT_DATA");
     assert.equal(unknown.confidence, "low");
+  });
+
+  it("caps tokens younger than 72 hours at ELEVATED_RISK and keeps two-hour tokens at low confidence", () => {
+    const capped = applyNewTokenCap(
+      { rating: "LOW_RISK", confidence: "high", reasons: ["ok"] },
+      { token_age_seconds: 3 * 60 * 60 }
+    );
+    assert.equal(capped.rating, "ELEVATED_RISK");
+    assert.match(capped.reasons.join(" "), /3 hours/);
+    assert.equal(
+      applyNewTokenCap({ rating: "LOW_RISK", reasons: [] }, { token_age_seconds: 80 * 60 * 60 }).rating,
+      "LOW_RISK"
+    );
+    assert.equal(scoreConfidence({ ageSeconds: 90 * 60, sectionsOk: 4, rating: "ELEVATED_RISK", lpLockedOrBurned: true, holderHistoryKnown: true }), "low");
+    assert.equal(scoreConfidence({ ageSeconds: 10 * 24 * 60 * 60, sectionsOk: 4, rating: "LOW_RISK", lpLockedOrBurned: true, holderHistoryKnown: true }), "high");
   });
 
   it("lists /pre-trade in discovery and MCP catalogs at $0.01", () => {

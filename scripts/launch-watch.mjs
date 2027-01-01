@@ -24,11 +24,12 @@ import { runUpdateMetrics } from "./update-metrics.mjs";
 
 export const LAUNCH_WATCH_CHAINS = ["base", "robinhood", "ink"];
 export const LAUNCH_WATCH_BLOCKS = {
-  base: 1800,
-  robinhood: 6000,
-  ink: 6000,
+  base: 20000,
+  robinhood: 40000,
+  ink: 40000,
 };
-export const MAX_SAMPLES_PER_CHAIN = 3;
+export const MAX_SAMPLES_PER_CHAIN = 100;
+export const SAMPLE_TARGET_PER_CHAIN = 100;
 
 function quoteAddresses(chain) {
   const cfg = EVM_CHAINS[chain];
@@ -57,16 +58,22 @@ export function pickLaunchTokens(chain, pools, { limit = MAX_SAMPLES_PER_CHAIN }
   return picked;
 }
 
-function alreadySampledToday(records, chain, address, now) {
-  const day = now.toISOString().slice(0, 10);
+function alreadySampled(records, chain, address) {
   return (records || []).some(
     (row) =>
       row.source === "self_sampled" &&
       row.chain === chain &&
       row.address === address &&
-      row.verdict !== "INSUFFICIENT_DATA" &&
-      String(row.timestamp || "").startsWith(day)
+      row.verdict !== "INSUFFICIENT_DATA"
   );
+}
+
+function uniqueSelfSampled(records, chain) {
+  return new Set(
+    (records || [])
+      .filter((row) => row.source === "self_sampled" && row.chain === chain && row.verdict !== "INSUFFICIENT_DATA")
+      .map((row) => row.address)
+  ).size;
 }
 
 function topicAddress(topic) {
@@ -203,7 +210,8 @@ export async function runLaunchWatch({
     }
     scans.push({ chain, poolCount: scan.pools.length, tokens: scan.tokens.map((row) => row.address) });
     for (const token of scan.tokens) {
-      if (alreadySampledToday([...existing, ...sampled], chain, token.address, now)) continue;
+      if (uniqueSelfSampled([...existing, ...sampled], chain) >= SAMPLE_TARGET_PER_CHAIN) break;
+      if (alreadySampled([...existing, ...sampled], chain, token.address)) continue;
       const result = await checkFn({ chain, address: token.address }, { budgetMs: 12_000 });
       const body = result?.body || {};
       const record = buildVerdictRecord(

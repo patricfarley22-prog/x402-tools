@@ -1360,6 +1360,72 @@ export const PAID_ROUTES = [
     ),
   },
   {
+    path: "/pre-trade/batch",
+    price: "$0.02",
+    atomic: "20000",
+    summary: "Pre-trade quick screen",
+    description:
+      "Screens 2 to 10 tokens on one chain for basic red flags only. No sell simulation and no deployer history. Each token returns flagged or worth a full check, plus full_check_route /pre-trade. Query: chain and comma-separated addresses. No free trial. Cost: $0.02 (20000 atomic USDC on Base).",
+    supportedChains: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
+    inputExample: {
+      chain: "base",
+      addresses: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913,0x4200000000000000000000000000000000000006",
+    },
+    inputSchema: obj(
+      {
+        chain: str("One chain name", {
+          enum: ["base", "ethereum", "eth", "bsc", "bnb", "arbitrum", "polygon", "matic", "solana", "sol", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
+          example: "base",
+        }),
+        addresses: str("Comma-separated list of 2 to 10 token addresses or Solana mints", {
+          example: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913,0x4200000000000000000000000000000000000006",
+        }),
+      },
+      { additionalProperties: false, required: ["chain", "addresses"] }
+    ),
+    outputExample: {
+      tool: "Pre-trade quick screen",
+      chain: "base",
+      submitted: 2,
+      unique: 2,
+      results: [
+        {
+          address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+          result: "worth a full check",
+          flags: [],
+          full_check_route: "/pre-trade",
+        },
+      ],
+      full_check_route: "/pre-trade",
+      rpc_calls: 4,
+      note: "Market data and automated on-chain screen only, not financial advice",
+    },
+    outputSchema: obj(
+      {
+        tool: str("Tool name"),
+        chain: str("Resolved chain"),
+        submitted: int("Submitted address count before duplicate removal"),
+        unique: int("Unique address count"),
+        results: arr(
+          obj(
+            {
+              address: str("Token address or mint"),
+              result: str("flagged or worth a full check", { enum: ["flagged", "worth a full check"] }),
+              flags: arr(str("Basic red flag"), "Basic red flags found by the screen"),
+              full_check_route: str("Full check route", { example: "/pre-trade" }),
+            },
+            { additionalProperties: false }
+          ),
+          "One screen row per unique token"
+        ),
+        full_check_route: str("Full check route"),
+        rpc_calls: int("Public RPC calls used by the screen"),
+        note: str("Disclaimer"),
+      },
+      { additionalProperties: true, required: ["tool", "chain", "submitted", "unique", "results", "full_check_route", "note"] }
+    ),
+  },
+  {
     path: "/tx",
     price: "$0.005",
     atomic: "5000",
@@ -1623,7 +1689,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.12.0", paidRoutes: 15 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.12.0", paidRoutes: 16 },
               },
             },
           },
@@ -1659,7 +1725,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.12.0. Lists 15 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.12.0. Lists 16 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {

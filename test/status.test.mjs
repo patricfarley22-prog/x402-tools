@@ -160,6 +160,9 @@ describe("live /status routes", () => {
     assert.equal(typeof body.rpc.base.status, "string");
     assert.equal(typeof body.rpc.ink.status, "string");
     assert.equal(typeof body.rpc.robinhood.status, "string");
+    assert.equal(body.uptime7d.windowDays, 7);
+    assert.equal(typeof body.p95ByChain.base === "number" || body.p95ByChain.base == null, true);
+    assert.equal(body.dataServerErrorRate == null || typeof body.dataServerErrorRate === "number", true);
     assert.equal(JSON.stringify(body).includes("CDP_API_KEY"), false);
 
     const unpaid = await fetch(`${BASE}/pre-trade?chain=base&address=${WETH}`);

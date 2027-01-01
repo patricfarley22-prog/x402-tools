@@ -8,6 +8,21 @@ import { fileURLToPath } from "node:url";
 import { CACHE_TTLS, cachedCompute } from "./cache.mjs";
 import { TRANSFER_TOPIC, chainRpcUrls, rpcCallWithFallback } from "./onchain.mjs";
 import { loadSelfTestWallets, normalizeWallet } from "./self-test-wallets.mjs";
+
+function loadBuyerLabels() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(new URL("./config/buyer-labels.json", import.meta.url), "utf8"));
+    const wallets = raw?.wallets && typeof raw.wallets === "object" ? raw.wallets : {};
+    const out = {};
+    for (const [address, row] of Object.entries(wallets)) {
+      const key = normalizeWallet(address);
+      if (key) out[key] = row || {};
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
 const LAST_7D_MS = 7 * 24 * 60 * 60 * 1000;
 const LAST_30D_MS = 30 * 24 * 60 * 60 * 1000;
 const PAID_ROUTE_PRICES_USD = [0.01, 0.02, 0.002, 0.005, 0.03, 0.05];
@@ -168,6 +183,7 @@ export function buildRepeatBuyers(transfers, {
     const sorted = events.slice().sort((a, b) => a.atMs - b.atMs);
     const routes = [...new Set(sorted.map((row) => formatRouteInference(row.value)).filter(Boolean))];
     const totalAtomic = sorted.reduce((sum, row) => sum + Number(row.value || 0), 0);
+    const labelRow = loadBuyerLabels()[address] || { label: "unknown", evidence: "No label is recorded for this wallet." };
     buyers.push({
       wallet: shortenWallet(address),
       payments: sorted.length,
@@ -176,6 +192,9 @@ export function buildRepeatBuyers(transfers, {
       first_paid_at: sorted[0].at,
       last_paid_at: sorted[sorted.length - 1].at,
       routes,
+      label: labelRow.label || "unknown",
+      evidence: labelRow.evidence || null,
+      real_customer: labelRow.label === "trader",
     });
   }
   return buyers.sort((a, b) => b.payments - a.payments || String(a.wallet).localeCompare(String(b.wallet)));
