@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { evmRpc, findTokenPoolDiscovery, normalizeTradeChain } from "./onchain.mjs";
+import { lookupKnownToken } from "./known-tokens.mjs";
 import { simulateTokenTrade } from "./trade-sim.mjs";
 function parseJsonl(text) {
   return String(text || "")
@@ -349,6 +350,10 @@ export async function scanToken(token, previous = {}, deps = {}) {
       for (const log of logs) {
         const change = classifyLog(chain, log, token);
         if (!change) continue;
+        if (change.kind === "mint_after_launch" && lookupKnownToken(chain, address)) {
+          change.hostile = false;
+          change.detail = "A mint was seen on a known token. Known-token mints are recorded and not marked hostile.";
+        }
         const event = {
           ...change,
           status: "observed",
