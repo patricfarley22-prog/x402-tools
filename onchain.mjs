@@ -5,6 +5,7 @@ import { encodeAbiParameters, keccak256 } from "viem";
 import { CACHE_TTLS, cachedCompute, cachedJson } from "./cache.mjs";
 import { knownStableQuotes } from "./known-tokens.mjs";
 import { trialAbuseGuard } from "./rpc-budget.mjs";
+import { chargeBatchRpcIfNetwork } from "./batch-budget.mjs";
 
 const rpcPolicy = new AsyncLocalStorage();
 const rpcBackoffUntil = new Map();
@@ -460,10 +461,11 @@ function noteRpcHealth(url, { ok, latencyMs, error = null }) {
   });
 }
 
-async function rpcCall(url, method, params, { ttlMs = CACHE_TTLS.gas, timeoutMs = RPC_TIMEOUT_MS } = {}) {
+async function rpcCall(url, method, params, { ttlMs = CACHE_TTLS.gas, timeoutMs = RPC_TIMEOUT_MS, chain = null } = {}) {
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
   const started = Date.now();
   try {
+    if (chain) chargeBatchRpcIfNetwork(chain, `rpc:${url}:${method}:${body}`, ttlMs);
     const data = await cachedJson(url, {
       method: "POST",
       body,
@@ -548,7 +550,7 @@ export async function evmRpc(chain, method, params, options) {
     err.code = "UNPAID_RPC_BUDGET";
     throw err;
   }
-  return rpcCallWithFallback(chainRpcUrls(chain), method, params, options);
+  return rpcCallWithFallback(chainRpcUrls(chain), method, params, { ...options, chain });
 }
 
 export async function solanaRpc(method, params, options) {
@@ -562,6 +564,7 @@ export async function solanaRpc(method, params, options) {
     ttlMs: CACHE_TTLS.safety,
     timeoutMs: SOLANA_RPC_TIMEOUT_MS,
     ...options,
+    chain: "solana",
   });
 }
 

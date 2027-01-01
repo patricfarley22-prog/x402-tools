@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.0] - 2027-01-01
+
+- Add paid `GET /pre-trade/batch` at $0.02 for 2 to 10 tokens on one chain. The route reuses the `/pre-trade` check, has no free trial, and returns finished rows after 10 seconds with unfinished tokens marked `not_checked`.
+- Charge the batch once when at least one token returns `LOW_RISK`, `ELEVATED_RISK`, or `HIGH_RISK`. If none do, return HTTP 503 and do not settle payment.
+- Keep the original 15 paid routes and their prices unchanged. Bump the service version to 1.12.0.
+
 ## [1.11.2] - 2027-01-01
 
 - Trial quota uses Render `True-Client-IP` when that header is present. Otherwise it uses the left-most `X-Forwarded-For` address. The proxy hop is not used as the client identity.

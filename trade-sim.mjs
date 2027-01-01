@@ -4,6 +4,7 @@
 
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
 import { CACHE_TTLS, cachedJson } from "./cache.mjs";
+import { chargeBatchRpcIfNetwork } from "./batch-budget.mjs";
 import { EVM_CHAINS, chainRpcUrls, findTokenPools } from "./onchain.mjs";
 
 export const SIM_CALLER = "0x000000000000000000000000000000000000a11c";
@@ -171,15 +172,17 @@ function withTimeout(promise, timeoutMs, label) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function postRpc(url, method, params, timeoutMs) {
+async function postRpc(url, method, params, timeoutMs, chain) {
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
+  const key = `rpc:${url}:${method}:${body}`;
+  if (chain) chargeBatchRpcIfNetwork(chain, key, CACHE_TTLS.gas);
   const data = await cachedJson(url, {
     method: "POST",
     body,
     timeoutMs,
     ttlMs: CACHE_TTLS.gas,
     headers: { "content-type": "application/json" },
-    key: `rpc:${url}:${method}:${body}`,
+    key,
   });
   if (data?.error) {
     const err = new Error(data.error.message || "RPC error");
@@ -237,7 +240,7 @@ export function createChainRpc(chain, { timeoutMs = 4000 } = {}) {
         if (settled || startedCount >= urls.length) return;
         const url = urls[startedCount];
         startedCount += 1;
-        postRpc(url, method, params, timeoutMs).then(succeed).catch(failOne);
+        postRpc(url, method, params, timeoutMs, chain).then(succeed).catch(failOne);
       };
       startNext();
       for (let i = 1; i < urls.length; i += 1) {

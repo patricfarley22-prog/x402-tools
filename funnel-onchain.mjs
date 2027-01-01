@@ -15,7 +15,7 @@ export const ROUTE_PRICE_TABLE = {
   "2000": ["/price", "/gas"],
   "5000": ["/tx"],
   "10000": ["/report", "/dex", "/dex/trending", "/pre-trade"],
-  "20000": ["/safety", "/wallet", "/dex/liquidity", "/dex/new-pairs", "/launches"],
+  "20000": ["/safety", "/wallet", "/dex/liquidity", "/dex/new-pairs", "/launches", "/pre-trade/batch"],
   "30000": ["/bundle", "/audit"],
   "50000": ["/deep-audit"],
 };
@@ -48,7 +48,7 @@ export const ROUTE_PAYMENT_ATOMIC = new Set(
 );
 
 const VERIFICATION_CONFIG_PATH = path.join(ROOT, "config", "verification-wallets.json");
-const USER_AGENT = "Mozilla/5.0 (compatible; x402-tools/1.11.2)";
+const USER_AGENT = "Mozilla/5.0 (compatible; x402-tools/1.12.0)";
 
 export function parseWalletList(value) {
   return String(value || "")

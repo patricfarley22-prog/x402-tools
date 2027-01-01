@@ -12,7 +12,7 @@ import { EVM_CHAINS, normalizeTradeChain } from "./onchain.mjs";
 export const METRICS_SCHEMA_VERSION = "1.0";
 export const VERDICT_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
 export const OUTCOME_VALUES = ["RUGGED", "OK", "UNKNOWN"];
-export const VERDICT_SOURCES = ["self_sampled", "trial", "paid"];
+export const VERDICT_SOURCES = ["self_sampled", "trial", "paid", "batch"];
 export const EXAMPLE_CASE_LIMIT = 5;
 export const SMALL_SAMPLE_THRESHOLD = 30;
 export const METRICS_DISCLAIMER =

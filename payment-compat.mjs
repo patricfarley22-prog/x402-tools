@@ -25,6 +25,7 @@ const PAID_PATHS = new Set([
   "/launches",
   "/deep-audit",
   "/pre-trade",
+  "/pre-trade/batch",
   "/tx",
 ]);
 
@@ -155,6 +156,39 @@ async function invokeFacilitator(client, method, payload, requirements) {
     throw new Error(`Facilitator client is missing ${method}()`);
   }
   return client[method](payload, requirements);
+}
+
+export async function verifyPaymentWithFallback({
+  clients,
+  payload,
+  requirements,
+  allowV1RejectFallback = false,
+}) {
+  const list = Array.isArray(clients) ? clients.filter(Boolean) : [];
+  if (!list.length) throw new Error("No facilitator clients configured");
+  let lastError = null;
+  for (let i = 0; i < list.length; i += 1) {
+    const client = list[i];
+    const isLast = i === list.length - 1;
+    try {
+      const verifyResult = await invokeFacilitator(client, "verify", payload, requirements);
+      if (verifyResult?.isValid === false) {
+        if (!isLast && allowV1RejectFallback) {
+          lastError = new Error(verifyResult.invalidReason || "Facilitator rejected the payment");
+          continue;
+        }
+        return { ok: false, stage: "verify", verifyResult, facilitatorIndex: i };
+      }
+      return { ok: true, verifyResult, facilitatorIndex: i };
+    } catch (err) {
+      lastError = err;
+      const canFallback =
+        !isLast &&
+        (isFacilitatorUnavailable(err) || (allowV1RejectFallback && isV1RejectedByFacilitator(err)));
+      if (!canFallback) throw err;
+    }
+  }
+  throw lastError || new Error("All facilitators failed");
 }
 
 export async function verifyAndSettleWithFallback({
@@ -370,6 +404,24 @@ export function createV1PaymentMiddleware({
 
     try {
       const clients = typeof getClients === "function" ? await getClients() : getClients;
+      if (req.path === "/pre-trade/batch") {
+        const verified = await verifyPaymentWithFallback({
+          clients,
+          payload,
+          requirements,
+          allowV1RejectFallback: true,
+        });
+        if (!verified.ok) {
+          res.status(402).json({
+            error: "Payment required",
+            message: verified.verifyResult?.invalidReason || "Payment verification failed",
+          });
+          return;
+        }
+        req.x402V1Verified = { payload, requirements };
+        next();
+        return;
+      }
       const result = await verifyAndSettleWithFallback({
         clients,
         payload,

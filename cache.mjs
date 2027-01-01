@@ -155,7 +155,7 @@ async function runFetch(url, { timeoutMs, fetchImpl, headers, method, body }) {
       method: method || "GET",
       headers: {
         accept: "application/json",
-        "user-agent": "x402-tools/1.11.2",
+        "user-agent": "x402-tools/1.12.0",
         ...(headers || {}),
       },
       body,
@@ -300,7 +300,7 @@ export function requestBudgetMiddleware(budgetMs = REQUEST_BUDGET_MS) {
   return function requestBudget(req, res, next) {
     const timer = setTimeout(() => {
       if (!res.headersSent) {
-        if (req.path === "/pre-trade") {
+        if (req.path === "/pre-trade" || req.path === "/pre-trade/batch") {
           res.status(200).json({
             error: "Request timed out",
             verdict_rating: "INSUFFICIENT_DATA",
