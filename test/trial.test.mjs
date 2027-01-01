@@ -60,17 +60,28 @@ describe("trial limiter", () => {
     assert.equal(limiter.size() <= 3, true);
   });
 
-  it("keys the quota on the connecting client IP", () => {
+  it("keys the quota on True-Client-IP or the left-most forwarded address", () => {
     assert.equal(
       clientIp({
         headers: {
-          "cf-connecting-ip": "203.0.113.44",
-          "x-forwarded-for": "198.51.100.9, 203.0.113.44",
+          "true-client-ip": "203.0.113.44",
+          "x-forwarded-for": "198.51.100.9, 10.0.0.8",
         },
+        ip: "10.0.0.8",
+        socket: { remoteAddress: "10.0.0.8" },
       }),
       "203.0.113.44"
     );
-    assert.equal(clientIp({ headers: { "x-forwarded-for": "::ffff:203.0.113.45" } }), "203.0.113.45");
+    assert.equal(
+      clientIp({
+        headers: { "x-forwarded-for": "203.0.113.45, 10.0.0.8" },
+        ip: "10.0.0.8",
+        socket: { remoteAddress: "10.0.0.8" },
+      }),
+      "203.0.113.45"
+    );
+    assert.equal(clientIp({ headers: { "x-forwarded-for": "::ffff:203.0.113.46, 10.0.0.8" } }), "203.0.113.46");
+    assert.equal(clientIp({ headers: {}, ip: "10.0.0.8", socket: { remoteAddress: "10.0.0.8" } }), "unknown");
   });
 
   it("detects trial query and header without treating a bare request as trial", () => {
@@ -146,7 +157,7 @@ describe("live /pre-trade trial quota", () => {
     assert.match(llms, /trial=true/);
     assert.match(llms, /\/mcp/);
     const spec = await (await fetch(`${BASE}/openapi.json`)).json();
-    assert.equal(spec.info.version, "1.11.1");
+    assert.equal(spec.info.version, "1.11.2");
     assert.ok(spec.paths["/mcp"]);
     assert.ok(spec.paths["/.well-known/agent.json"]);
     const html = await (await fetch(`${BASE}/`, { headers: { accept: "text/html" } })).text();

@@ -63,7 +63,7 @@ export async function updateRobinhoodAssetSnapshot({
   const res = await fetchImpl(ASSETS_URL, {
     headers: {
       accept: "application/json",
-      "user-agent": "x402-tools/1.11.1",
+      "user-agent": "x402-tools/1.11.2",
     },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${ASSETS_URL}`);

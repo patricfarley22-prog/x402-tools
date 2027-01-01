@@ -30,16 +30,14 @@ function normalizeIp(value) {
 }
 
 export function clientIp(req) {
-  const connecting = normalizeIp(req?.headers?.["cf-connecting-ip"] || req?.headers?.["true-client-ip"]);
-  if (connecting) return connecting;
+  const trueClient = normalizeIp(req?.headers?.["true-client-ip"]);
+  if (trueClient) return trueClient;
   const forwarded = String(req?.headers?.["x-forwarded-for"] || "")
     .split(",")
     .map((part) => normalizeIp(part))
     .filter(Boolean);
   if (forwarded.length) return forwarded[0];
-  const realIp = normalizeIp(req?.headers?.["x-real-ip"]);
-  if (realIp) return realIp;
-  return normalizeIp(req?.ip || req?.socket?.remoteAddress || "unknown") || "unknown";
+  return "unknown";
 }
 
 export function hashClientId(ip, salt = PROCESS_SALT) {
