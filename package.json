@@ -13,7 +13,6 @@
   },
   "files": [
     "LICENSE",
-    "pages/",
     "README.md",
     "server.mjs",
     "audit.mjs",

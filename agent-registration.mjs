@@ -1,20 +1,20 @@
 // ERC-8004 registration file for x402-tools.
 // Spec: https://eips.ethereum.org/EIPS/eip-8004
-// agentId stays unset until Patric registers on-chain.
+// Base agentId 1244996 was registered on 2027-01-01.
 
 export const BASE_IDENTITY_REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432";
 export const BASE_REPUTATION_REGISTRY = "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63";
 
 export function agentRegistrationFile({
   publicBaseUrl = "https://x402-tools.onrender.com",
-  agentId = null,
+  agentId = 1244996,
 } = {}) {
   const base = String(publicBaseUrl || "https://x402-tools.onrender.com").replace(/\/$/, "");
   const registrations = [];
   if (agentId != null && String(agentId).trim() !== "") {
     registrations.push({
       agentId: Number(agentId),
-      agentRegistry: `eip155:8453:${BASE_IDENTITY_REGISTRY}`,
+      agentRegistry: "eip155:8453:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
     });
   }
   return {

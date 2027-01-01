@@ -9,12 +9,14 @@ const BASE = `http://127.0.0.1:${PORT}`;
 let child;
 
 describe("ERC-8004 registration file", () => {
-  it("matches the registration-v1 fields and leaves agentId unset", () => {
+  it("matches the registration-v1 fields and lists the Base agent registration", () => {
     const file = agentRegistrationFile({ publicBaseUrl: "https://x402-tools.onrender.com" });
     assert.equal(file.type, "https://eips.ethereum.org/EIPS/eip-8004#registration-v1");
     assert.equal(file.x402Support, true);
     assert.equal(file.payment.payTo, "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb");
-    assert.equal(file.registrations.length, 0);
+    assert.deepEqual(file.registrations, [
+      { agentId: 1244996, agentRegistry: "eip155:8453:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432" },
+    ]);
     assert.equal(BASE_IDENTITY_REGISTRY, "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432");
     assert.equal(file.services.some((row) => row.endpoint.endsWith("/terms")), true);
   });
@@ -49,5 +51,8 @@ describe("ERC-8004 registration route", () => {
     const body = await res.json();
     assert.equal(body.type, "https://eips.ethereum.org/EIPS/eip-8004#registration-v1");
     assert.equal(body.x402Support, true);
+    assert.deepEqual(body.registrations, [
+      { agentId: 1244996, agentRegistry: "eip155:8453:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432" },
+    ]);
   });
 });

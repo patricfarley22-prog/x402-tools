@@ -1653,7 +1653,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent-registration.json": freeGet({
         summary: "ERC-8004 agent registration file",
         description:
-          "Free ERC-8004 registration-v1 file for x402-tools. registrations stays empty until an on-chain agentId exists.",
+          "Free ERC-8004 registration-v1 file for x402-tools. registrations lists Base agentId 1244996.",
         responses: { 200: { description: "ERC-8004 registration JSON" } },
       }),
       "/.well-known/agent.json": freeGet({
