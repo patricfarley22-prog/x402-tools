@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - server.json
+      - .github/workflows/publish-mcp.yml
 
 permissions:
   id-token: write
