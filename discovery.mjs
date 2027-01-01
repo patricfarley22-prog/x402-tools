@@ -1579,6 +1579,17 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
           "Free HTML status page with uptime, version, rolling 24h p50/p95 latency, and per-chain RPC health. Cached RPC probes keep this page fast.",
         responses: { 200: { description: "HTML status page" } },
       }),
+      "/terms": freeGet({
+        summary: "Plain-English terms",
+        description:
+          "Free HTML terms. Checks are information only, not financial advice. Accuracy is not guaranteed. Buyers are responsible for their own trades and decisions.",
+        responses: { 200: { description: "HTML terms page" } },
+      }),
+      "/terms.json": freeGet({
+        summary: "JSON terms",
+        description: "Free JSON terms with the same sections as GET /terms.",
+        responses: { 200: { description: "JSON terms document" } },
+      }),
       "/status.json": freeGet({
         summary: "JSON service status",
         description:
@@ -1727,7 +1738,7 @@ export function wellKnownX402({ publicBaseUrl, payTo, network, facilitatorUrl })
     x402Version: 2,
     kind: "resource-server",
     name: "Patric's x402 Tools",
-    description: "Pay-per-call crypto data APIs. Native USDC on Base mainnet. Paid routes advertise extensions.bazaar discovery metadata for PayAI Bazaar, Coinbase CDP Bazaar, and Agentic.Market.",
+    description: "Pay-per-call crypto data APIs. Native USDC on Base mainnet. Paid routes advertise extensions.bazaar discovery metadata for PayAI Bazaar, Coinbase CDP Bazaar, and Agentic.Market. Terms: /terms.",
     facilitator: facilitatorUrl,
     facilitators: {
       primary: "Coinbase CDP Facilitator when CDP_API_KEY_ID and CDP_API_KEY_SECRET are set",

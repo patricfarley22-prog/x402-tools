@@ -48,5 +48,6 @@ export function preTradeToolManifest({
       },
     ],
     creatorAddress: String(creatorAddress || "").toLowerCase(),
+    termsOfService: `${origin}/terms`,
   };
 }

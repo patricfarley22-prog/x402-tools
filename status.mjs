@@ -121,7 +121,7 @@ export function renderStatusHtml(snapshot, { publicBaseUrl = "" } = {}) {
 </head>
 <body>
   <main>
-    <p class="muted"><a href="/">Storefront</a> · <a href="/status.json">/status.json</a> · <a href="/health">/health</a> · <a href="/metrics">/metrics</a></p>
+    <p class="muted"><a href="/">Storefront</a> · <a href="/status.json">/status.json</a> · <a href="/health">/health</a> · <a href="/metrics">/metrics</a> · <a href="/terms">/terms</a></p>
     <h1>Service status</h1>
     <p>Developers can check this page before trusting the shop. Latency numbers come from this process over the last 24 hours.</p>
     <p class="note">${escapeHtml(data.note || "")}</p>

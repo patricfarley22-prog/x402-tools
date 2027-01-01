@@ -114,6 +114,7 @@ import { insufficientPreTradeBody } from "./pretrade.mjs";
 import { maybeRefreshPrewarm, schedulePrewarm } from "./prewarm.mjs";
 import { loadBazaarStatus } from "./bazaar.mjs";
 import { attachReceipt, publicKeyInfo, verifyReceipt } from "./receipts.mjs";
+import { renderTermsHtml, termsDocument } from "./terms.mjs";
 import { createTrialLimiter as createVerifyLimiter } from "./trial.mjs";
 import { runAsUnpaid, trialAbuseGuard } from "./rpc-budget.mjs";
 import {
@@ -726,6 +727,8 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /health](${PUBLIC_BASE_URL}/health): local liveness JSON with uptimeSeconds, version, paidRoutes, and cache status
 - [GET /status](${PUBLIC_BASE_URL}/status): free HTML status page with uptime, version, 24h p50/p95 latency, and per-chain RPC health
 - [GET /status.json](${PUBLIC_BASE_URL}/status.json): free JSON status payload with the same fields as /status
+- [GET /terms](${PUBLIC_BASE_URL}/terms): free plain-English terms page. Checks are information only, not financial advice, and accuracy is not guaranteed.
+- [GET /terms.json](${PUBLIC_BASE_URL}/terms.json): the same terms as JSON
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
@@ -934,6 +937,25 @@ function sendWellKnownX402(_req, res) {
 
 app.get("/.well-known/x402", sendWellKnownX402);
 app.get("/.well-known/x402.json", sendWellKnownX402);
+
+app.get("/terms.json", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  res.json(termsDocument({ publicBaseUrl: PUBLIC_BASE_URL }));
+});
+
+app.get("/terms", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Access-Control-Allow-Origin", "*");
+  const doc = termsDocument({ publicBaseUrl: PUBLIC_BASE_URL });
+  const accept = String(req.headers.accept || "").toLowerCase();
+  if (String(req.query?.format || "").toLowerCase() === "json" || /(?:^|,)\s*application\/json\s*(?:;|,|$)/.test(accept)) {
+    res.json(doc);
+    return;
+  }
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(renderTermsHtml(doc));
+});
 
 app.get("/.well-known/x402-tools-signing-key", (_req, res) => {
   res.set("Cache-Control", "no-store");

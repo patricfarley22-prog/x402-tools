@@ -260,7 +260,7 @@ export function createRemoteMcp({ version, localBaseUrl, publicBaseUrl }) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: SERVER_INFO_NAME, version },
           instructions:
-            `Remote MCP for x402-tools. Free tools: list_routes, check_health, pre_trade_trial. Paid catalog tools return x402 payment terms and the route URL unless X-PAYMENT or PAYMENT-SIGNATURE is forwarded. ${AFFILIATION_NOTICE}`,
+            `Remote MCP for x402-tools. Free tools: list_routes, check_health, pre_trade_trial. Paid catalog tools return x402 payment terms and the route URL unless X-PAYMENT or PAYMENT-SIGNATURE is forwarded. Terms: /terms. ${AFFILIATION_NOTICE}`,
         }),
       };
     }

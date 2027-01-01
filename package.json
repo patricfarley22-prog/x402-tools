@@ -46,6 +46,7 @@
     "payment-reconciliation.mjs",
     "rpc-budget.mjs",
     "receipts.mjs",
+    "terms.mjs",
     "ai-tool-manifest.mjs",
     "affiliation.mjs",
     "agent-card.mjs",

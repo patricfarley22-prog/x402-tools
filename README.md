@@ -16,6 +16,7 @@ Copy-paste examples:
 
 Live service status: [https://x402-tools.onrender.com/status](https://x402-tools.onrender.com/status)
 Live accuracy metrics: [https://x402-tools.onrender.com/metrics](https://x402-tools.onrender.com/metrics)
+Terms: [https://x402-tools.onrender.com/terms](https://x402-tools.onrender.com/terms)
 
 [![x402-tools MCP server](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools/badges/card.svg)](https://glama.ai/mcp/servers/patricfarley22-prog/x402-tools)
 

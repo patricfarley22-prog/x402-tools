@@ -13,6 +13,8 @@ export const DISCOVERY_PATHS = [
   "/health",
   "/status",
   "/status.json",
+  "/terms",
+  "/terms.json",
   "/llms.txt",
   "/openapi.json",
   "/.well-known/x402",
