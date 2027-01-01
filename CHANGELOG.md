@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.11.2] - 2027-01-01
+
+- Trial quota uses Render `True-Client-IP` when that header is present. Otherwise it uses the left-most `X-Forwarded-For` address. The proxy hop is not used as the client identity.
+- Keep 15 paid routes and frozen prices. Bump the service version to 1.11.2.
+
 ## [1.11.1] - 2027-01-01
 
 - Missing or partial pool reads no longer produce `HIGH_RISK` by themselves. `NO_LIQUIDITY` and thin-liquidity flags apply only after pool discovery finishes. A partial read returns `INSUFFICIENT_DATA` or the rating from the data that did come back, with `RPC_PARTIAL_DATA`.
