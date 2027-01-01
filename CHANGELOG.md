@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.1] - 2027-01-01
+
+- Add a background change-watch engine for recent Base, Robinhood Chain, and Ink tokens. Failed reads are stored as not_checked.
+- Add /pre-trade fields rechecked_at and last_change when history exists, plus reason code changed_after_launch.
+- Show tokens that turned hostile after launch on /metrics, and change-watch health on /status.
+- Build /watch and /approval-check, but keep both disabled and unlisted until prices are approved. Both return HTTP 503 coming soon.
+- Keep paid route count at 16. Version 1.12.1.
+
 ## [1.12.0] - 2027-01-01
 
 - Lock outcome rules as RUG, DIED, ALIVE, and UNKNOWN. Missing data is never RUG. Only RUG counts as a miss.
