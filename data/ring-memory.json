@@ -1,0 +1,1159 @@
+{
+  "updated_at": "2027-01-02T14:19:38.505Z",
+  "note": "Wallets are stored only with a public source link. This file does not identify people.",
+  "sources": [
+    "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+    "https://cryptobriefing.com/wazz-robinhood-chain-rug-pull-18m/",
+    "https://threadout.app/thread/2104194307628621976-i-just-uncovered-the-biggest-serial-rugpulling-and-extractio"
+  ],
+  "launches": [
+    {
+      "chain": "robinhood",
+      "token": "0x5e55f18453545d0d4314c5106a2d8db934298e95",
+      "symbol": "DEED",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "wallets": [
+        "0x0052bb21e9cccfcb790913fe3d9bc52cc45d9dd9",
+        "0x1e9932ea2b1c8455c59e5b6470eef7add0e472c7",
+        "0xf136dc575dcd22a437fa6ffb6985a4b834ab6914",
+        "0x12d78d0f2bac3759e826921015d1970979a29d87",
+        "0xec48eb4b393b8530021834e691f752f7af21b22c",
+        "0x060919e2b74d97c27bf9b05af889f0d58926316d",
+        "0xf00d2ca97fbbe9be9c5fc8958796ceae52479f70",
+        "0xf05a2da7756ad3d9042d9f95ab8fa0c57cd73994",
+        "0xe8de9c1fe3ba56565e1404b1aa0b44c343311ddd",
+        "0x253da72c1fdf6b40ec1b6abeb303c4947202f899",
+        "0x1e201a4100fa04527b34ebd530fb2872b019a787",
+        "0x24ae6b0613e4ccda784639ef313912096b2ffb2c",
+        "0x0c43d76b707996048a8bae3e13fc11d07d241e44",
+        "0xe9a44288833f6e9705d0eb212184613939a40e48",
+        "0xfb989282a8f7d62d41f38cd3a6f85c48964bc30e",
+        "0xddbbd2a7adc8ea870344a7baf95f1779f768a8d3",
+        "0x0b94b32e8e8d1eb211dec7bdeb2db4a4760ea04a",
+        "0xf3633700da2b3b9c946503a947e64295e5b661fc",
+        "0x01fe01362ef57b1301d4718bc11bc9711dacf6bc",
+        "0x2d66eb921f1d337a19771b3416f662d7cdcc6086",
+        "0xda0af42774bca65e27b26b3c9891d8a1a521ac87",
+        "0xda0fad06709ea53ea001c96fa43eaabe35ba9367",
+        "0xf7281eef9ac490a67e5fcc9c91e7b524746e395d",
+        "0xddc11a7ec9d2bc8151d0ebcd7a2f689f28a49b78",
+        "0xecbf675d1044e888bf69ddb9a3779be9cd3f760b",
+        "0x1369167cf10ef789ae1fe6ada33cda9ffdaf2dc3"
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "token": "0x80baa4b3bfac6f4978700df824b1b3d98e889136",
+      "symbol": "CRUMBS",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "wallets": [
+        "0x00607ec8622cf64cf6735090891d5870a1598fe4",
+        "0xbdf59e8c70cda76dc1759126225dfae68805c34f",
+        "0xbab94234425c0bbef6a28be639bf45214b839bb9",
+        "0xd0e4ce3dfa12f6409a8a450db74b1d0e274fc233",
+        "0xd973b739273cb0ebab66911513859ca4c12cb57b",
+        "0xb588405138568f94717363a72dbca82d549268df",
+        "0xb8eec3c7bb88166abeb761e6678e83765a2a0780",
+        "0xd6fc67d9a1f81100d2e9c93116cbdfb4982dac99",
+        "0xae18344695398fa4f71c880f9eb43f9cf345d384",
+        "0xbca543efa9467c1508c570a847e83433efec7994",
+        "0xb1245d3ab8337b5fa6de06a3a24d6a0ff1eec566",
+        "0xd6955c3288c94c60d246837f8389e3e342cd6f3e",
+        "0xc52da2f60325419f33cef64fe97015592e531506",
+        "0xdaa724ca1cbbaf9da27350630dfd83e41e67ba7a",
+        "0xdbcecef0d600e9b8af8c58faffdde17128f898ec",
+        "0xbbbb9ad086ee514de1cdc53effc275ad73ff47a3"
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "token": "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d",
+      "symbol": "LEGS",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "wallets": [
+        "0x387d8614e8399af5736f431f70f3fab8051783cb",
+        "0xe8dcda8137fa5a9efe63b17291d9d739e06fa2d4",
+        "0x548a347d7b16c9ee9a55980df331c64882ec1c41",
+        "0xdb6b4ebc7e0872ff29733cf3517788f3f4891860",
+        "0xdde02c81aa69faac25578c8970eb18ab6b7a0e06",
+        "0xfaea4304cfa736e4ea260b875627661aa166847b",
+        "0x1d79aaa06111c08c435551ac3ead2b759259cb55",
+        "0x2ccfb142d3a9d4c86350ff9525a94ec6164141e8",
+        "0x9e09838450d325e8a3975867911d88e8956cc734",
+        "0x001ffdcdb62f6d8eb5e4968689b6d889d5c23d4f",
+        "0xfd3d5b31693fba53fc23925921d6e875dda48bb6",
+        "0x2245ce6f91cba089960f361f46d6c494cb9d0c95",
+        "0x24d8db560372df2d89a041f8ea673e26a9f5b644",
+        "0x5b5610e2e814f5a5a0cb6566aebc86b25ab4a2f6",
+        "0xedaba60f81e324c1d071e85b1cfa17698fca1e21",
+        "0x3cbf20fac9df9b0aa66dfaeaa0008a8612e2089b"
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "token": "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5",
+      "symbol": "DRAFT",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "wallets": [
+        "0x02b208a186a9567bfe70152d0421558f87edb6b7",
+        "0x9cf40f8b145fa47c1143f73906e99cd4c56f2240",
+        "0xa5043ec69df7ad61f9d0b63601265c486627c90f",
+        "0xaf5fc8bc917dbcb5f956536e6798bdbba5172253",
+        "0x9f04baefe4b9e2f96a7cae75e0f5fc0160d04489",
+        "0x9c5c665ae08b5f6240eb34c172dda26fd355f35d",
+        "0xaecccab63f0da4678f3e85b5eb6db65667585d48",
+        "0x8a44928cf168064e068d2123f85cf168a8f5c837",
+        "0x9bcf1d3f5075cdf2bf4f96ed5d3df6bb9ae18174",
+        "0x9eb970f15ca1c03b569fe3def2fdffa9bf88a4ef",
+        "0xb1042f826d55ea06a0728d2d12584b5aeeb05e05",
+        "0x90cfc3ecba35a76f2641ae4fc8aacb378de95729",
+        "0x904c2b5ade60210e6459778053ddc92de7727185",
+        "0x9deeb9569a9a4d939c5f4c996949c62c7d6c09b2",
+        "0xa3d2d8a664d89aa86d3249840ea68dacb047769e",
+        "0x8ddb53b0c7a4367a0befb9daa488590a4cea5282"
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "token": "0x948647a06a6422dceea3711297f82aef68ec641c",
+      "symbol": "WAIFU",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "wallets": [
+        "0x0205ca243ff175b7219587d1d9b95c1b54f6b5b1",
+        "0xadd186bb7a34d4733fa471031b0e838eaab29500",
+        "0xb9cb4f7859417cd384e056c605c57927b68c8d5f",
+        "0x9eef2f8c9347233aac23cfc041ec162db017ba4b",
+        "0x9c3b01f9f9e106a6a690327d5ec6c58d2b355b78",
+        "0xaac134f761b50ea7d41ddd35027e277b6afdb557",
+        "0x9dd0628bb61d3702a51769e58cca3aea7c02ea6e",
+        "0xb47bcdbeb23b5244ed517799a56d616e4784e3a1",
+        "0xa6584bd48887e1f1231ff3438a91b43622e43b83",
+        "0xa22be2d5aca23fef217bd6d8fb9d1076fdcb0b3c",
+        "0xa61bf49aecab6bb02d15ddd2fd0e69e50f43f811",
+        "0x989c771f7343cfb563d468e0e1959f700c2bb3e8",
+        "0x9e16de1f521b0ab3d8a3e51c9319b6256fc3e010",
+        "0xb2399c7f008212a96a5a34099731b99d58b7842b",
+        "0xa447140fbf80fd56fad1d9168a16ad4398056348",
+        "0xa3c253b74056acd78076796096493de80a50daf7"
+      ]
+    },
+    {
+      "chain": "robinhood",
+      "token": "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad",
+      "symbol": "EQUITY",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "wallets": [
+        "0xfc2d967fe7a7339b502f986b6e718d36a928b09e",
+        "0x9372d9124bfa5a72193ec792ddb00e30735805c0",
+        "0x846d1e9f6793bd54b58a529d4eeabad359f4ce58",
+        "0x9300238b24f8e7b4e6b1c77bf226936940bacd1c",
+        "0x29d1c4d6e18782b534cb02a7e91504d1f574fbd9",
+        "0x9ffea17f5aabeef34cfdc5da1ae2d8210154547a",
+        "0x352eb4a82bdf106f655fb78c528d8d236b1d85b8",
+        "0xafa37d943c6c6d7a379f03ea8277a0695abf1a20",
+        "0x072bf3e9ae89ae7979b252e52c6996f9c71c4a62",
+        "0xcdb3d34125d746a03d5f3d97cbaa149bb69224fd",
+        "0x9ec105cba47a4373ac6aca4a73fe62bc63d7088b",
+        "0x410aedf9da69d569ba7594efde9c14753e1da574",
+        "0x36fdb8c8abcb783352dfdd17b355af895da2e334",
+        "0x512e65f840700b8e5f0f9498c103c4da4304379d",
+        "0xa6ad130ef5aab4620f909513125100a2a4712557",
+        "0xe0bc05ed6c6b0e1d02b65fb4e86e15fb5ad0180c",
+        "0x1c38a9655705d89c0fb4da571ab3fe4b48cdae09",
+        "0x066db406dca12a7c8f4093ec34945e30c279fb2e",
+        "0x5864f075ecc1aba191b79575cbc23d7885321ff8",
+        "0x8f4c2d87db8e31d4011d739387d53606e64b4e19",
+        "0x19ffc864e95a560f4226cabf70bec475e91441ea",
+        "0x817910ac723c3921044039c5d2fe32183f3daf84",
+        "0x58d1b52f74efefa3c9fcca5223bcc1a57bd55981",
+        "0xb9b2640c6eca280c4a1d22e9a0df5990c2226525",
+        "0x252e4bd72c2f9802ea5c1ef1e34510bb838151d2",
+        "0x20214c6993e56a10cf3372d80b0df19fb9379edd",
+        "0x3020c0f850ab9ecedd0dca3b0cf71fefe065e604",
+        "0x3a5bad3f67245614fb92d904540d544c58464885",
+        "0x393e0df2efd63de2c1b247a21814cb56b314764e",
+        "0x6458ab7dac27ffacf6ce258f5efad2385564dc4a",
+        "0x0227d6ac9d9c5714289d76c1bc7bea1f2da3d55a",
+        "0x85384c488fa6d842f9a514a0ec456906231b86a6"
+      ]
+    }
+  ],
+  "wallets": [
+    {
+      "address": "0x0052bb21e9cccfcb790913fe3d9bc52cc45d9dd9",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x1e9932ea2b1c8455c59e5b6470eef7add0e472c7",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xf136dc575dcd22a437fa6ffb6985a4b834ab6914",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x12d78d0f2bac3759e826921015d1970979a29d87",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xec48eb4b393b8530021834e691f752f7af21b22c",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x060919e2b74d97c27bf9b05af889f0d58926316d",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xf00d2ca97fbbe9be9c5fc8958796ceae52479f70",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xf05a2da7756ad3d9042d9f95ab8fa0c57cd73994",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xe8de9c1fe3ba56565e1404b1aa0b44c343311ddd",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x253da72c1fdf6b40ec1b6abeb303c4947202f899",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x1e201a4100fa04527b34ebd530fb2872b019a787",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x24ae6b0613e4ccda784639ef313912096b2ffb2c",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x0c43d76b707996048a8bae3e13fc11d07d241e44",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xe9a44288833f6e9705d0eb212184613939a40e48",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xfb989282a8f7d62d41f38cd3a6f85c48964bc30e",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xddbbd2a7adc8ea870344a7baf95f1779f768a8d3",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x0b94b32e8e8d1eb211dec7bdeb2db4a4760ea04a",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xf3633700da2b3b9c946503a947e64295e5b661fc",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x01fe01362ef57b1301d4718bc11bc9711dacf6bc",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x2d66eb921f1d337a19771b3416f662d7cdcc6086",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xda0af42774bca65e27b26b3c9891d8a1a521ac87",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xda0fad06709ea53ea001c96fa43eaabe35ba9367",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xf7281eef9ac490a67e5fcc9c91e7b524746e395d",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xddc11a7ec9d2bc8151d0ebcd7a2f689f28a49b78",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0xecbf675d1044e888bf69ddb9a3779be9cd3f760b",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x1369167cf10ef789ae1fe6ada33cda9ffdaf2dc3",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x5e55f18453545d0d4314c5106a2d8db934298e95"
+      ]
+    },
+    {
+      "address": "0x00607ec8622cf64cf6735090891d5870a1598fe4",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xbdf59e8c70cda76dc1759126225dfae68805c34f",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xbab94234425c0bbef6a28be639bf45214b839bb9",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xd0e4ce3dfa12f6409a8a450db74b1d0e274fc233",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xd973b739273cb0ebab66911513859ca4c12cb57b",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xb588405138568f94717363a72dbca82d549268df",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xb8eec3c7bb88166abeb761e6678e83765a2a0780",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xd6fc67d9a1f81100d2e9c93116cbdfb4982dac99",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xae18344695398fa4f71c880f9eb43f9cf345d384",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xbca543efa9467c1508c570a847e83433efec7994",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xb1245d3ab8337b5fa6de06a3a24d6a0ff1eec566",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xd6955c3288c94c60d246837f8389e3e342cd6f3e",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xc52da2f60325419f33cef64fe97015592e531506",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xdaa724ca1cbbaf9da27350630dfd83e41e67ba7a",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xdbcecef0d600e9b8af8c58faffdde17128f898ec",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0xbbbb9ad086ee514de1cdc53effc275ad73ff47a3",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x80baa4b3bfac6f4978700df824b1b3d98e889136"
+      ]
+    },
+    {
+      "address": "0x387d8614e8399af5736f431f70f3fab8051783cb",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0xe8dcda8137fa5a9efe63b17291d9d739e06fa2d4",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x548a347d7b16c9ee9a55980df331c64882ec1c41",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0xdb6b4ebc7e0872ff29733cf3517788f3f4891860",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0xdde02c81aa69faac25578c8970eb18ab6b7a0e06",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0xfaea4304cfa736e4ea260b875627661aa166847b",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x1d79aaa06111c08c435551ac3ead2b759259cb55",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x2ccfb142d3a9d4c86350ff9525a94ec6164141e8",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x9e09838450d325e8a3975867911d88e8956cc734",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x001ffdcdb62f6d8eb5e4968689b6d889d5c23d4f",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0xfd3d5b31693fba53fc23925921d6e875dda48bb6",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x2245ce6f91cba089960f361f46d6c494cb9d0c95",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x24d8db560372df2d89a041f8ea673e26a9f5b644",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x5b5610e2e814f5a5a0cb6566aebc86b25ab4a2f6",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0xedaba60f81e324c1d071e85b1cfa17698fca1e21",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x3cbf20fac9df9b0aa66dfaeaa0008a8612e2089b",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d"
+      ]
+    },
+    {
+      "address": "0x02b208a186a9567bfe70152d0421558f87edb6b7",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x9cf40f8b145fa47c1143f73906e99cd4c56f2240",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0xa5043ec69df7ad61f9d0b63601265c486627c90f",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0xaf5fc8bc917dbcb5f956536e6798bdbba5172253",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x9f04baefe4b9e2f96a7cae75e0f5fc0160d04489",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x9c5c665ae08b5f6240eb34c172dda26fd355f35d",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0xaecccab63f0da4678f3e85b5eb6db65667585d48",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x8a44928cf168064e068d2123f85cf168a8f5c837",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x9bcf1d3f5075cdf2bf4f96ed5d3df6bb9ae18174",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x9eb970f15ca1c03b569fe3def2fdffa9bf88a4ef",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0xb1042f826d55ea06a0728d2d12584b5aeeb05e05",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x90cfc3ecba35a76f2641ae4fc8aacb378de95729",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x904c2b5ade60210e6459778053ddc92de7727185",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x9deeb9569a9a4d939c5f4c996949c62c7d6c09b2",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0xa3d2d8a664d89aa86d3249840ea68dacb047769e",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x8ddb53b0c7a4367a0befb9daa488590a4cea5282",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5"
+      ]
+    },
+    {
+      "address": "0x0205ca243ff175b7219587d1d9b95c1b54f6b5b1",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xadd186bb7a34d4733fa471031b0e838eaab29500",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xb9cb4f7859417cd384e056c605c57927b68c8d5f",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0x9eef2f8c9347233aac23cfc041ec162db017ba4b",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0x9c3b01f9f9e106a6a690327d5ec6c58d2b355b78",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xaac134f761b50ea7d41ddd35027e277b6afdb557",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0x9dd0628bb61d3702a51769e58cca3aea7c02ea6e",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xb47bcdbeb23b5244ed517799a56d616e4784e3a1",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xa6584bd48887e1f1231ff3438a91b43622e43b83",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xa22be2d5aca23fef217bd6d8fb9d1076fdcb0b3c",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xa61bf49aecab6bb02d15ddd2fd0e69e50f43f811",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0x989c771f7343cfb563d468e0e1959f700c2bb3e8",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0x9e16de1f521b0ab3d8a3e51c9319b6256fc3e010",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xb2399c7f008212a96a5a34099731b99d58b7842b",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xa447140fbf80fd56fad1d9168a16ad4398056348",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xa3c253b74056acd78076796096493de80a50daf7",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x948647a06a6422dceea3711297f82aef68ec641c"
+      ]
+    },
+    {
+      "address": "0xfc2d967fe7a7339b502f986b6e718d36a928b09e",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x9372d9124bfa5a72193ec792ddb00e30735805c0",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x846d1e9f6793bd54b58a529d4eeabad359f4ce58",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x9300238b24f8e7b4e6b1c77bf226936940bacd1c",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x29d1c4d6e18782b534cb02a7e91504d1f574fbd9",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x9ffea17f5aabeef34cfdc5da1ae2d8210154547a",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x352eb4a82bdf106f655fb78c528d8d236b1d85b8",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0xafa37d943c6c6d7a379f03ea8277a0695abf1a20",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x072bf3e9ae89ae7979b252e52c6996f9c71c4a62",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0xcdb3d34125d746a03d5f3d97cbaa149bb69224fd",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x9ec105cba47a4373ac6aca4a73fe62bc63d7088b",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x410aedf9da69d569ba7594efde9c14753e1da574",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x36fdb8c8abcb783352dfdd17b355af895da2e334",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x512e65f840700b8e5f0f9498c103c4da4304379d",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0xa6ad130ef5aab4620f909513125100a2a4712557",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0xe0bc05ed6c6b0e1d02b65fb4e86e15fb5ad0180c",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x1c38a9655705d89c0fb4da571ab3fe4b48cdae09",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x066db406dca12a7c8f4093ec34945e30c279fb2e",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x5864f075ecc1aba191b79575cbc23d7885321ff8",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x8f4c2d87db8e31d4011d739387d53606e64b4e19",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x19ffc864e95a560f4226cabf70bec475e91441ea",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x817910ac723c3921044039c5d2fe32183f3daf84",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x58d1b52f74efefa3c9fcca5223bcc1a57bd55981",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0xb9b2640c6eca280c4a1d22e9a0df5990c2226525",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x252e4bd72c2f9802ea5c1ef1e34510bb838151d2",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x20214c6993e56a10cf3372d80b0df19fb9379edd",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x3020c0f850ab9ecedd0dca3b0cf71fefe065e604",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x3a5bad3f67245614fb92d904540d544c58464885",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x393e0df2efd63de2c1b247a21814cb56b314764e",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x6458ab7dac27ffacf6ce258f5efad2385564dc4a",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x0227d6ac9d9c5714289d76c1bc7bea1f2da3d55a",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    },
+    {
+      "address": "0x85384c488fa6d842f9a514a0ec456906231b86a6",
+      "source": "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "source_label": "early-buyer wallet from a launch named in a public report",
+      "launches": [
+        "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad"
+      ]
+    }
+  ]
+}

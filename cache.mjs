@@ -10,7 +10,7 @@ export const CACHE_TTL_MS = 90_000; // default when a URL has no data-type match
 export const STALE_TTL_MS = 30 * 60_000;
 export const UPSTREAM_TIMEOUT_MS = 4_000;
 export const REQUEST_BUDGET_MS = 12_000;
-export const PRETRADE_BUDGET_MS = 8_000;
+export const PRETRADE_BUDGET_MS = 10_000;
 export const MAX_CACHE_ENTRIES = 750;
 
 export const CACHE_TTLS = {
@@ -155,7 +155,7 @@ async function runFetch(url, { timeoutMs, fetchImpl, headers, method, body }) {
       method: method || "GET",
       headers: {
         accept: "application/json",
-        "user-agent": "x402-tools/1.14.0",
+        "user-agent": "x402-tools/1.15.0",
         ...(headers || {}),
       },
       body,

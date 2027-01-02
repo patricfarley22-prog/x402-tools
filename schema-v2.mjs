@@ -41,6 +41,10 @@ export const REASON_CODES = Object.freeze([
   "new_token_unproven",
   "changed_after_launch",
   "creator_controls_liquidity",
+  "exempt_wallets_bought_supply",
+  "bundled_supply",
+  "linked_cluster_concentration",
+  "linked_to_prior_rug_wallets",
 ]);
 
 export const REASON_CODE_SET = new Set(REASON_CODES);
@@ -278,6 +282,7 @@ export function buildReasonCodes({
   ownerPowers,
   lpLockedOrBurned,
   creatorControlsLiquidity = null,
+  insider = null,
 }) {
   const codes = [];
 
@@ -328,6 +333,18 @@ export function buildReasonCodes({
 
   if (lpLockedOrBurned === false) pushCode(codes, "LP_NOT_LOCKED_OR_BURNED");
   if (creatorControlsLiquidity === true) pushCode(codes, "creator_controls_liquidity");
+  if (insider && insider.status !== "not_checked") {
+    if (typeof insider.exempt_wallets_supply_pct === "number" && insider.exempt_wallets_supply_pct >= 20) {
+      pushCode(codes, "exempt_wallets_bought_supply");
+    }
+    if (typeof insider.bundled_supply_pct === "number" && insider.bundled_supply_pct >= 30) {
+      pushCode(codes, "bundled_supply");
+    }
+    if (typeof insider.largest_cluster_supply_pct === "number" && insider.largest_cluster_supply_pct >= 30) {
+      pushCode(codes, "linked_cluster_concentration");
+    }
+    if (insider.ring_link === "strong") pushCode(codes, "linked_to_prior_rug_wallets");
+  }
 
   const rugs = deployer?.prior_rugs_found;
   if (typeof rugs === "number" && rugs > 0) pushCode(codes, "DEPLOYER_PRIOR_RUGS");
@@ -385,6 +402,18 @@ export function applyMetadataReasonCodes(verdict, reasonCodes) {
     next.rating = "ELEVATED_RISK";
     const reason = "The deployer still holds at least half of the pool LP tokens, so that liquidity can be removed.";
     if (!next.reasons.includes(reason)) next.reasons.push(reason);
+  }
+  if (reasonCodes.includes("exempt_wallets_bought_supply") && next.rating === "LOW_RISK") {
+    next.rating = "ELEVATED_RISK";
+  }
+  if (reasonCodes.includes("bundled_supply") && next.rating === "LOW_RISK") {
+    next.rating = "ELEVATED_RISK";
+  }
+  if (reasonCodes.includes("linked_cluster_concentration") && next.rating === "LOW_RISK") {
+    next.rating = "ELEVATED_RISK";
+  }
+  if (reasonCodes.includes("linked_to_prior_rug_wallets") && next.rating === "LOW_RISK") {
+    next.rating = "ELEVATED_RISK";
   }
   return next;
 }
@@ -444,7 +473,7 @@ export function buildNotChecked({
   return skipped;
 }
 
-export function attachSchemaV2(body, { lpLockedOrBurned = null, creatorControlsLiquidity = null } = {}) {
+export function attachSchemaV2(body, { lpLockedOrBurned = null, creatorControlsLiquidity = null, insider = null } = {}) {
   const chain = body?.chain;
   const price = body?.price;
   const liquidity = body?.liquidity;
@@ -481,12 +510,16 @@ export function attachSchemaV2(body, { lpLockedOrBurned = null, creatorControlsL
     ownerPowers: owner_powers,
     lpLockedOrBurned: lp_locked_or_burned,
     creatorControlsLiquidity,
+    insider: insider || body?.insider || null,
   });
   const rated = applyMetadataReasonCodes(verdict, reason_codes);
+  const insiderRated = applyInsiderHighRisk(rated, insider || body?.insider || null);
   verdict.rating = rated.rating;
   verdict.reasons = rated.reasons;
   verdict.confidence = rated.confidence;
   verdict.disclaimer = rated.disclaimer;
+  verdict.rating = insiderRated.rating;
+  verdict.reasons = insiderRated.reasons;
   const rating = SCHEMA_V2_RATINGS.includes(verdict.rating) ? verdict.rating : "INSUFFICIENT_DATA";
   const confidence = SCHEMA_V2_CONFIDENCE.includes(verdict.confidence) ? verdict.confidence : "low";
   const not_checked = buildNotChecked({
@@ -529,5 +562,47 @@ export function attachSchemaV2(body, { lpLockedOrBurned = null, creatorControlsL
     known_token: Boolean(body?.known_token),
     issuer_controls: Array.isArray(body?.issuer_controls) ? body.issuer_controls : [],
     issuer_controls_note: body?.issuer_controls_note || null,
+    snipe_tax_exempt_wallets: body?.snipe_tax_exempt_wallets ?? null,
+    exempt_wallets_supply_pct: body?.exempt_wallets_supply_pct ?? null,
+    bundled_supply_pct: body?.bundled_supply_pct ?? null,
+    linked_cluster_count: body?.linked_cluster_count ?? null,
+    largest_cluster_supply_pct: body?.largest_cluster_supply_pct ?? null,
+    fresh_wallet_early_buyers: body?.fresh_wallet_early_buyers ?? null,
+    ring_link: body?.ring_link || "none",
+    ring_evidence: Array.isArray(body?.ring_evidence) ? body.ring_evidence : [],
   };
+}
+
+function applyInsiderHighRisk(verdict, insider) {
+  const next = {
+    rating: verdict?.rating || "INSUFFICIENT_DATA",
+    reasons: Array.isArray(verdict?.reasons) ? [...verdict.reasons] : [],
+  };
+  if (!insider || insider.status === "not_checked") return next;
+  const exemptPct = insider.exempt_wallets_supply_pct;
+  const clusterPct = insider.largest_cluster_supply_pct;
+  if (typeof exemptPct === "number" && exemptPct >= 20) {
+    const reason = `Wallets exempted from the Pons V2 snipe tax bought ${exemptPct}% of supply in the first minutes.`;
+    if (!next.reasons.includes(reason)) next.reasons.push(reason);
+    if (exemptPct >= 50) next.rating = "HIGH_RISK";
+  }
+  if (typeof clusterPct === "number" && clusterPct >= 30) {
+    const reason = `The largest linked early-buyer cluster holds ${clusterPct}% of supply.`;
+    if (!next.reasons.includes(reason)) next.reasons.push(reason);
+    if (clusterPct >= 50) next.rating = "HIGH_RISK";
+  }
+  if (insider.ring_link === "strong") {
+    const source = insider.ring_evidence?.[0]?.source;
+    const reason = source
+      ? `This launch is linked to wallets named in a public report: ${source}`
+      : "This launch is linked to early-buyer wallets from a token that later resolved RUG.";
+    if (!next.reasons.includes(reason)) next.reasons.push(reason);
+    const other =
+      (typeof exemptPct === "number" && exemptPct >= 20) ||
+      (typeof clusterPct === "number" && clusterPct >= 30) ||
+      (typeof insider.bundled_supply_pct === "number" && insider.bundled_supply_pct >= 30);
+    if (other) next.rating = "HIGH_RISK";
+  }
+  next.reasons = next.reasons.slice(0, 16);
+  return next;
 }

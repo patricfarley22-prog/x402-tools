@@ -2,6 +2,8 @@
 
 import { probeRpcHealth, snapshotRpcHealth } from "./onchain.mjs";
 import { snapshotWatchEngine } from "./change-watch.mjs";
+import { snapshotInsiderUsage } from "./insider.mjs";
+import { snapshotRingMemory } from "./ring-memory.mjs";
 import { snapshotLatency24h } from "./stats.mjs";
 
 export function formatUptime(uptimeSeconds) {
@@ -80,6 +82,8 @@ export async function buildStatusSnapshot({
     trial_guard: options.trialGuard || null,
     batch_guard: options.batchGuard || null,
     change_watch: snapshotWatchEngine(),
+    insider_checks: snapshotInsiderUsage(),
+    ring_memory: snapshotRingMemory(),
     generatedAt: new Date(now).toISOString(),
     note: "In-memory latency and RPC health reset when the process restarts or a free-tier instance spins down.",
   };
@@ -150,6 +154,7 @@ export function renderStatusHtml(snapshot, { publicBaseUrl = "" } = {}) {
         <tr><th>7-day uptime</th><td>${escapeHtml(data.uptime7d?.note || "Not stored across restarts.")}</td></tr>
         <tr><th>Data-server error rate</th><td>${escapeHtml(data.dataServerErrorRate ?? "n/a")}</td></tr>
         <tr><th>Change watch</th><td>tokens ${escapeHtml(data.change_watch?.tokens_with_history ?? 0)}, data calls last hour ${escapeHtml(data.change_watch?.rpc_calls_last_hour ?? 0)} of ${escapeHtml(data.change_watch?.rpc_limit_per_hour ?? 0)}, mode ${escapeHtml(data.change_watch?.mode || "n/a")}</td></tr>
+        <tr><th>Insider checks</th><td>checks ${escapeHtml(data.insider_checks?.checks ?? 0)}, data calls ${escapeHtml(data.insider_checks?.rpc_calls ?? 0)}, last check ${escapeHtml(data.insider_checks?.last_calls_per_check ?? "n/a")} calls, funding cache ${escapeHtml(data.insider_checks?.funding_cache_entries ?? 0)}, ring wallets ${escapeHtml(data.ring_memory?.wallets ?? 0)}</td></tr>
         <tr><th>24h p50 latency</th><td>${escapeHtml(data.latency24h?.p50Ms ?? 0)} ms</td></tr>
         <tr><th>24h p95 latency</th><td>${escapeHtml(data.latency24h?.p95Ms ?? 0)} ms</td></tr>
         <tr><th>24h samples</th><td>${escapeHtml(data.latency24h?.samples ?? 0)}</td></tr>
