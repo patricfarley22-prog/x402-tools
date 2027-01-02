@@ -1,6 +1,6 @@
 // Free terms page. Information only. Not financial advice.
 
-export const TERMS_UPDATED = "2027-01-01";
+export const TERMS_UPDATED = "2027-01-02";
 export const TERMS_REPO = "https://github.com/patricfarley22-prog/x402-tools";
 export const TERMS_DATA_SOURCES =
   "https://github.com/patricfarley22-prog/x402-tools/blob/main/docs/data-sources.md";
@@ -26,7 +26,7 @@ export function termsDocument({ publicBaseUrl = "https://x402-tools.onrender.com
       {
         id: "responsibility",
         title: "Buyer responsibility",
-        text: "Buyers and agents are responsible for their own trades, payments, and decisions. Paying for a route buys the JSON response only. GET /pre-trade/batch costs $0.02 and returns a quick screen, not a full check. Full checks stay on GET /pre-trade.",
+        text: "Buyers and agents are responsible for their own trades, payments, and decisions. Paying for a route buys the JSON response only. GET /pre-trade/batch costs $0.02 and returns a quick screen, not a full check. Full checks stay on GET /pre-trade. GET /insider-check costs $0.04 and returns an insider and ring screen. It has no free trial.",
       },
       {
         id: "data",

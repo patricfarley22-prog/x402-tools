@@ -84,7 +84,7 @@ describe("enabled watch routes", () => {
     const approvalPay = JSON.parse(Buffer.from(approval.headers.get("payment-required"), "base64").toString("utf8"));
     assert.equal(approvalPay.accepts[0].amount, "5000");
     const wellKnown = await (await fetch(`${BASE}/.well-known/x402`)).json();
-    assert.equal(wellKnown.resources.length, 18);
+    assert.equal(wellKnown.resources.length, 19);
     assert.equal(wellKnown.resources.some((row) => row.path === "/watch"), true);
     assert.equal(wellKnown.resources.some((row) => row.path === "/approval-check"), true);
     child.kill("SIGTERM");

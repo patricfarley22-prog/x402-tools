@@ -25,13 +25,14 @@ function loadBuyerLabels() {
 }
 const LAST_7D_MS = 7 * 24 * 60 * 60 * 1000;
 const LAST_30D_MS = 30 * 24 * 60 * 60 * 1000;
-const PAID_ROUTE_PRICES_USD = [0.01, 0.02, 0.002, 0.005, 0.03, 0.05];
+const PAID_ROUTE_PRICES_USD = [0.01, 0.02, 0.002, 0.005, 0.03, 0.04, 0.05];
 export const ROUTE_PRICE_TABLE = {
   "2000": ["/price", "/gas"],
   "5000": ["/tx"],
   "10000": ["/report", "/dex", "/dex/trending", "/pre-trade"],
   "20000": ["/safety", "/wallet", "/dex/liquidity", "/dex/new-pairs", "/launches"],
   "30000": ["/bundle", "/audit"],
+  "40000": ["/insider-check"],
   "50000": ["/deep-audit"],
 };
 const LOG_WINDOW_BY_HOST = [
@@ -63,7 +64,7 @@ export const ROUTE_PAYMENT_ATOMIC = new Set(
 );
 
 const VERIFICATION_CONFIG_PATH = path.join(ROOT, "config", "verification-wallets.json");
-const USER_AGENT = "Mozilla/5.0 (compatible; x402-tools/1.15.0)";
+const USER_AGENT = "Mozilla/5.0 (compatible; x402-tools/1.15.1)";
 
 export function parseWalletList(value) {
   return String(value || "")

@@ -164,5 +164,5 @@ if (failed) {
   process.exit(1);
 }
 
-console.log("\nAll 18 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
+console.log("\nAll 19 paid routes succeeded. PayAI Bazaar indexes discovery metadata from these payments.");
 console.log(`Check: https://facilitator.payai.network/discovery/resources?payTo=${PAY_TO}`);

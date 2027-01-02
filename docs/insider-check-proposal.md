@@ -1,8 +1,8 @@
-# Proposed GET /insider-check
+# GET /insider-check
 
-This route is not live. `GET /insider-check` returns HTTP 503 and is not listed as a paid route. Key insider flags are already folded into `GET /pre-trade` at the current $0.01 price.
+Patric approved this route on 2 January 2027. It is a paid x402 route at $0.04 per call (40,000 atomic USDC on Base). It has no free trial.
 
-## What the full report would return
+## What the report returns
 
 For one token on Base, Robinhood Chain, or Ink:
 
@@ -13,14 +13,14 @@ For one token on Base, Robinhood Chain, or Ink:
 - Ring link: none, weak, or strong, with explorer transaction links and the public report link
 - A signed receipt, using the same signing key as other paid checks
 
-## Proposed price
+A strong ring link is worded as linked to wallets named in a public report, with the source link.
+
+## Price
 
 $0.04 per check.
 
-Measured cost on the public Robinhood Chain RPC: about 50 to 75 JSON-RPC calls for a Pons V2 launch, mostly block reads used to find the launch block and a short funding window. At a $0 budget those calls use the free public endpoint. The cash cost to serve is the Render instance time already paid for by the shop, plus the facilitator's fee on the payment.
+A Pons V2 check uses about 50 to 75 public JSON-RPC calls. The route has its own per-chain daily RPC budget. The cash cost to serve is the free Render instance plus the facilitator fee on the payment.
 
-Coinbase's facilitator fee, after the free monthly allowance, has been $0.001 per settled payment. At $0.04, that fee is 2.5% of the price. The rest covers the extra RPC work beyond `/pre-trade`.
+## Payment
 
-$0.03 would still clear a $0.001 fee. $0.05 leaves more room if a keyed RPC is added later. $0.04 sits in the middle of the requested range.
-
-Do not enable this route until Patric approves the price.
+Unpaid requests return HTTP 402. Payment is settled before the response. A replayed payment is rejected. Other paid route prices are unchanged.

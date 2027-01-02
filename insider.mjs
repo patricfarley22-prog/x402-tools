@@ -2,6 +2,7 @@
 // Neutral wording only. A failed read is stored as not checked, never as a clean result.
 
 import { evmRpc, TRANSFER_TOPIC, ZERO_ADDRESS } from "./onchain.mjs";
+import { chargeInsiderRpc } from "./insider-budget.mjs";
 import { PONS } from "./launchpads.mjs";
 import { ringLinkForLaunch, rememberLaunchCluster } from "./ring-memory.mjs";
 
@@ -132,6 +133,7 @@ class Budget {
 }
 
 async function defaultRpc(chain, method, params) {
+  chargeInsiderRpc(chain);
   return evmRpc(chain, method, params, { ttlMs: 30_000, timeoutMs: 3500 });
 }
 
@@ -666,6 +668,7 @@ export async function inspectInsider({
     usage.measured_at = new Date().toISOString();
     return result;
   } catch (err) {
+    if (err?.code === "INSIDER_RPC_LIMIT") throw err;
     usage.last_calls_per_check = budget.calls;
     usage.measured_at = new Date().toISOString();
     return {

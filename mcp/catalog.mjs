@@ -349,6 +349,24 @@ export const TOOLS = [
     },
   },
   {
+    name: "x402_insider_check",
+    paid: true,
+    path: "/insider-check",
+    price: "$0.04",
+    atomic: "40000",
+    description:
+      "$0.04 USDC. Returns an insider and ring screen for one token: snipe-tax exemptions, bundled early buys, linked clusters, and ring_link none, weak, or strong. A strong link means the launch is linked to wallets named in a public report. Required inputs: chain and address. Supported chains: base, robinhood, ink. No free trial.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chain: { type: "string", description: "One chain name", enum: ["base", "robinhood", "ink"] },
+        address: { type: "string", description: "Token address" },
+      },
+      required: ["chain", "address"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "x402_tx",
     paid: true,
     path: "/tx",

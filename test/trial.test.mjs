@@ -157,7 +157,7 @@ describe("live /pre-trade trial quota", () => {
     assert.match(llms, /trial=true/);
     assert.match(llms, /\/mcp/);
     const spec = await (await fetch(`${BASE}/openapi.json`)).json();
-    assert.equal(spec.info.version, "1.15.0");
+    assert.equal(spec.info.version, "1.15.1");
     assert.ok(spec.paths["/mcp"]);
     assert.ok(spec.paths["/.well-known/agent.json"]);
     const html = await (await fetch(`${BASE}/`, { headers: { accept: "text/html" } })).text();
