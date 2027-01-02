@@ -19,7 +19,7 @@ import { snapshotRpcUsage, shouldBackoff } from "./rpc-usage.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 function statePath() {
-  return process.env.X402_WATCH_STATE_PATH || path.join(ROOT, "data", "watch-state.json");
+  return process.env.X402_WATCH_STATE_PATH || path.join(ROOT, "data", "launch-watch-state.json");
 }
 
 let running = false;

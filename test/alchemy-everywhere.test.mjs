@@ -81,4 +81,10 @@ describe("in-process watch scheduler and archive backtest", () => {
     assert.doesNotMatch(status, /alchemy\.com\/v2\//);
     assert.equal(typeof snapshotWatchScheduler().rpc_source, "string");
   });
+
+  it("stores Launch Watch state apart from the change-watch state file", () => {
+    const source = fs.readFileSync(new URL("../watch-scheduler.mjs", import.meta.url), "utf8");
+    assert.match(source, /launch-watch-state\.json/);
+    assert.equal(source.includes("data\", \"watch-state.json"), false);
+  });
 });
