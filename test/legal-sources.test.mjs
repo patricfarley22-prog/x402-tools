@@ -38,6 +38,7 @@ const RUNTIME_FILES = [
   "metrics.mjs",
   "scripts/update-metrics.mjs",
   "scripts/launch-watch.mjs",
+  "scripts/established-watch.mjs",
   "change-watch.mjs",
   "watch.mjs",
   "approval-check.mjs",

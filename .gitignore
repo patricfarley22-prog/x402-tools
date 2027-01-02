@@ -3,4 +3,6 @@ node_modules/
 .env.*
 !.env.example
 data/verdicts-runtime.jsonl
+robot-sim/artifacts/frames.npy
+robot-sim/artifacts/frames.rgb
 receipt-signing-key.pem

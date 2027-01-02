@@ -223,7 +223,7 @@ export async function runLaunchWatch({
           symbol: body?.safety?.symbol || token.symbol,
           source: "self_sampled",
         },
-        { source: "self_sampled", timestamp: now.toISOString() }
+        { source: "self_sampled", cohort: "launch", timestamp: now.toISOString() }
       );
       sampled.push(record);
     }

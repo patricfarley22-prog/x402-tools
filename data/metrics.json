@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2027-01-01T23:39:31.523Z",
+  "generated_at": "2027-01-02T01:11:52.363Z",
   "total_verdicts": 74,
   "self_sampled_verdicts": 66,
   "dates_covered": {
@@ -388,7 +388,7 @@
       "low_risk_7d_rug_rate": null,
       "baseline_7d_rug_rate": null,
       "target_low_risk_7d_rug_rate": null,
-      "rule": "Outreach can resume only when the LOW_RISK 7-day RUG rate is under one-third of the all-launch baseline and n is at least 50.",
+      "rule": "This bar is met when the LOW_RISK 7-day RUG rate is under one-third of the all-launch baseline and n is at least 50. Outreach can resume when this bar or the catch-rate bar is met.",
       "note": "Pass bar is not met yet. Sample size or elapsed 7-day outcomes are still short, or the LOW_RISK rate is not clearly below the baseline."
     },
     "proof": {
@@ -397,6 +397,102 @@
       "signing_key": "/.well-known/x402-tools-signing-key",
       "note": "Paid and trial /pre-trade answers include a signed receipt with a timestamp. Self-sampled Launch Watch rows are timestamped in the verdict log and are never counted as sales."
     }
+  },
+  "established_tokens": {
+    "tracked": 0,
+    "by_chain": {
+      "base": 0,
+      "robinhood": 0,
+      "ink": 0
+    },
+    "baseline_7d": {
+      "rug": 0,
+      "resolved": 0,
+      "rate": null
+    },
+    "baseline_30d": {
+      "rug": 0,
+      "resolved": 0,
+      "rate": null
+    },
+    "low_risk_7d": {
+      "rug": 0,
+      "resolved": 0,
+      "rate": null
+    },
+    "low_risk_30d": {
+      "rug": 0,
+      "resolved": 0,
+      "rate": null
+    },
+    "note": "Established tokens are 3 to 30 days old with observed trading activity. They are tagged self_sampled, cohort established, and are never counted as sales. Their RUG rate is separate from the new-launch baseline."
+  },
+  "filter_metrics": {
+    "window": "latest resolved of 7d, otherwise 24h",
+    "all": {
+      "rugs": 13,
+      "rugs_high": 4,
+      "rugs_high_or_elevated": 7,
+      "alive": 12,
+      "alive_high": 4,
+      "resolved": 25,
+      "catch_rate_high": 0.3077,
+      "catch_rate_high_or_elevated": 0.5385,
+      "false_alarm_rate": 0.3333,
+      "baseline_rug_rate": 0.52
+    },
+    "by_chain": {
+      "base": {
+        "rugs": 11,
+        "rugs_high": 4,
+        "rugs_high_or_elevated": 6,
+        "alive": 12,
+        "alive_high": 4,
+        "resolved": 23,
+        "catch_rate_high": 0.3636,
+        "catch_rate_high_or_elevated": 0.5455,
+        "false_alarm_rate": 0.3333,
+        "baseline_rug_rate": 0.4783
+      },
+      "robinhood": {
+        "rugs": 2,
+        "rugs_high": 0,
+        "rugs_high_or_elevated": 1,
+        "alive": 0,
+        "alive_high": 0,
+        "resolved": 2,
+        "catch_rate_high": 0,
+        "catch_rate_high_or_elevated": 0.5,
+        "false_alarm_rate": null,
+        "baseline_rug_rate": 1
+      },
+      "ink": {
+        "rugs": 0,
+        "rugs_high": 0,
+        "rugs_high_or_elevated": 0,
+        "alive": 0,
+        "alive_high": 0,
+        "resolved": 0,
+        "catch_rate_high": null,
+        "catch_rate_high_or_elevated": null,
+        "false_alarm_rate": null,
+        "baseline_rug_rate": null
+      }
+    },
+    "pass_bar": {
+      "met": false,
+      "rugs_n": 13,
+      "catch_rate": 0.5385,
+      "false_alarm_rate": 0.3333,
+      "rule": "This bar is met when the HIGH_RISK or ELEVATED_RISK catch rate is at least 75%, the HIGH_RISK false alarm rate is under 30%, and at least 100 tokens have resolved RUG. Outreach can resume when this bar or the LOW_RISK bar is met.",
+      "note": "Catch-rate bar is not met yet. Rug sample size, catch rate, or false alarm rate is still short of the bar."
+    }
+  },
+  "outreach_bars": {
+    "low_risk_bar_met": false,
+    "catch_rate_bar_met": false,
+    "resume": false,
+    "note": "Neither outreach bar is met yet."
   },
   "hostile_after_launch": {
     "tokens_turned_hostile": 5,

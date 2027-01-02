@@ -1,0 +1,12 @@
+{
+  "commands": [
+    "forward 1.0 m",
+    "turn left 90.0",
+    "forward 0.6 m",
+    "stopped"
+  ],
+  "x": 1.0,
+  "y": 0.6,
+  "yaw_deg": 90.0,
+  "frames": 30
+}

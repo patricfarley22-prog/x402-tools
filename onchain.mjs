@@ -75,6 +75,22 @@ function envRpcFallbacks(name, defaults) {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
 
+export function redactRpcUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    const keyed =
+      Boolean(parsed.username || parsed.password || parsed.search) ||
+      parts.some((part) => part.length >= 16 && part !== "v2");
+    if (!keyed) return `${parsed.protocol}//${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname}`;
+    return `${parsed.protocol}//${parsed.host}/[redacted]`;
+  } catch {
+    return "[redacted]";
+  }
+}
+
 export const EVM_CHAINS = {
   base: {
     id: 8453,
@@ -387,7 +403,7 @@ export function rpcBackoffSnapshot() {
   const now = Date.now();
   return [...rpcBackoffUntil.entries()]
     .filter(([, until]) => until > now)
-    .map(([url, until]) => ({ url, until: new Date(until).toISOString() }));
+    .map(([url, until]) => ({ url: redactRpcUrl(url), until: new Date(until).toISOString() }));
 }
 
 function round(n, digits = 6) {
@@ -577,12 +593,12 @@ function chainHealthFromUrls(chain, urls) {
     chain,
     status: healthy ? "ok" : rows.length ? "degraded" : "unknown",
     latencyMs: active?.latencyMs ?? null,
-    activeRpc: healthy?.url || urls[0] || null,
-    fallbackRpc: urls.find((url) => url !== (healthy?.url || urls[0])) || null,
+    activeRpc: redactRpcUrl(healthy?.url || urls[0] || null),
+    fallbackRpc: redactRpcUrl(urls.find((url) => url !== (healthy?.url || urls[0])) || null),
     rpcs: urls.map((url) => {
       const row = rpcHealthByUrl.get(url);
       return {
-        url,
+        url: redactRpcUrl(url),
         status: row ? (row.ok ? "ok" : "degraded") : "unknown",
         latencyMs: row?.latencyMs ?? null,
         lastResort: Boolean(
@@ -1530,14 +1546,25 @@ export async function snapshotGasOnChain(chain) {
 export async function buildOnchainReport() {
   const symbols = ["ETH", "BTC", "SOL", "USDC", "USDT", "DAI", "LINK", "UNI", "AAVE", "BNB", "MATIC"];
   const assets = [];
-  for (const symbol of symbols) {
-    const row = await readChainlinkUsd(symbol, "ethereum");
+  const rows = await Promise.all(
+    symbols.map(async (symbol) => {
+      try {
+        return await readChainlinkUsd(symbol, "ethereum");
+      } catch {
+        return null;
+      }
+    })
+  );
+  for (const row of rows) {
     if (row) assets.push({ symbol: row.symbol, priceUsd: round(row.priceUsd, 6), feed: row.feed, chain: row.chain });
   }
   let newPools = 0;
   try {
-    const scanned = await scanNewPools("base", { blocks: 800 });
-    newPools = scanned.pools.length;
+    const scanned = await Promise.race([
+      scanNewPools("base", { blocks: 800 }),
+      new Promise((resolve) => setTimeout(() => resolve({ pools: [] }), 4000)),
+    ]);
+    newPools = Array.isArray(scanned?.pools) ? scanned.pools.length : 0;
   } catch {
     newPools = 0;
   }

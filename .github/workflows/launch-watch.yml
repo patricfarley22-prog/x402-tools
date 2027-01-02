@@ -29,7 +29,10 @@ jobs:
       - name: Self-sample Base, Robinhood Chain, and Ink launches
         run: node scripts/launch-watch.mjs
 
-      - name: Resolve 24h and 7d outcomes
+      - name: Self-sample established tokens aged 3 to 30 days
+        run: node scripts/established-watch.mjs
+
+      - name: Resolve 24h, 7d, and 30d outcomes
         run: node scripts/update-metrics.mjs
         env:
           X402_METRICS_SOURCE_URL: https://x402-tools.onrender.com/metrics/verdicts.jsonl
