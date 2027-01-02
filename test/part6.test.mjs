@@ -122,7 +122,7 @@ describe("Part 6 reason codes and coverage", () => {
 
   it("serves a factual OpenSea-style pre-trade manifest", () => {
     const manifest = preTradeToolManifest();
-    assert.equal(manifest.version, "1.15.2");
+    assert.equal(manifest.version, "1.15.3");
     assert.equal(manifest.endpoint, "https://x402-tools.onrender.com/pre-trade");
     assert.equal(manifest.creatorAddress, "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb");
     assert.equal(/\bsafe\b/i.test(manifest.description), false);

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.3] - 2027-01-02
+
+- Run Launch Watch and established-token sampling inside the Render service, which already has the keyed RPC endpoints. The GitHub Action no longer samples. Daily caps stay 50 Robinhood Chain, 15 Base, and 10 Ink, with the same 70% compute-unit backoff.
+- Re-run the clean backtest with archive reads at launch, 24 hours, and 7 days. Keep the numbers labeled backtest and out of live pass-bar math.
+- Show the last Launch Watch run, sample count, and compute-unit use on /status.
+
 ## [1.15.2] - 2027-01-02
 
 - Re-run the public insider cases with ring memory off, using only launch-time snipe-tax, bundle, and cluster signals. Show the backtest on /metrics, labeled backtest and kept out of live pass-bar math.
