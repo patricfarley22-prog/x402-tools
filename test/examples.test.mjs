@@ -15,6 +15,8 @@ const REQUIRED = [
   "mcp-cursor.json",
   "mcp-remote.json",
   "ai-sdk.mjs",
+  "watch.mjs",
+  "approval-check.mjs",
 ];
 const FORBIDDEN = [
   "llama.fi",
@@ -52,7 +54,7 @@ describe("copy-paste examples", () => {
   });
 
   it("parses JavaScript, Python, and JSON examples", () => {
-    for (const name of ["agentkit.mjs", "javascript.mjs", "ai-sdk.mjs"]) {
+    for (const name of ["agentkit.mjs", "javascript.mjs", "ai-sdk.mjs", "watch.mjs", "approval-check.mjs"]) {
       const result = spawnSync(process.execPath, ["--check", path.join(EXAMPLES, name)], {
         encoding: "utf8",
       });

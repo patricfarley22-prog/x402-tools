@@ -1,4 +1,4 @@
-// /watch answers from stored change history. The route stays disabled until Patric approves the price.
+// /watch answers from stored change history. Price is $0.005 for up to 20 tokens.
 
 import { isEvmAddress, normalizeTradeChain } from "./onchain.mjs";
 import { changesSince, loadWatchState, tokenHistory, WATCH_CHAINS } from "./change-watch.mjs";

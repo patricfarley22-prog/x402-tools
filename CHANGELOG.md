@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.13.0] - 2027-01-01
+
+- Enable paid GET /watch at $0.005 for up to 20 tokens on one chain.
+- Enable paid GET /approval-check at $0.005.
+- List both routes in OpenAPI, llms.txt, the README, MCP tools, and Bazaar metadata.
+- Add copy-paste examples for /watch and /approval-check.
+- Bump the service version to 1.13.0. Paid route count is 18.
+
 ## [1.12.1] - 2027-01-01
 
 - Add a background change-watch engine for recent Base, Robinhood Chain, and Ink tokens. Failed reads are stored as not_checked.

@@ -26,6 +26,8 @@ const EXPECTED = {
   "/deep-audit": { price: "$0.05", atomic: "50000", usd: 0.05 },
   "/pre-trade": { price: "$0.01", atomic: "10000", usd: 0.01 },
   "/pre-trade/batch": { price: "$0.02", atomic: "20000", usd: 0.02 },
+  "/watch": { price: "$0.005", atomic: "5000", usd: 0.005 },
+  "/approval-check": { price: "$0.005", atomic: "5000", usd: 0.005 },
   "/tx": { price: "$0.005", atomic: "5000", usd: 0.005 },
 };
 
@@ -45,6 +47,8 @@ const PAID_QUERIES = {
   "/deep-audit": "/deep-audit?token=0x4200000000000000000000000000000000000006&chain=base",
   "/pre-trade": "/pre-trade?chain=base&address=0x4200000000000000000000000000000000000006",
   "/pre-trade/batch": "/pre-trade/batch?chain=base&addresses=0x833589fcd6edb6e08f4c7c32d4f71b54bda02913,0x4200000000000000000000000000000000000006",
+  "/watch": "/watch?chain=base&addresses=0x4200000000000000000000000000000000000006",
+  "/approval-check": "/approval-check?chain=base&token=0x4200000000000000000000000000000000000006&spender=0x2626664c2603336e57b271c5c0b26f421741e481&amount=unlimited",
   "/tx": "/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
 };
 
@@ -69,7 +73,7 @@ function decodePaymentRequired(header) {
 
 describe("route pricing: /price and /gas at $0.002, other routes unchanged", () => {
   it("keeps discovery, stats, and MCP catalogs aligned with the expected prices", () => {
-    assert.equal(PAID_ROUTES.length, 16);
+    assert.equal(PAID_ROUTES.length, 18);
     const spec = openApiSpec({
       publicBaseUrl: "https://x402-tools.onrender.com",
       payTo: "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",

@@ -309,6 +309,46 @@ export const TOOLS = [
     },
   },
   {
+    name: "x402_watch",
+    paid: true,
+    path: "/watch",
+    price: "$0.005",
+    atomic: "5000",
+    description:
+      "$0.005 USDC. Returns stored change history for 1 to 20 tokens on one chain, including risk level, confidence, changes since a given time, and turned_hostile. Required inputs: chain and addresses. Optional input: changes_since.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chain: { type: "string", description: "One chain name", enum: ["base", "robinhood", "ink"] },
+        addresses: { type: "string", description: "Comma-separated list of 1 to 20 token addresses" },
+        changes_since: { type: "string", description: "Optional ISO timestamp" },
+      },
+      required: ["chain", "addresses"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "x402_approval_check",
+    paid: true,
+    path: "/approval-check",
+    price: "$0.005",
+    atomic: "5000",
+    description:
+      "$0.005 USDC. Screens a token approval and returns a risk level plus factual reasons about the spender, amount, and optional permit payload. Required inputs: chain, token, spender, and amount.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chain: { type: "string", description: "One chain name", enum: ["base", "robinhood", "ink"] },
+        token: { type: "string", description: "Token address" },
+        spender: { type: "string", description: "Spender address" },
+        amount: { type: "string", description: "Integer amount or unlimited" },
+        permit: { type: "string", description: "Optional Permit or Permit2 JSON payload" },
+      },
+      required: ["chain", "token", "spender", "amount"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "x402_tx",
     paid: true,
     path: "/tx",

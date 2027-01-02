@@ -117,7 +117,7 @@ export function x402ToolsActionProvider(options = {}) {
     },
     {
       name: "list_x402_tools",
-      description: "Lists the 16 paid x402-tools routes from the free GET /.well-known/x402 discovery document.",
+      description: "Lists the 18 paid x402-tools routes from the free GET /.well-known/x402 discovery document.",
       schema: schema([]),
       invoke: async () => callPaidOrFree("/.well-known/x402"),
     },

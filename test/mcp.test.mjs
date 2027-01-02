@@ -26,6 +26,8 @@ const TOOL_NAMES = [
   "x402_deep_audit",
   "x402_pre_trade",
   "x402_pre_trade_batch",
+  "x402_watch",
+  "x402_approval_check",
   "x402_tx",
 ];
 
@@ -75,6 +77,8 @@ function startMockApi() {
             { path: "/deep-audit", price: "$0.05", description: "Composite deep token audit" },
             { path: "/pre-trade", price: "$0.01", description: "One-shot pre-trade combo" },
             { path: "/pre-trade/batch", price: "$0.02", description: "Pre-trade quick screen" },
+            { path: "/watch", price: "$0.005", description: "Stored token change history" },
+            { path: "/approval-check", price: "$0.005", description: "Token approval spender screen" },
             { path: "/tx", price: "$0.005", description: "On-chain transaction lookup" },
           ],
         })
@@ -147,13 +151,13 @@ function startMcp(baseUrl) {
 }
 
 describe("MCP catalog", () => {
-  it("lists x402_preview plus all 16 paid tools", () => {
+  it("lists x402_preview plus all 18 paid tools", () => {
     const tools = listMcpTools();
     assert.deepEqual(
       tools.map((tool) => tool.name),
       TOOL_NAMES
     );
-    assert.equal(tools.length, 17);
+    assert.equal(tools.length, 19);
   });
 
   it("starts every tool description with the exact USDC price", () => {
@@ -174,6 +178,8 @@ describe("MCP catalog", () => {
       x402_deep_audit: "$0.05 USDC",
       x402_pre_trade: "$0.01 USDC",
       x402_pre_trade_batch: "$0.02 USDC",
+      x402_watch: "$0.005 USDC",
+      x402_approval_check: "$0.005 USDC",
       x402_tx: "$0.005 USDC",
     };
     for (const tool of listMcpTools()) {
@@ -212,7 +218,7 @@ describe("MCP stdio server", () => {
       clientInfo: { name: "x402-tools-test", version: "0" },
     });
     assert.equal(init.result.serverInfo.name, "x402-tools");
-    assert.equal(init.result.serverInfo.version, "1.12.1");
+    assert.equal(init.result.serverInfo.version, "1.13.0");
     assert.ok(init.result.capabilities.tools);
     mcp.notify("notifications/initialized");
   });
@@ -242,7 +248,7 @@ describe("MCP stdio server", () => {
     assert.equal(payload.price, "$0.00 FREE");
     assert.equal(payload.walletRequired, false);
     assert.equal(payload.result.preview[0].name, "pump.fun");
-    assert.equal(payload.availableTools.length, 17);
+    assert.equal(payload.availableTools.length, 19);
     assert.equal(payload.availableTools[0].name, "x402_preview");
     assert.equal(payload.availableTools[0].price, "$0.00 FREE");
     assert.equal(payload.availableTools.find((tool) => tool.name === "x402_deep_audit").price, "$0.05 USDC");
@@ -279,7 +285,7 @@ describe("quickstart demo", () => {
     }
   });
 
-  it("prints free preview and discovers 16 paid endpoints", async () => {
+  it("prints free preview and discovers 18 paid endpoints", async () => {
     const child = spawn(process.execPath, ["examples/quickstart.mjs"], {
       cwd: new URL("..", import.meta.url).pathname,
       env: {
@@ -304,7 +310,7 @@ describe("quickstart demo", () => {
     assert.equal(code, 0, stderr || stdout);
     assert.match(stdout, /Free GET \/preview/);
     assert.match(stdout, /pump\.fun/);
-    assert.match(stdout, /Discovered 16 paid endpoints/);
+    assert.match(stdout, /Discovered 18 paid endpoints/);
     assert.match(stdout, /GET \/pre-trade/);
     assert.match(stdout, /GET \/tx/);
     assert.match(stdout, /GET \/launches/);
