@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.15.0] - 2027-01-02
+
+- Check Pons V2 snipe-tax exemptions from the verified curve events, and block LOW_RISK when exempt wallets bought at least 20% of supply. At 50% the rating is HIGH_RISK. Reason code `exempt_wallets_bought_supply`.
+- Flag same-transaction and same-block early buys, linked clusters, and ring-memory links on Base, Robinhood Chain, and Ink. Reason codes `bundled_supply`, `linked_cluster_concentration`, and `linked_to_prior_rug_wallets`.
+- Show a historical insider backtest on /metrics, separate from live forward-tracked calibration. Pass bars still use live data only.
+- Keep GET /insider-check disabled. Paid route count stays 18. /pre-trade stays $0.01.
+- Show insider data-call usage on /status.
+
 ## [1.14.0] - 2027-01-02
 
 - Tokens younger than 72 hours still cannot rate better than ELEVATED_RISK. A regression test fails if that cap is skipped.

@@ -32,6 +32,21 @@ function hostileAfterLaunchSummary() {
 }
 
 export const METRICS_SCHEMA_VERSION = "1.0";
+
+function loadInsiderBacktest() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "insider-backtest.json"), "utf8"));
+    return {
+      ...raw,
+      label: "Historical backtest. Separate from live forward-tracked calibration. Pass bars use live data only.",
+    };
+  } catch {
+    return {
+      label: "Historical backtest. Separate from live forward-tracked calibration. Pass bars use live data only.",
+      status: "not_run",
+    };
+  }
+}
 export const VERDICT_RATINGS = ["LOW_RISK", "ELEVATED_RISK", "HIGH_RISK", "INSUFFICIENT_DATA"];
 export const OUTCOME_VALUES = ["RUG", "DIED", "ALIVE", "UNKNOWN"];
 export const VERDICT_SOURCES = ["self_sampled", "trial", "paid", "batch"];
@@ -769,6 +784,7 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
         : "Neither outreach bar is met yet.",
     },
     hostile_after_launch: hostileAfterLaunchSummary(),
+    insider_backtest: loadInsiderBacktest(),
     example_cases: selectExampleCases(cleanRecords, { now }),
     sample_size,
     small_sample_note: smallSampleNote(sample_size),
@@ -864,6 +880,9 @@ function calibrationHtml(metrics) {
     <p>Established tokens tracked: ${data.established_tokens?.tracked ?? 0}. LOW_RISK 7d: ${formatPct(data.established_tokens?.low_risk_7d?.rate)} rugged (n=${data.established_tokens?.low_risk_7d?.resolved ?? 0}). Established baseline 7d: ${formatPct(data.established_tokens?.baseline_7d?.rate)} rugged (n=${data.established_tokens?.baseline_7d?.resolved ?? 0}). LOW_RISK 30d: ${formatPct(data.established_tokens?.low_risk_30d?.rate)} rugged (n=${data.established_tokens?.low_risk_30d?.resolved ?? 0}). Established baseline 30d: ${formatPct(data.established_tokens?.baseline_30d?.rate)} rugged (n=${data.established_tokens?.baseline_30d?.resolved ?? 0}).</p>
     <p>Catch rate, HIGH_RISK only: ${formatPct(data.filter_metrics?.all?.catch_rate_high)} (rugs n=${data.filter_metrics?.all?.rugs ?? 0}). Catch rate, HIGH_RISK or ELEVATED_RISK: ${formatPct(data.filter_metrics?.all?.catch_rate_high_or_elevated)}. False alarm rate, HIGH_RISK among ALIVE: ${formatPct(data.filter_metrics?.all?.false_alarm_rate)} (alive n=${data.filter_metrics?.all?.alive ?? 0}). Launch baseline rug rate: ${formatPct(data.filter_metrics?.all?.baseline_rug_rate)} (resolved n=${data.filter_metrics?.all?.resolved ?? 0}).</p>
     <p>${escapeHtml(data.filter_metrics?.pass_bar?.note || "")} ${escapeHtml(data.outreach_bars?.note || "")}</p>
+    <h3>Insider-check backtest</h3>
+    <p>${escapeHtml(metrics?.insider_backtest?.label || "Historical backtest. Separate from live forward-tracked calibration. Pass bars use live data only.")}</p>
+    <p>Version ${escapeHtml(metrics?.insider_backtest?.version || "n/a")}, as of ${escapeHtml(metrics?.insider_backtest?.as_of || "n/a")}. Public cases checked: ${escapeHtml(metrics?.insider_backtest?.cases_checked ?? 0)} of ${escapeHtml(metrics?.insider_backtest?.cases_named ?? 53)}. Old checks flagged ELEVATED or HIGH: ${escapeHtml(metrics?.insider_backtest?.old_flagged ?? "n/a")}. New checks flagged ELEVATED or HIGH: ${escapeHtml(metrics?.insider_backtest?.new_flagged ?? "n/a")}. Non-rug sample false alarms: ${escapeHtml(metrics?.insider_backtest?.false_alarms ?? "n/a")} of ${escapeHtml(metrics?.insider_backtest?.non_rug_sample ?? 0)}.</p>
     <p>Proof: <a href="${escapeHtml(data.proof?.verdict_log || "/metrics/verdicts.jsonl")}">verdict log</a>, <a href="${escapeHtml(data.proof?.verify || "/verify")}">receipt verify</a>, <a href="${escapeHtml(data.proof?.signing_key || "/.well-known/x402-tools-signing-key")}">signing key</a>. ${escapeHtml(data.proof?.note || "")}</p>
     <h3>Filter metrics by chain</h3>
     <table><thead><tr><th>Chain</th><th>Catch HIGH</th><th>Catch HIGH+ELEVATED</th><th>Rugs</th><th>False alarm</th><th>Alive</th><th>Baseline rug rate</th><th>Resolved</th></tr></thead><tbody>${chainFilterRows || `<tr><td colspan="8">No resolved outcomes yet.</td></tr>`}</tbody></table>

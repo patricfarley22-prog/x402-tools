@@ -20,6 +20,7 @@ import { notCheckedSimulation, simulateTokenTrade } from "./trade-sim.mjs";
 import { inspectDeployerHistory, insufficientDeployer } from "./deployer.mjs";
 import { attachSchemaV2, inspectCreatorControlsLiquidity, inspectLpLockedOrBurned } from "./schema-v2.mjs";
 import { inspectLaunchpad, launchpadPublicFields } from "./launchpads.mjs";
+import { applyInsiderRating, inspectInsider, insiderPublicFields } from "./insider.mjs";
 import {
   ISSUER_CONTROLS_NOTE,
   issuerControlsForKnownToken,
@@ -595,7 +596,7 @@ export function insufficientPreTradeBody({ chain, address, error }) {
   );
 }
 
-export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {}) {
+export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS, paid = false } = {}) {
   const chainRaw = String(query.chain || "").trim();
   const addressRaw = String(query.address || "").trim();
   const chain = normalizeTradeChain(chainRaw);
@@ -735,16 +736,42 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
         { controls: null, deployer_lp_share: null, status: "not_checked" }
       );
       const checkedAt = new Date().toISOString();
-      const verdict = applyCreatorLiquidityCap(
-        applyNewTokenCap(
-          applyDeployerToVerdict(
-            buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken }),
+      let insider = {
+        status: "not_checked",
+        note: "Insider checks were not checked: timed out.",
+      };
+      if (chain === "base" || chain === "robinhood" || chain === "ink") {
+        insider = await withDeadline(
+          inspectInsider({
+            chain,
+            address: token,
+            deployer: deployer?.address,
+            creationBlock: deployer?.creation_block,
+            createdAt: deployer?.created_at,
+            paid,
+            timeoutMs: Math.min(3500, sectionBudget()),
+          }).catch((err) => ({
+            status: "not_checked",
+            note: `Insider checks were not checked: ${String(err?.message || err)}.`,
+          })),
+          Math.min(3500, sectionBudget()),
+          { status: "not_checked", note: "Insider checks were not checked: timed out." }
+        );
+      }
+      const verdict = applyInsiderRating(
+        applyCreatorLiquidityCap(
+          applyNewTokenCap(
+            applyDeployerToVerdict(
+              buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken }),
+              deployer
+            ),
             deployer
           ),
-          deployer
+          creatorLp
         ),
-        creatorLp
+        insider
       );
+      const insiderFields = insiderPublicFields(insider);
       const sectionsOk = [price?.ok, liquidity?.ok, safety?.ok, gas?.ok].filter(Boolean).length;
       verdict.confidence = scoreConfidence({
         ageSeconds: deployer?.token_age_seconds,
@@ -776,6 +803,8 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
           simulation,
           deployer,
           launchpad: launchpadOut,
+          insider,
+          ...insiderFields,
           known_token: Boolean(knownToken),
           issuer_controls,
           issuer_controls_note: issuerNote,
@@ -784,7 +813,11 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
           sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
           note: SCREEN_NOTE,
         },
-        { lpLockedOrBurned, creatorControlsLiquidity: creatorLp?.controls === true ? true : creatorLp?.controls === false ? false : null }
+        {
+          lpLockedOrBurned,
+          creatorControlsLiquidity: creatorLp?.controls === true ? true : creatorLp?.controls === false ? false : null,
+          insider,
+        }
       );
     },
     { ttlMs: CACHE_TTLS.price, cacheIf: preTradeResultCacheable }
