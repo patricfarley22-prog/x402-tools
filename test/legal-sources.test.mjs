@@ -35,6 +35,8 @@ const RUNTIME_FILES = [
   "deployer.mjs",
   "launchpads.mjs",
   "insider.mjs",
+  "insider-check.mjs",
+  "insider-budget.mjs",
   "ring-memory.mjs",
   "scripts/insider-backtest.mjs",
   "schema-v2.mjs",

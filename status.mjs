@@ -4,6 +4,7 @@ import { probeRpcHealth, snapshotRpcHealth } from "./onchain.mjs";
 import { snapshotWatchEngine } from "./change-watch.mjs";
 import { snapshotInsiderUsage } from "./insider.mjs";
 import { snapshotRingMemory } from "./ring-memory.mjs";
+import { insiderGuard } from "./insider-budget.mjs";
 import { snapshotLatency24h } from "./stats.mjs";
 
 export function formatUptime(uptimeSeconds) {
@@ -84,6 +85,7 @@ export async function buildStatusSnapshot({
     change_watch: snapshotWatchEngine(),
     insider_checks: snapshotInsiderUsage(),
     ring_memory: snapshotRingMemory(),
+    insider_budget: insiderGuard.snapshot(),
     generatedAt: new Date(now).toISOString(),
     note: "In-memory latency and RPC health reset when the process restarts or a free-tier instance spins down.",
   };

@@ -48,6 +48,7 @@ export const PAID_ROUTE_PRICES = {
   "/pre-trade/batch": 0.02,
   "/watch": 0.005,
   "/approval-check": 0.005,
+  "/insider-check": 0.04,
   "/tx": 0.005,
 };
 

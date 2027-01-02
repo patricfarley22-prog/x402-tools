@@ -26,6 +26,7 @@ const PAID_PATHS = [
   "/pre-trade/batch",
   "/watch",
   "/approval-check",
+  "/insider-check",
   "/tx",
 ];
 const PAID_QUERIES = {
@@ -46,6 +47,7 @@ const PAID_QUERIES = {
   "/pre-trade/batch": "/pre-trade/batch?chain=base&addresses=0x833589fcd6edb6e08f4c7c32d4f71b54bda02913,0x4200000000000000000000000000000000000006",
   "/watch": "/watch?chain=base&addresses=0x4200000000000000000000000000000000000006",
   "/approval-check": "/approval-check?chain=base&token=0x4200000000000000000000000000000000000006&spender=0x2626664c2603336e57b271c5c0b26f421741e481&amount=unlimited",
+  "/insider-check": "/insider-check?chain=robinhood&address=0x5e55f18453545d0d4314c5106a2d8db934298e95",
   "/tx": "/tx?chain=base&hash=0x4c3d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
 };
 
@@ -98,13 +100,13 @@ describe("MIT license metadata", () => {
     const pkg = JSON.parse(fs.readFileSync(new URL("./package.json", ROOT), "utf8"));
     assert.equal(pkg.license, "MIT");
     assert.equal(pkg.name, "x402-tools");
-    assert.equal(pkg.version, "1.15.0");
+    assert.equal(pkg.version, "1.15.1");
   });
 });
 
 describe("paid-route discovery schemas", () => {
-  it("defines complete input/output schemas and examples for all 18 paid routes", () => {
-    assert.equal(PAID_ROUTES.length, 18);
+  it("defines complete input/output schemas and examples for all 19 paid routes", () => {
+    assert.equal(PAID_ROUTES.length, 19);
     assert.deepEqual(PAID_ROUTES.map((route) => route.path), PAID_PATHS);
     const spec = openApiSpec({
       publicBaseUrl: "https://x402-tools.onrender.com",
@@ -120,7 +122,7 @@ describe("paid-route discovery schemas", () => {
     });
     assert.equal(wellKnown.payTo, "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb");
     assert.equal(wellKnown.facilitator, "https://facilitator.payai.network");
-    assert.equal(wellKnown.resources.length, 18);
+    assert.equal(wellKnown.resources.length, 19);
 
     for (const route of PAID_ROUTES) {
       assert.match(route.description, /Cost: \$0\.\d+/);
@@ -171,7 +173,7 @@ describe("live discovery documents and bazaar metadata", () => {
   it("serves complete schemas from OpenAPI, well-known, and unpaid 402 bazaar extensions", async () => {
     const spec = await (await fetch(BASE + "/openapi.json")).json();
     const wellKnown = await (await fetch(BASE + "/.well-known/x402.json")).json();
-    assert.equal(wellKnown.resources.length, 18);
+    assert.equal(wellKnown.resources.length, 19);
     assert.equal(wellKnown.payTo, "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb");
     assert.match(wellKnown.facilitator, /facilitator\.payai\.network/);
 

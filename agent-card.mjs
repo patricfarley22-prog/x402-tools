@@ -1,7 +1,7 @@
 import { PAID_ROUTES } from "./discovery.mjs";
 import { AFFILIATION_NOTICE } from "./affiliation.mjs";
 
-export function agentCard({ publicBaseUrl, version = "1.15.0" }) {
+export function agentCard({ publicBaseUrl, version = "1.15.1" }) {
   const base = String(publicBaseUrl || "https://x402-tools.onrender.com").replace(/\/$/, "");
   const paidSkills = PAID_ROUTES.map((route) => ({
     id: route.path.replace(/^\//, "").replaceAll("/", "-"),
@@ -57,14 +57,14 @@ export function agentCard({ publicBaseUrl, version = "1.15.0" }) {
       {
         id: "x402-discovery",
         name: "x402 discovery",
-        description: "GET /.well-known/x402 lists all 18 paid routes, prices, payTo, and Bazaar metadata.",
+        description: "GET /.well-known/x402 lists all 19 paid routes, prices, payTo, and Bazaar metadata.",
         tags: ["x402", "discovery"],
         examples: [`GET ${base}/.well-known/x402`],
       },
       ...paidSkills,
     ],
     x402: {
-      version: "1.15.0",
+      version: "1.15.1",
       paidRoutes: PAID_ROUTES.map((route) => ({
         path: route.path,
         price: route.price,

@@ -1526,6 +1526,57 @@ export const PAID_ROUTES = [
     ),
   },
   {
+    path: "/insider-check",
+    price: "$0.04",
+    atomic: "40000",
+    summary: "Insider and ring screen",
+    description:
+      "Returns an insider report for one token: snipe-tax exemptions, bundled early buys, linked clusters, and ring_link none, weak, or strong. A strong link means the launch is linked to wallets named in a public report. Query: chain and address. Chains: base, robinhood, ink. No free trial. Cost: $0.04 (40000 atomic USDC on Base).",
+    supportedChains: ["base", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
+    inputExample: {
+      chain: "robinhood",
+      address: "0x5e55f18453545d0d4314c5106a2d8db934298e95",
+    },
+    inputSchema: obj(
+      {
+        chain: str("One chain name", { enum: ["base", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"], example: "robinhood" }),
+        address: str("Token address", { example: "0x5e55f18453545d0d4314c5106a2d8db934298e95" }),
+      },
+      { additionalProperties: false, required: ["chain", "address"] }
+    ),
+    outputExample: {
+      tool: "Insider check",
+      chain: "robinhood",
+      address: "0x5e55f18453545d0d4314c5106a2d8db934298e95",
+      status: "checked",
+      snipe_tax_exempt_wallets: 26,
+      exempt_wallets_supply_pct: 71.4,
+      bundled_supply_pct: 68.4,
+      linked_cluster_count: 1,
+      largest_cluster_supply_pct: 68.4,
+      fresh_wallet_early_buyers: null,
+      ring_link: "strong",
+      note: "Automated on-chain insider screen only, not financial advice.",
+    },
+    outputSchema: obj(
+      {
+        tool: str("Tool name"),
+        chain: str("Resolved chain"),
+        address: str("Token address"),
+        status: str("checked, partial, or not_checked"),
+        snipe_tax_exempt_wallets: nullable(int("Exempt wallet count")),
+        exempt_wallets_supply_pct: nullable(num("Supply share bought by exempt wallets")),
+        bundled_supply_pct: nullable(num("Supply share from same-transaction or same-block buys")),
+        linked_cluster_count: nullable(int("Linked early-buyer cluster count")),
+        largest_cluster_supply_pct: nullable(num("Largest linked cluster supply share")),
+        fresh_wallet_early_buyers: nullable(int("Fresh-wallet early buyers")),
+        ring_link: str("none, weak, or strong", { enum: ["none", "weak", "strong"] }),
+        note: str("Disclaimer"),
+      },
+      { additionalProperties: true, required: ["tool", "chain", "address", "status", "ring_link", "note"] }
+    ),
+  },
+  {
     path: "/tx",
     price: "$0.005",
     atomic: "5000",
@@ -1709,7 +1760,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.15.0",
+      version: "1.15.1",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2 PAYMENT-SIGNATURE or x402 v1 X-PAYMENT. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1789,7 +1840,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.15.0", paidRoutes: 18 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.15.1", paidRoutes: 19 },
               },
             },
           },
@@ -1825,7 +1876,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.15.0. Lists 18 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.15.1. Lists 19 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {

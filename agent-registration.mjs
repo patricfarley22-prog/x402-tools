@@ -21,7 +21,7 @@ export function agentRegistrationFile({
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: "x402-tools",
     description:
-      "Paid crypto data APIs for AI agents. Fifteen x402 routes settle native USDC on Base to 0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb. Checks are information only. Terms: " +
+      "Paid crypto data APIs for AI agents. Nineteen x402 routes settle native USDC on Base to 0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb. Checks are information only. Terms: " +
       `${base}/terms`,
     image: `${base}/logo.png`,
     services: [

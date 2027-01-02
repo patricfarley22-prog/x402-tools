@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.15.1] - 2027-01-02
+
+- Enable paid GET /insider-check at $0.04. The route has no free trial, settles before the response, and uses its own per-chain daily RPC budget.
+- List /insider-check in discovery, OpenAPI, llms.txt, the MCP catalog, and the agent card. Other paid route prices stay unchanged.
+
 ## [1.15.0] - 2027-01-02
 
 - Check Pons V2 snipe-tax exemptions from the verified curve events, and block LOW_RISK when exempt wallets bought at least 20% of supply. At 50% the rating is HIGH_RISK. Reason code `exempt_wallets_bought_supply`.
