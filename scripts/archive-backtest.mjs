@@ -125,7 +125,7 @@ export async function runArchiveBacktest({
   let stopped = null;
   for (const launch of sample) {
     const prior = done.get(launch.address);
-    if (prior && prior.outcome_7d && prior.baseline_liquidity_usd != null) {
+    if (prior && prior.outcome_7d && prior.outcome_7d !== "UNKNOWN" && prior.baseline_liquidity_usd != null) {
       rows.push(prior);
       continue;
     }

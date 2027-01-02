@@ -2,7 +2,7 @@
 // Uses the configured chain RPC, including archive state when the endpoint serves it.
 // Never logs RPC URLs.
 
-import { keccak256, toBytes } from "viem";
+import { encodeAbiParameters, keccak256, toBytes } from "viem";
 import { classifyOutcome } from "./metrics.mjs";
 import { EVM_CHAINS, evmRpc, findTokenPoolDiscovery, readV4Pool } from "./onchain.mjs";
 import { PONS } from "./launchpads.mjs";
@@ -12,6 +12,11 @@ const CURVE_SELECTOR = selector("curve()");
 const GRADUATED = selector("graduated()");
 const GET_RESERVES = selector("getReserves()");
 const IS_NATIVE = selector("isNativeQuote()");
+const READY_TO_GRADUATE = selector("readyToGraduate()");
+const SELL = selector("sell(uint256,uint256,address)");
+const SIM_CALLER = "0x000000000000000000000000000000000000a11c";
+// OpenZeppelin ERC-20 v5 ERC-7201 storage location.
+const ERC20_STORAGE = "0x52c63247e1f47db19d5ce0460030c497f067ca4cebf71ba98eeadabe20bace00";
 
 function selector(signature) {
   return keccak256(toBytes(signature)).slice(0, 10);
@@ -130,7 +135,18 @@ async function curveState(chain, token, blockNumber, ethUsd) {
   const liquidity = quoteUsd != null ? quoteUnits * quoteUsd * 2 : null;
   // A sell call from an unfunded wallet reverts even when selling works.
   // Empty reserves are the only sell reading this archive path can prove.
-  const canSell = quote === 0n || tokens === 0n ? false : null;
+  let canSell = null;
+  if (quote === 0n || tokens === 0n) canSell = false;
+  else {
+    let ready = false;
+    try {
+      ready = word(await callAt(chain, curve, READY_TO_GRADUATE, blockNumber), 0) === 1n;
+    } catch {
+      ready = false;
+    }
+    if (ready) canSell = false;
+    else canSell = await simulateCurveSell(chain, token, curve, blockNumber);
+  }
   return {
     curve,
     graduated: false,
@@ -139,6 +155,64 @@ async function curveState(chain, token, blockNumber, ethUsd) {
     can_sell: canSell,
     quote_reserve: quote.toString(),
   };
+}
+
+function erc20BalanceSlot(holder) {
+  return keccak256(
+    encodeAbiParameters(
+      [{ type: "address" }, { type: "bytes32" }],
+      [holder, ERC20_STORAGE]
+    )
+  );
+}
+
+function erc20AllowanceSlot(owner, spender) {
+  const ownerSlot = keccak256(
+    encodeAbiParameters(
+      [{ type: "address" }, { type: "uint256" }],
+      [owner, BigInt(ERC20_STORAGE) + 1n]
+    )
+  );
+  return keccak256(
+    encodeAbiParameters(
+      [{ type: "address" }, { type: "bytes32" }],
+      [spender, ownerSlot]
+    )
+  );
+}
+
+async function simulateCurveSell(chain, token, curve, blockNumber) {
+  const amount = 10n ** 18n;
+  const data =
+    SELL +
+    amount.toString(16).padStart(64, "0") +
+    "0".padStart(64, "0") +
+    SIM_CALLER.slice(2).padStart(64, "0");
+  const max = "0x" + "f".repeat(64);
+  try {
+    await evmRpc(
+      chain,
+      "eth_call",
+      [
+        { to: curve, from: SIM_CALLER, data },
+        blockTag(blockNumber),
+        {
+          [token]: {
+            stateDiff: {
+              [erc20BalanceSlot(SIM_CALLER)]: max,
+              [erc20AllowanceSlot(SIM_CALLER, curve)]: max,
+            },
+          },
+        },
+      ],
+      { ttlMs: 1, timeoutMs: 8000 }
+    );
+    return true;
+  } catch (err) {
+    const message = String(err?.message || err).toLowerCase();
+    if (message.includes("revert") || message.includes("execution")) return false;
+    return null;
+  }
 }
 
 async function poolState(chain, token, blockNumber, ethUsd) {
