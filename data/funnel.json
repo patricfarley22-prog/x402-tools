@@ -1,9 +1,15 @@
 {
-  "updatedAt": "2027-01-01T20:05:00.000Z",
-  "lastBlock": 78124494,
-  "lastTimestamp": "2027-01-01T14:54:34.000Z",
-  "scannedThrough": 78051701,
-  "scanComplete": false,
+  "updatedAt": "2027-01-02T14:01:31.860Z",
+  "lastBlock": 78540582,
+  "lastTimestamp": "2027-01-02T09:30:49.000Z",
+  "scannedThrough": 78540582,
+  "latestBlock": 78540582,
+  "scanComplete": true,
+  "coverage": {
+    "scanned_to_block": 78540582,
+    "latest_block": 78540582,
+    "complete": true
+  },
   "payTo": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
   "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   "source": "base-eth-getLogs",
@@ -421,6 +427,15 @@
       "value": "30000",
       "block": 78124494,
       "at": "2027-01-01T14:54:34.000Z"
+    },
+    {
+      "txHash": "0x4f5ea652f52fa24edb372bea43429fa66ffe4dc04f5101bd3556cff535a6e281",
+      "logIndex": 1,
+      "from": "0xeda6e1203f26d0e68a0d57c10317ae03a093d776",
+      "to": "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
+      "value": "20000",
+      "block": 78459367,
+      "at": "2027-01-02T09:30:49.000Z"
     }
   ],
   "trialUsers": [],
@@ -428,14 +443,14 @@
     "last_7d": {
       "outside": {
         "trial_users": 0,
-        "paying_wallets": 5,
+        "paying_wallets": 4,
         "repeat_wallets_2plus": 2,
         "repeat_wallets_2plus_days": 2
       },
       "self_test": {
         "trial_users": 0,
-        "paying_wallets": 1,
-        "repeat_wallets_2plus": 1,
+        "paying_wallets": 0,
+        "repeat_wallets_2plus": 0,
         "repeat_wallets_2plus_days": 0
       },
       "verification": {
@@ -485,11 +500,5 @@
         "repeat_wallets_2plus_days": 0
       }
     }
-  },
-  "latestBlock": 78212682,
-  "coverage": {
-    "scanned_to_block": 78051701,
-    "latest_block": 78212682,
-    "complete": false
   }
 }
