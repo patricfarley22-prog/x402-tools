@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2027-01-02T06:47:47.012Z",
+  "updated_at": "2027-01-02T14:40:12.003Z",
   "tokens": {
     "base:0x4200000000000000000000000000000000000006": {
       "chain": "base",
@@ -18,9 +18,15 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 78281759,
       "simulations": {
@@ -43,7 +49,7 @@
           "sell_tax": 0
         }
       },
-      "current_liquidity_usd": 70043455.98
+      "current_liquidity_usd": 69660362.94
     },
     "base:0x6657697fa3c0ff5b2d1b9de07257eb2216f0d80c": {
       "chain": "base",
@@ -77,9 +83,23 @@
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Current liquidity is at or below 20% of the first-check baseline.",
           "proof": null
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
+        },
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 78281764,
       "simulations": {
@@ -100,7 +120,7 @@
         "kind": "liquidity_removed",
         "status": "observed",
         "hostile": true,
-        "at": "2027-01-02T06:47:47.012Z",
+        "at": "2027-01-02T14:40:12.003Z",
         "detail": "Current liquidity is at or below 20% of the first-check baseline.",
         "proof": null
       },
@@ -142,9 +162,23 @@
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Current liquidity is at or below 20% of the first-check baseline.",
           "proof": null
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
+        },
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 78281764,
       "simulations": {
@@ -165,7 +199,7 @@
         "kind": "liquidity_removed",
         "status": "observed",
         "hostile": true,
-        "at": "2027-01-02T06:47:47.012Z",
+        "at": "2027-01-02T14:40:12.003Z",
         "detail": "Current liquidity is at or below 20% of the first-check baseline.",
         "proof": null
       },
@@ -191,9 +225,15 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 78281765,
       "simulations": {
@@ -250,22 +290,36 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "ok",
-      "last_block": 151632318,
+      "last_block": 151839118,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
-      "current_liquidity_usd": 3052.99
+      "current_liquidity_usd": 3023.13
     },
     "robinhood:0xd23663bfbee5e5cc2bc528b874994d9bbd05c78d": {
       "chain": "robinhood",
@@ -317,19 +371,39 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Liquidity was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Liquidity was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "ok",
-      "last_block": 151632318,
+      "last_block": 151839118,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
       "current_liquidity_usd": null
@@ -364,9 +438,9 @@
           "proof": null
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "ok",
-      "last_block": 151632324,
+      "last_block": 151839123,
       "simulations": {
         "1h": {
           "status": "checked",
@@ -393,7 +467,7 @@
       "risk_went_up": false,
       "hostile_at": null,
       "hostile_after_hours": null,
-      "current_liquidity_usd": 3524480.32
+      "current_liquidity_usd": 3520730.88
     },
     "ink:0xb8397bff7288cd9308d71ef2ef2b94d6bd2317e4": {
       "chain": "ink",
@@ -439,22 +513,42 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://ink.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 65348318,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
-      "current_liquidity_usd": 7645.13
+      "current_liquidity_usd": 7570.37
     },
     "ink:0x231818623ae4566be18921ace1ac850cec1436ab": {
       "chain": "ink",
@@ -512,19 +606,45 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Liquidity was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://ink.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Liquidity was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 65348318,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
       "current_liquidity_usd": null
@@ -585,19 +705,45 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Liquidity was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://ink.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Liquidity was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 65348321,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
       "current_liquidity_usd": null
@@ -634,9 +780,23 @@
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Current liquidity is at or below 20% of the first-check baseline.",
           "proof": null
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
+        },
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 78281809,
       "simulations": {
@@ -657,7 +817,7 @@
         "kind": "liquidity_removed",
         "status": "observed",
         "hostile": true,
-        "at": "2027-01-02T06:47:47.012Z",
+        "at": "2027-01-02T14:40:12.003Z",
         "detail": "Current liquidity is at or below 20% of the first-check baseline.",
         "proof": null
       },
@@ -711,22 +871,42 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://robinhood.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 151432372,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
-      "current_liquidity_usd": 3052.97
+      "current_liquidity_usd": 3023.12
     },
     "robinhood:0xf21e0fcecb54c1fd771b2e654f509d198c649b38": {
       "chain": "robinhood",
@@ -772,22 +952,42 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://robinhood.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 151432372,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
-      "current_liquidity_usd": 3052.97
+      "current_liquidity_usd": 3023.11
     },
     "ink:0x81bcf053092b9a2cafe696926be539e2c9f1c96f": {
       "chain": "ink",
@@ -845,19 +1045,45 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Liquidity was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://ink.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Liquidity was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 65348323,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
       "current_liquidity_usd": null
@@ -918,19 +1144,45 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Liquidity was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://ink.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Liquidity was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 65348325,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
       "current_liquidity_usd": null
@@ -1061,10 +1313,16 @@
           "detail": "A mint was seen on a known token. Known-token mints are recorded and not marked hostile.",
           "status": "observed",
           "block": 78410452
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
-      "last_scan_status": "ok",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
+      "last_scan_status": "not_checked",
       "simulations": {
         "1h": {
           "status": "checked",
@@ -1079,7 +1337,7 @@
           "sell_tax": 0
         }
       },
-      "current_liquidity_usd": 70043455.98,
+      "current_liquidity_usd": 69534984.37,
       "last_change": {
         "kind": "mint_after_launch",
         "hostile": false,
@@ -1124,9 +1382,23 @@
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Current liquidity is at or below 20% of the first-check baseline.",
           "proof": null
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
+        },
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 78281839,
       "simulations": {
@@ -1147,7 +1419,7 @@
         "kind": "liquidity_removed",
         "status": "observed",
         "hostile": true,
-        "at": "2027-01-02T06:47:47.012Z",
+        "at": "2027-01-02T14:40:12.003Z",
         "detail": "Current liquidity is at or below 20% of the first-check baseline.",
         "proof": null
       },
@@ -1189,9 +1461,23 @@
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Current liquidity is at or below 20% of the first-check baseline.",
           "proof": null
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: eth_getLogs is limited to 0 - 50 blocks range."
+        },
+        {
+          "kind": "liquidity_removed",
+          "status": "observed",
+          "hostile": true,
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Current liquidity is at or below 20% of the first-check baseline.",
+          "proof": null
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "not_checked",
       "last_block": 78281833,
       "simulations": {
@@ -1212,7 +1498,7 @@
         "kind": "liquidity_removed",
         "status": "observed",
         "hostile": true,
-        "at": "2027-01-02T06:47:47.012Z",
+        "at": "2027-01-02T14:40:12.003Z",
         "detail": "Current liquidity is at or below 20% of the first-check baseline.",
         "proof": null
       },
@@ -1238,10 +1524,36 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Block read failed: HTTP 429 from https://robinhood.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
-      "last_scan_status": "not_checked"
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
+      "last_scan_status": "ok",
+      "last_block": 151839313,
+      "simulations": {
+        "1h": {
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z"
+        },
+        "24h": {
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z"
+        }
+      },
+      "current_liquidity_usd": 0
     },
     "robinhood:0x28f0b441bab623583df4e671c64e9258fd167777": {
       "chain": "robinhood",
@@ -1267,19 +1579,33 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "ok",
-      "last_block": 151632472,
+      "last_block": 151839313,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
       "current_liquidity_usd": 0
@@ -1314,19 +1640,39 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Liquidity was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "liquidity",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Liquidity was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
       "last_scan_status": "ok",
-      "last_block": 151632472,
+      "last_block": 151839322,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
       "current_liquidity_usd": null
@@ -1361,22 +1707,42 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Liquidity was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://ink.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
-      "last_scan_status": "ok",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
+      "last_scan_status": "not_checked",
       "last_block": 65374078,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
-      "current_liquidity_usd": null
+      "current_liquidity_usd": 0
     },
     "ink:0x2f900a1636ce932679de748ab21a23705c21d43d": {
       "chain": "ink",
@@ -1408,22 +1774,42 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Liquidity was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://ink.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
-      "last_scan_status": "ok",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
+      "last_scan_status": "not_checked",
       "last_block": 65374084,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
-      "current_liquidity_usd": 0
+      "current_liquidity_usd": 46818232610324.38
     },
     "ink:0x92f45ac0bec1c4453bb6acca34b7cbc525570198": {
       "chain": "ink",
@@ -1455,29 +1841,49 @@
           "status": "not_checked",
           "at": "2027-01-02T06:47:47.012Z",
           "detail": "Liquidity was not checked."
+        },
+        {
+          "kind": "log_scan",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Log read failed: HTTP 400 from https://ink.drpc.org."
+        },
+        {
+          "kind": "simulation",
+          "window": "1h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
+        },
+        {
+          "kind": "simulation",
+          "window": "24h",
+          "status": "not_checked",
+          "at": "2027-01-02T14:40:12.003Z",
+          "detail": "Buy/sell simulation was not checked."
         }
       ],
-      "rechecked_at": "2027-01-02T06:47:47.012Z",
-      "last_scan_status": "ok",
+      "rechecked_at": "2027-01-02T14:40:12.003Z",
+      "last_scan_status": "not_checked",
       "last_block": 65374096,
       "simulations": {
         "1h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         },
         "24h": {
           "status": "not_checked",
-          "at": "2027-01-02T06:47:47.012Z"
+          "at": "2027-01-02T14:40:12.003Z"
         }
       },
-      "current_liquidity_usd": 9602.96
+      "current_liquidity_usd": 9503.64
     }
   },
   "engine": {
-    "rpc_calls_last_hour": 99,
+    "rpc_calls_last_hour": 102,
     "rpc_limit_per_hour": 360,
     "tokens_watched": 24,
-    "last_run_at": "2027-01-02T06:47:47.012Z",
+    "last_run_at": "2027-01-02T14:40:12.003Z",
     "last_error": null,
     "mode": "all_recent"
   }
