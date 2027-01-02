@@ -11,7 +11,7 @@ describe("backtest labeling and launch-watch backoff", () => {
     metrics.insider_backtest = {
       label: "backtest",
       separation: "Backtest numbers are separate from live forward-tracked results. Live pass bars do not include backtest data.",
-      version: "1.15.2",
+      version: "1.15.3",
       as_of: "2027-01-02T00:00:00.000Z",
       ring_memory: "off",
       public_flagged: 6,
@@ -42,7 +42,7 @@ describe("backtest labeling and launch-watch backoff", () => {
     assert.equal(usage.monthly_cu_limit, ALCHEMY_FREE_CU_PER_MONTH);
     assert.equal(typeof shouldBackoff(usage), "boolean");
     const html = renderStatusHtml({
-      version: "1.15.2",
+      version: "1.15.3",
       rpc_usage: usage,
       generatedAt: "2027-01-02T00:00:00.000Z",
     });

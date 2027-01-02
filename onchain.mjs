@@ -647,8 +647,8 @@ export async function probeRpcHealth({ timeoutMs = 1500 } = {}) {
   );
 }
 
-export async function ethCall(chain, to, data, ttlMs = CACHE_TTLS.price) {
-  const result = await evmRpc(chain, "eth_call", [{ to, data }, "latest"], { ttlMs });
+export async function ethCall(chain, to, data, ttlMs = CACHE_TTLS.price, blockTag = "latest") {
+  const result = await evmRpc(chain, "eth_call", [{ to, data }, blockTag || "latest"], { ttlMs });
   return result || "0x";
 }
 

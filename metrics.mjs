@@ -38,11 +38,15 @@ function loadInsiderBacktest() {
     const raw = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "insider-backtest.json"), "utf8"));
     return {
       ...raw,
-      label: "Historical backtest. Separate from live forward-tracked calibration. Pass bars use live data only.",
+      label: "backtest",
+      separation:
+        raw.separation ||
+        "Backtest numbers are separate from live forward-tracked results. Live pass bars do not include backtest data.",
     };
   } catch {
     return {
-      label: "Historical backtest. Separate from live forward-tracked calibration. Pass bars use live data only.",
+      label: "backtest",
+      separation: "Backtest numbers are separate from live forward-tracked results. Live pass bars do not include backtest data.",
       status: "not_run",
     };
   }
