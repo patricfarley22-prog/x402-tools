@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2027-01-02T17:29:34.649Z",
-  "total_verdicts": 284,
-  "self_sampled_verdicts": 275,
+  "generated_at": "2027-01-02T18:25:13.779Z",
+  "total_verdicts": 294,
+  "self_sampled_verdicts": 285,
   "dates_covered": {
     "from": "2026-12-26T01:43:37.876Z",
-    "to": "2027-01-02T17:29:34.649Z"
+    "to": "2027-01-02T18:07:32.543Z"
   },
   "by_chain": {
     "base": {
@@ -24,55 +24,55 @@
       }
     },
     "robinhood": {
-      "total": 114,
+      "total": 120,
       "low_risk": 3,
       "elevated_risk": 30,
-      "high_risk": 81,
+      "high_risk": 87,
       "insufficient_data": 0,
-      "high_risk_flagged": 81,
+      "high_risk_flagged": 87,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 1,
-      "self_sampled": 114,
+      "self_sampled": 120,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2027-01-02T17:29:34.649Z"
+        "to": "2027-01-02T18:07:32.543Z"
       }
     },
     "ink": {
-      "total": 123,
+      "total": 127,
       "low_risk": 0,
       "elevated_risk": 48,
-      "high_risk": 68,
-      "insufficient_data": 7,
-      "high_risk_flagged": 68,
+      "high_risk": 71,
+      "insufficient_data": 8,
+      "high_risk_flagged": 71,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
-      "self_sampled": 123,
+      "self_sampled": 127,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2027-01-02T17:29:34.649Z"
+        "to": "2027-01-02T18:07:32.543Z"
       }
     }
   },
   "by_launchpad": {
     "none": {
-      "total": 253,
-      "high_risk_flagged": 139,
+      "total": 261,
+      "high_risk_flagged": 146,
       "high_risk_rugged_or_unsellable": 4,
       "low_risk_misses": 7,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2027-01-02T17:29:34.649Z"
+        "to": "2027-01-02T18:07:32.543Z"
       }
     },
     "pons": {
-      "total": 21,
-      "high_risk_flagged": 21,
+      "total": 23,
+      "high_risk_flagged": 23,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2027-01-02T17:29:34.649Z"
+        "to": "2027-01-02T18:07:32.543Z"
       }
     },
     "hookit": {
@@ -99,8 +99,8 @@
   "by_verdict": {
     "LOW_RISK": 18,
     "ELEVATED_RISK": 89,
-    "HIGH_RISK": 168,
-    "INSUFFICIENT_DATA": 9
+    "HIGH_RISK": 177,
+    "INSUFFICIENT_DATA": 10
   },
   "outcomes_24h": {
     "checked": 74,
@@ -411,11 +411,11 @@
     }
   },
   "established_tokens": {
-    "tracked": 31,
+    "tracked": 41,
     "by_chain": {
       "base": 1,
-      "robinhood": 14,
-      "ink": 16
+      "robinhood": 20,
+      "ink": 20
     },
     "baseline_7d": {
       "rug": 0,
@@ -560,7 +560,7 @@
   "insider_backtest": {
     "version": "1.15.2",
     "as_of": "2027-01-02T17:24:50.163Z",
-    "label": "Historical backtest. Separate from live forward-tracked calibration. Pass bars use live data only.",
+    "label": "backtest",
     "separation": "Backtest numbers are separate from live forward-tracked results. Live pass bars do not include backtest data.",
     "ring_memory": "off",
     "signals": "snipe-tax exemption, bundle, and cluster only, from launch-time reads",
