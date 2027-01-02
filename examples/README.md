@@ -4,6 +4,8 @@ Copy-paste snippets that call `GET /pre-trade` and skip a buy when `verdict_rati
 
 - [agentkit.mjs](./agentkit.mjs) — Coinbase AgentKit via `x402-tools-agentkit`
 - [javascript.mjs](./javascript.mjs) — official `@x402/fetch` client
+- [watch.mjs](./watch.mjs) — unpaid `GET /watch` call that prints HTTP 402 until a payment client is attached
+- [approval-check.mjs](./approval-check.mjs) — unpaid `GET /approval-check` call that prints HTTP 402 until a payment client is attached
 - [python.py](./python.py) — official PyPI `x402` client
 - [mcp-claude-desktop.json](./mcp-claude-desktop.json) — Claude Desktop MCP
 - [mcp-cursor.json](./mcp-cursor.json) — Cursor MCP

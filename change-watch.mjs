@@ -152,7 +152,8 @@ export function rpcCallsLastHour(now = Date.now()) {
 
 export function watchRoutesEnabled() {
   const flag = String(process.env.WATCH_ROUTES_ENABLED || "").trim().toLowerCase();
-  return flag === "1" || flag === "true";
+  if (flag === "0" || flag === "false") return false;
+  return true;
 }
 
 export function selectWatchTokens(records, { now = new Date(), paidOnly = false, cap = WATCH_TOKEN_CAP } = {}) {

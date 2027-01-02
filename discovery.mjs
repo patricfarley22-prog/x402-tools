@@ -1426,6 +1426,106 @@ export const PAID_ROUTES = [
     ),
   },
   {
+    path: "/watch",
+    price: "$0.005",
+    atomic: "5000",
+    summary: "Stored token change history",
+    description:
+      "Returns stored change history for 1 to 20 tokens on one chain. Each token includes current risk level, confidence, changes since a given time, proof links when stored, and turned_hostile true or false. Answers come from the background change record. Query: chain, addresses, and optional changes_since. Supported chains: base, robinhood, ink. Cost: $0.005 (5000 atomic USDC on Base).",
+    supportedChains: ["base", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
+    inputExample: {
+      chain: "base",
+      addresses: "0x6657697fa3c0ff5b2d1b9de07257eb2216f0d80c",
+      changes_since: "2026-12-26T00:00:00.000Z",
+    },
+    inputSchema: obj(
+      {
+        chain: str("One chain name", { enum: ["base", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"], example: "base" }),
+        addresses: str("Comma-separated list of 1 to 20 token addresses", {
+          example: "0x6657697fa3c0ff5b2d1b9de07257eb2216f0d80c",
+        }),
+        changes_since: str("Optional ISO timestamp. Only later stored changes are returned.", {
+          example: "2026-12-26T00:00:00.000Z",
+        }),
+      },
+      { additionalProperties: false, required: ["chain", "addresses"] }
+    ),
+    outputExample: {
+      tool: "Watch",
+      chain: "base",
+      changes_since: "2026-12-26T00:00:00.000Z",
+      results: [
+        {
+          address: "0x6657697fa3c0ff5b2d1b9de07257eb2216f0d80c",
+          risk_level: "HIGH_RISK",
+          confidence: "medium",
+          changes_since: [],
+          turned_hostile: true,
+          status: "ok",
+        },
+      ],
+      note: "Automated on-chain change history only, not financial advice.",
+    },
+    outputSchema: obj(
+      {
+        tool: str("Tool name"),
+        chain: str("Resolved chain"),
+        changes_since: str("Requested start time, or null"),
+        results: arr(obj({ address: str("Token address") }, { additionalProperties: true }), "One row per token"),
+        note: str("Disclaimer"),
+      },
+      { additionalProperties: true, required: ["tool", "chain", "results", "note"] }
+    ),
+  },
+  {
+    path: "/approval-check",
+    price: "$0.005",
+    atomic: "5000",
+    summary: "Token approval spender screen",
+    description:
+      "Screens a token approval. Returns a risk level and factual reasons, including whether the spender matches a documented router, whether the amount is unlimited, and whether a decoded permit grants more than the stated amount. Query: chain, token, spender, amount or unlimited, and optional permit JSON. Supported chains: base, robinhood, ink. Cost: $0.005 (5000 atomic USDC on Base).",
+    supportedChains: ["base", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"],
+    inputExample: {
+      chain: "base",
+      token: "0x4200000000000000000000000000000000000006",
+      spender: "0x2626664c2603336e57b271c5c0b26f421741e481",
+      amount: "unlimited",
+    },
+    inputSchema: obj(
+      {
+        chain: str("One chain name", { enum: ["base", "robinhood", "robinhood-chain", "4663", "ink", "inkonchain", "57073"], example: "base" }),
+        token: str("Token address", { example: "0x4200000000000000000000000000000000000006" }),
+        spender: str("Spender address", { example: "0x2626664c2603336e57b271c5c0b26f421741e481" }),
+        amount: str("Integer amount or unlimited", { example: "unlimited" }),
+        permit: str("Optional Permit or Permit2 JSON payload"),
+      },
+      { additionalProperties: false, required: ["chain", "token", "spender", "amount"] }
+    ),
+    outputExample: {
+      tool: "Approval check",
+      chain: "base",
+      token: "0x4200000000000000000000000000000000000006",
+      spender: "0x2626664c2603336e57b271c5c0b26f421741e481",
+      amount: "unlimited",
+      risk_level: "ELEVATED_RISK",
+      reasons: ["Unlimited amount requested."],
+      note: "Automated on-chain approval screen only, not financial advice.",
+    },
+    outputSchema: obj(
+      {
+        tool: str("Tool name"),
+        chain: str("Resolved chain"),
+        token: str("Token address"),
+        spender: str("Spender address"),
+        amount: str("Amount or unlimited"),
+        risk_level: str("Risk level"),
+        reasons: arr(str("Reason"), "Factual reasons"),
+        note: str("Disclaimer"),
+      },
+      { additionalProperties: true, required: ["tool", "chain", "token", "spender", "amount", "risk_level", "reasons", "note"] }
+    ),
+  },
+  {
     path: "/tx",
     price: "$0.005",
     atomic: "5000",
@@ -1609,7 +1709,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
     openapi: "3.1.0",
     info: {
       title: "Patric's x402 Tools",
-      version: "1.12.1",
+      version: "1.13.0",
       description:
         "Pay-per-call crypto data APIs. Paid GET routes return HTTP 402 and settle native USDC on Base mainnet via x402 v2 PAYMENT-SIGNATURE or x402 v1 X-PAYMENT. Settlement uses the Coinbase CDP Facilitator when CDP API credentials are configured, with PayAI as the fallback facilitator. Free public upstream APIs only.",
       contact: {
@@ -1689,7 +1789,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
                   },
                   { additionalProperties: true, required: ["ok", "uptimeSeconds", "version", "paidRoutes"] }
                 ),
-                example: { ok: true, uptimeSeconds: 12, version: "1.12.1", paidRoutes: 16 },
+                example: { ok: true, uptimeSeconds: 12, version: "1.13.0", paidRoutes: 18 },
               },
             },
           },
@@ -1725,7 +1825,7 @@ export function openApiSpec({ publicBaseUrl, payTo, network, facilitatorUrl }) {
       "/.well-known/agent.json": freeGet({
         summary: "Google A2A Agent Card",
         description:
-          "Agent Card for x402-tools 1.12.1. Lists 16 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
+          "Agent Card for x402-tools 1.13.0. Lists 18 paid x402 routes, the /mcp remote endpoint, GET /pre-trade?trial=true, and /.well-known/x402.",
         responses: { 200: { description: "A2A Agent Card JSON" } },
       }),
       "/mcp": {

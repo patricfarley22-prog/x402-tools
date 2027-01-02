@@ -37,6 +37,8 @@
 //   GET /pre-trade?chain=base&address=0x...  $0.01  one-shot price, liquidity, safety, gas, and LOW_RISK/ELEVATED_RISK/HIGH_RISK rating
 //   GET /pre-trade?trial=true&chain=...      free   3 trial calls per IP per UTC day; default unpaid /pre-trade stays HTTP 402
 //   GET /pre-trade/batch?chain=base&addresses=0x...,0x...  $0.02  quick screen for 2 to 10 tokens; full checks stay on /pre-trade
+//   GET /watch?chain=base&addresses=0x...    $0.005 stored change history for up to 20 tokens
+//   GET /approval-check?chain=base&token=... $0.005 token approval spender screen
 //   GET /tx?chain=base&hash=0x...            $0.005 on-chain transaction status and Transfer logs
 //
 // Nothing to edit. Double-click the START file for your computer.
@@ -158,6 +160,8 @@ const DEEP_AUDIT_PRICE = "$0.05";
 const PRE_TRADE_PRICE = "$0.01";
 const PRE_TRADE_BATCH_PRICE = "$0.02";
 const TX_PRICE = "$0.005";
+const WATCH_PRICE = "$0.005";
+const APPROVAL_PRICE = "$0.005";
 const PUBLIC_DIR = new URL("./public/", import.meta.url);
 const ADDRESS_FILE = new URL("./payto.txt", import.meta.url);
 const PACKAGE_JSON = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url), "utf8"));
@@ -740,9 +744,9 @@ Unpaid GET requests to paid routes return HTTP 402. The payment-required header 
 - [GET /check](${PUBLIC_BASE_URL}/check): self-test that paid routes return 402
 - [GET /llms.txt](${PUBLIC_BASE_URL}/llms.txt): this discovery file
 - [GET /openapi.json](${PUBLIC_BASE_URL}/openapi.json): OpenAPI 3.1 spec for every free and paid route
-- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 16 paid endpoints
+- [GET /.well-known/x402](${PUBLIC_BASE_URL}/.well-known/x402): x402 discovery document for all 18 paid endpoints
 - [GET /.well-known/x402.json](${PUBLIC_BASE_URL}/.well-known/x402.json): same discovery document as /.well-known/x402
-- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.12.1
+- [GET /.well-known/agent.json](${PUBLIC_BASE_URL}/.well-known/agent.json): Google A2A Agent Card for x402-tools 1.13.0
 - [GET /.well-known/agent-registration.json](${PUBLIC_BASE_URL}/.well-known/agent-registration.json): ERC-8004 registration file. On-chain agentId is added only after registration.
 - [POST /mcp](${PUBLIC_BASE_URL}/mcp): remote Streamable HTTP MCP. GET /mcp returns endpoint info. Free tools: list_routes, check_health, pre_trade_trial. x402-tools is an independent unofficial third-party tool compatible with MCP and A2A, not affiliated with Coinbase, Anthropic, or Google.
 - [GET /stats](${PUBLIC_BASE_URL}/stats): in-memory unpaid-vs-paid funnel counters, unique and repeat payer counts, paid calls per route, cache hit/miss stats, uptimeSeconds, and rolling latency p50/p95 (no PII). Stats reset when the instance restarts or spins down.
@@ -884,6 +888,8 @@ const catalogPrices = {
   deepAudit: DEEP_AUDIT_PRICE,
   preTrade: PRE_TRADE_PRICE,
   preTradeBatch: PRE_TRADE_BATCH_PRICE,
+  watch: WATCH_PRICE,
+  approvalCheck: APPROVAL_PRICE,
   tx: TX_PRICE,
 };
 
@@ -1060,7 +1066,7 @@ app.get("/health", (_req, res) => {
     ok: true,
     uptimeSeconds: snap.uptimeSeconds,
     version: PACKAGE_JSON.version,
-    paidRoutes: 16,
+    paidRoutes: 18,
     facilitators: facilitatorStatus(),
     cache: {
       entries: cache.entries,
@@ -1367,6 +1373,8 @@ const x402Paywall = paymentMiddleware(
       "GET /deep-audit": paidRoutePayment("/deep-audit", DEEP_AUDIT_PRICE, ["crypto", "audit", "composite", "safety", "dex", "price"]),
       "GET /pre-trade": paidRoutePayment("/pre-trade", PRE_TRADE_PRICE, ["crypto", "pretrade", "price", "liquidity", "safety", "gas"]),
       "GET /pre-trade/batch": paidRoutePayment("/pre-trade/batch", PRE_TRADE_BATCH_PRICE, ["crypto", "pretrade", "screen", "batch"]),
+      "GET /watch": paidRoutePayment("/watch", WATCH_PRICE, ["crypto", "watch", "pretrade", "onchain"]),
+      "GET /approval-check": paidRoutePayment("/approval-check", APPROVAL_PRICE, ["crypto", "approval", "spender", "onchain"]),
       "GET /tx": paidRoutePayment("/tx", TX_PRICE, ["crypto", "transaction", "receipt", "rpc", "onchain"]),
     },
     new x402ResourceServer([settlingFacilitator]).register(
@@ -1555,19 +1563,28 @@ app.get("/pre-trade", async (req, res) => {
   }
 });
 
-function comingSoon(res) {
-  res.set("Cache-Control", "no-store");
-  res.status(503).json({
-    error: "Coming soon",
-    message: "This route is coming soon. It is not on sale yet.",
-  });
-}
-
-app.get("/watch", async (req, res) => {
-  if (!watchRoutesEnabled()) {
-    comingSoon(res);
+app.use((req, res, next) => {
+  if (req.method !== "GET" || (req.path !== "/watch" && req.path !== "/approval-check")) {
+    next();
     return;
   }
+  if (!watchRoutesEnabled()) {
+    res.set("Cache-Control", "no-store");
+    res.status(503).json({
+      error: "Coming soon",
+      message: "This route is coming soon. It is not on sale yet.",
+    });
+    return;
+  }
+  const parsed = req.path === "/watch" ? parseWatchQuery(req.query) : parseApprovalQuery(req.query);
+  if (!parsed.ok) {
+    res.status(parsed.status).json(parsed.body);
+    return;
+  }
+  next();
+});
+
+app.get("/watch", async (req, res) => {
   const parsed = parseWatchQuery(req.query);
   if (!parsed.ok) {
     res.status(parsed.status).json(parsed.body);
@@ -1577,10 +1594,6 @@ app.get("/watch", async (req, res) => {
 });
 
 app.get("/approval-check", async (req, res) => {
-  if (!watchRoutesEnabled()) {
-    comingSoon(res);
-    return;
-  }
   const parsed = parseApprovalQuery(req.query);
   if (!parsed.ok) {
     res.status(parsed.status).json(parsed.body);

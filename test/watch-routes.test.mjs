@@ -58,12 +58,12 @@ describe("watch and approval-check logic", () => {
   });
 });
 
-describe("disabled watch routes", () => {
+describe("enabled watch routes", () => {
   let child;
-  it("returns 503 coming soon and stays unlisted", async () => {
+  it("returns 402 at 5000 atomic USDC and lists both routes", async () => {
     child = spawn(process.execPath, ["server.mjs"], {
       cwd: ROOT.pathname,
-      env: { ...process.env, PORT: String(PORT), X402_PREWARM: "0", WATCH_ROUTES_ENABLED: "0" },
+      env: { ...process.env, PORT: String(PORT), X402_PREWARM: "0" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     const started = Date.now();
@@ -76,16 +76,17 @@ describe("disabled watch routes", () => {
       }
     }
     const watch = await fetch(`${BASE}/watch?chain=base&addresses=0x1111111111111111111111111111111111111111`);
-    assert.equal(watch.status, 503);
-    const body = await watch.json();
-    assert.match(body.message, /coming soon/i);
+    assert.equal(watch.status, 402);
+    const watchPay = JSON.parse(Buffer.from(watch.headers.get("payment-required"), "base64").toString("utf8"));
+    assert.equal(watchPay.accepts[0].amount, "5000");
     const approval = await fetch(`${BASE}/approval-check?chain=base&token=0x1111111111111111111111111111111111111111&spender=0x2222222222222222222222222222222222222222&amount=1`);
-    assert.equal(approval.status, 503);
+    assert.equal(approval.status, 402);
+    const approvalPay = JSON.parse(Buffer.from(approval.headers.get("payment-required"), "base64").toString("utf8"));
+    assert.equal(approvalPay.accepts[0].amount, "5000");
     const wellKnown = await (await fetch(`${BASE}/.well-known/x402`)).json();
-    assert.equal(wellKnown.resources.some((row) => row.path === "/watch" || row.path === "/approval-check"), false);
-    const llms = await (await fetch(`${BASE}/llms.txt`)).text();
-    assert.equal(llms.includes("/watch"), false);
-    assert.equal(llms.includes("/approval-check"), false);
+    assert.equal(wellKnown.resources.length, 18);
+    assert.equal(wellKnown.resources.some((row) => row.path === "/watch"), true);
+    assert.equal(wellKnown.resources.some((row) => row.path === "/approval-check"), true);
     child.kill("SIGTERM");
   });
 });

@@ -3,7 +3,7 @@
 
 export function preTradeToolManifest({
   publicBaseUrl = "https://x402-tools.onrender.com",
-  version = "1.12.1",
+  version = "1.13.0",
   creatorAddress = "0x4ff7c9227396bb4b26b2343a610d18b18c1e58eb",
 } = {}) {
   const origin = String(publicBaseUrl || "https://x402-tools.onrender.com").replace(/\/$/, "");

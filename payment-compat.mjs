@@ -26,6 +26,8 @@ const PAID_PATHS = new Set([
   "/deep-audit",
   "/pre-trade",
   "/pre-trade/batch",
+  "/watch",
+  "/approval-check",
   "/tx",
 ]);
 

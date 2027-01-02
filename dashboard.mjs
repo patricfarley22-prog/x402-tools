@@ -26,6 +26,8 @@ export function catalogJson({ payTo, network, prices }) {
       "/deep-audit?token=0x...&chain=base": `${prices.deepAudit} - Composite audit: safety, DEX pair health, live price, holders, and launch signals`,
       "/pre-trade?chain=base&address=0x...": `${prices.preTrade} - One-call pre-trade combo: price, liquidity, safety, gas, screenSummary, and LOW_RISK/ELEVATED_RISK/HIGH_RISK rating`,
       "/pre-trade/batch?chain=base&addresses=0x...,0x...": `${prices.preTradeBatch} - Quick screen for 2 to 10 tokens on one chain`,
+      "/watch?chain=base&addresses=0x...": `${prices.watch} - Stored change history for up to 20 tokens`,
+      "/approval-check?chain=base&token=0x...&spender=0x...&amount=unlimited": `${prices.approvalCheck} - Token approval spender screen`,
       "/tx?chain=base&hash=0x...": `${prices.tx} - On-chain transaction status, fee, native value, and ERC-20 Transfer logs`,
     },
     free: ["/", "/preview", "/health", "/status", "/status.json", "/terms", "/terms.json", "/check", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/.well-known/agent.json", "/mcp", "/stats", "/metrics", "/metrics.json", "/metrics/verdicts.jsonl", "/logo.png", "/favicon.ico", "/bazaar-status"],
@@ -355,7 +357,7 @@ export function renderDashboard({ payTo, publicBaseUrl, network, facilitatorUrl,
     <section id="mcp">
       <div class="panel">
         <h2>MCP / One-Command Setup</h2>
-        <p class="muted">Plug all 16 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
+        <p class="muted">Plug all 18 paid endpoints plus free <code>/preview</code> into Cursor, Claude Desktop, Windsurf, or any MCP client.</p>
         <pre>npx -y x402-tools</pre>
         <p class="muted">Claude Desktop <code>claude_desktop_config.json</code></p>
         <pre>{
