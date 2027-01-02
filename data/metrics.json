@@ -1,16 +1,16 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2027-01-02T01:11:52.363Z",
-  "total_verdicts": 74,
+  "generated_at": "2027-01-02T06:19:06.546Z",
+  "total_verdicts": 75,
   "self_sampled_verdicts": 66,
   "dates_covered": {
     "from": "2026-12-26T01:43:37.876Z",
-    "to": "2027-01-01T15:56:38.805Z"
+    "to": "2027-01-02T03:12:19.185Z"
   },
   "by_chain": {
     "base": {
-      "total": 27,
-      "low_risk": 13,
+      "total": 28,
+      "low_risk": 14,
       "elevated_risk": 6,
       "high_risk": 8,
       "insufficient_data": 0,
@@ -20,7 +20,7 @@
       "self_sampled": 19,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2027-01-01T15:56:38.805Z"
+        "to": "2027-01-02T03:12:19.185Z"
       }
     },
     "robinhood": {
@@ -56,13 +56,13 @@
   },
   "by_launchpad": {
     "none": {
-      "total": 69,
+      "total": 70,
       "high_risk_flagged": 38,
       "high_risk_rugged_or_unsellable": 4,
       "low_risk_misses": 6,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2027-01-01T15:56:38.805Z"
+        "to": "2027-01-02T03:12:19.185Z"
       }
     },
     "pons": {
@@ -97,7 +97,7 @@
     }
   },
   "by_verdict": {
-    "LOW_RISK": 14,
+    "LOW_RISK": 15,
     "ELEVATED_RISK": 14,
     "HIGH_RISK": 43,
     "INSUFFICIENT_DATA": 3
@@ -118,19 +118,19 @@
     "low_risk_miss_rate": 0.4615
   },
   "outcomes_7d": {
-    "checked": 0,
+    "checked": 5,
     "rug": 0,
     "died": 0,
-    "alive": 0,
+    "alive": 5,
     "rugged": 0,
-    "ok": 0,
+    "ok": 5,
     "unknown": 0,
     "high_risk_checked": 0,
     "high_risk_rugged": 0,
     "high_risk_rug_rate": null,
-    "low_risk_checked": 0,
+    "low_risk_checked": 5,
     "low_risk_misses": 0,
-    "low_risk_miss_rate": null
+    "low_risk_miss_rate": 0
   },
   "misses": {
     "low_risk_later_rugged": 6,
@@ -255,8 +255,8 @@
     "by_rating_7d": {
       "LOW_RISK": {
         "rug": 0,
-        "resolved": 0,
-        "rate": null
+        "resolved": 5,
+        "rate": 0
       },
       "ELEVATED_RISK": {
         "rug": 0,
@@ -384,8 +384,8 @@
     ],
     "pass_bar": {
       "met": false,
-      "low_risk_7d_n": 0,
-      "low_risk_7d_rug_rate": null,
+      "low_risk_7d_n": 5,
+      "low_risk_7d_rug_rate": 0,
       "baseline_7d_rug_rate": null,
       "target_low_risk_7d_rug_rate": null,
       "rule": "This bar is met when the LOW_RISK 7-day RUG rate is under one-third of the all-launch baseline and n is at least 50. Outreach can resume when this bar or the catch-rate bar is met.",
