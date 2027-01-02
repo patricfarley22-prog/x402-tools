@@ -62,6 +62,7 @@ const RUNTIME_FILES = [
   "payment-guard.mjs",
   "payment-reconciliation.mjs",
   "rpc-budget.mjs",
+  "rpc-usage.mjs",
   "receipts.mjs",
   "terms.mjs",
   "agent-registration.mjs",

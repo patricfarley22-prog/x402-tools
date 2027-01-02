@@ -1,0 +1,12 @@
+{
+  "calls": 0,
+  "cu": 0,
+  "estimated_cu_month": 0,
+  "backoff": false,
+  "daily_caps": {
+    "robinhood": 50,
+    "base": 15,
+    "ink": 10
+  },
+  "updated_at": "2027-01-02T17:29:42.150Z"
+}

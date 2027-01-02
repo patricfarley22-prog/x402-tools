@@ -6,6 +6,7 @@ import { CACHE_TTLS, cachedCompute, cachedJson } from "./cache.mjs";
 import { knownStableQuotes } from "./known-tokens.mjs";
 import { trialAbuseGuard } from "./rpc-budget.mjs";
 import { chargeBatchRpcIfNetwork } from "./batch-budget.mjs";
+import { noteRpcCall } from "./rpc-usage.mjs";
 
 const rpcPolicy = new AsyncLocalStorage();
 const rpcBackoffUntil = new Map();
@@ -482,6 +483,7 @@ async function rpcCall(url, method, params, { ttlMs = CACHE_TTLS.gas, timeoutMs 
   const started = Date.now();
   try {
     if (chain) chargeBatchRpcIfNetwork(chain, `rpc:${url}:${method}:${body}`, ttlMs);
+    noteRpcCall(method);
     const data = await cachedJson(url, {
       method: "POST",
       body,

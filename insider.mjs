@@ -435,7 +435,7 @@ export function insiderPublicFields(insider) {
   };
 }
 
-async function inspectPonsInsider(budget, chain, token, { deep }) {
+async function inspectPonsInsider(budget, chain, token, { deep, ringMemory = true }) {
   const launch = await readPonsLaunch(budget, token);
   if (!launch) return null;
   const latest = Number(BigInt(await budget.call("eth_blockNumber", [])));
@@ -516,19 +516,15 @@ async function inspectPonsInsider(budget, chain, token, { deep }) {
   }
   if (freshChecked === 0) fresh = null;
   const opening = buys.find((buy) => buy.block > launchBlock) || buys[0] || null;
-  const ring = ringLinkForLaunch({
-    chain,
-    creator: launch.deployer,
-    exemptWallets: exempt,
-    earlyBuyers: clustered.early_buyers,
-    funders: buys.map((buy) => buy.funder).filter(Boolean),
-  });
-  rememberLaunchCluster({
-    chain,
-    token,
-    outcome: null,
-    wallets: clustered.early_buyers,
-  });
+  const ring = ringMemory
+    ? ringLinkForLaunch({
+        chain,
+        creator: launch.deployer,
+        exemptWallets: exempt,
+        earlyBuyers: clustered.early_buyers,
+        funders: buys.map((buy) => buy.funder).filter(Boolean),
+      })
+    : { ring_link: "none", evidence: [] };
   return {
     status: "checked",
     snipe_tax_exempt_wallets: exempt.length,
@@ -555,7 +551,7 @@ async function inspectPonsInsider(budget, chain, token, { deep }) {
   };
 }
 
-async function inspectTransferInsider(budget, chain, token, { creationBlock, createdAt, deployer, deep }) {
+async function inspectTransferInsider(budget, chain, token, { creationBlock, createdAt, deployer, deep, ringMemory = true }) {
   if (!creationBlock && !createdAt) {
     return emptyInsider("Launch block was not available, so early buys were not checked.");
   }
@@ -602,13 +598,15 @@ async function inspectTransferInsider(budget, chain, token, { creationBlock, cre
     }
   }
   const clustered = clusterEarlyBuys(buys, { supply, deployer: lower(deployer) });
-  const ring = ringLinkForLaunch({
-    chain,
-    creator: lower(deployer),
-    exemptWallets: [],
-    earlyBuyers: clustered.early_buyers,
-    funders: buys.map((buy) => buy.funder).filter(Boolean),
-  });
+  const ring = ringMemory
+    ? ringLinkForLaunch({
+        chain,
+        creator: lower(deployer),
+        exemptWallets: [],
+        earlyBuyers: clustered.early_buyers,
+        funders: buys.map((buy) => buy.funder).filter(Boolean),
+      })
+    : { ring_link: "none", evidence: [] };
   return {
     status: buys.length ? "checked" : "partial",
     snipe_tax_exempt_wallets: null,
@@ -637,6 +635,7 @@ export async function inspectInsider({
   creationBlock = null,
   createdAt = null,
   paid = false,
+  ringMemory = true,
   rpcCall,
   timeoutMs = 4500,
 } = {}) {
@@ -653,7 +652,7 @@ export async function inspectInsider({
   try {
     let result = null;
     if (chainKey === "robinhood") {
-      result = await inspectPonsInsider(budget, chainKey, token, { deep });
+      result = await inspectPonsInsider(budget, chainKey, token, { deep, ringMemory });
     }
     if (!result) {
       result = await inspectTransferInsider(budget, chainKey, token, {
@@ -661,6 +660,7 @@ export async function inspectInsider({
         createdAt,
         deployer,
         deep,
+        ringMemory,
       });
     }
     result.rpc_calls = budget.calls;
