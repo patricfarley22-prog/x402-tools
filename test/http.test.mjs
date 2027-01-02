@@ -303,6 +303,8 @@ describe("HTTP discovery, paywalls, and free routes", () => {
     assert.match(llms, /GET \/dex\/trending/);
     assert.match(llms, /GET \/dex\/liquidity/);
     assert.match(llms, /GET \/dex\/new-pairs/);
+    assert.match(llms, /GET \/insider-check/);
+    assert.match(llms, /\$0\.04/);
   });
 
   it("serves free GET /health without calling upstream APIs", async () => {
