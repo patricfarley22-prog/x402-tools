@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.14.0] - 2027-01-02
+
+- Tokens younger than 72 hours still cannot rate better than ELEVATED_RISK. A regression test fails if that cap is skipped.
+- If the deployer still holds at least half of the pool LP tokens, and the LP is not locked or burned, LOW_RISK is blocked with reason code `creator_controls_liquidity`.
+- Add an established-token sample for tokens 3 to 30 days old, tagged self_sampled, with 7-day and 30-day outcomes kept separate from new launches.
+- Show catch rate, false alarm rate, and both outreach bars on /metrics and /metrics.json.
+- Read Base, Robinhood Chain, and Ink RPC from `BASE_RPC_URL`, `ROBINHOOD_RPC_URL`, and `INK_RPC_URL`, keep public fallbacks, and redact keyed RPC URLs on /status.
+- Paid route count stays 18. No price changes.
+
 ## [1.13.0] - 2027-01-01
 
 - Enable paid GET /watch at $0.005 for up to 20 tokens on one chain.

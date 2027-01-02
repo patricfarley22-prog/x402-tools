@@ -5,4 +5,5 @@ data/payment-reconciliation.json
 examples/
 test/
 docs/
+robot-sim/
 .github/

@@ -53,6 +53,8 @@ const ALLOWED_RECORD_KEYS = new Set([
   "baseline_can_sell",
   "outcome_24h",
   "outcome_7d",
+  "outcome_30d",
+  "cohort",
   "source",
   "launchpad",
   "name",
@@ -189,6 +191,8 @@ export function sanitizeVerdictRecord(input) {
     baseline_can_sell: boolOrNull(src.baseline_can_sell),
     outcome_24h: OUTCOME_VALUES.includes(src.outcome_24h) ? src.outcome_24h : null,
     outcome_7d: OUTCOME_VALUES.includes(src.outcome_7d) ? src.outcome_7d : null,
+    outcome_30d: OUTCOME_VALUES.includes(src.outcome_30d) ? src.outcome_30d : null,
+    cohort: src.cohort === "established" ? "established" : src.source === "self_sampled" || src.cohort === "launch" ? "launch" : null,
     source: VERDICT_SOURCES.includes(src.source) ? src.source : null,
     launchpad: typeof src.launchpad === "string" && src.launchpad.trim() ? src.launchpad.trim().toLowerCase() : null,
     name: typeof src.name === "string" && src.name.trim() ? src.name.trim() : null,
@@ -226,7 +230,7 @@ export function inferVerdictSource(body, fallback = null) {
   return "paid";
 }
 
-export function buildVerdictRecord(body, { id, timestamp, source } = {}) {
+export function buildVerdictRecord(body, { id, timestamp, source, cohort } = {}) {
   const chain = String(body?.chain || "").trim().toLowerCase();
   const rating = body?.verdict_rating || body?.verdict?.rating;
   const launchpadName = body?.launchpad?.detected ? body.launchpad.name : body?.launchpad;
@@ -241,6 +245,7 @@ export function buildVerdictRecord(body, { id, timestamp, source } = {}) {
     baseline_liquidity_usd: baselineLiquidityUsd(body?.liquidity),
     baseline_can_sell: boolOrNull(body?.can_sell),
     source: source || inferVerdictSource(body),
+    cohort: cohort || body?.cohort || null,
     launchpad: typeof launchpadName === "string" ? launchpadName : null,
     name: body?.safety?.name || body?.name || null,
     symbol: body?.safety?.symbol || body?.price?.symbol || body?.symbol || null,
@@ -295,6 +300,8 @@ export function mergeVerdicts(committed, runtime) {
       ...existing,
       outcome_24h: existing.outcome_24h || clean.outcome_24h,
       outcome_7d: existing.outcome_7d || clean.outcome_7d,
+      outcome_30d: existing.outcome_30d || clean.outcome_30d,
+      cohort: existing.cohort || clean.cohort,
       source: existing.source || clean.source,
       launchpad: existing.launchpad || clean.launchpad,
       name: existing.name || clean.name,
@@ -485,6 +492,7 @@ export function buildCalibration(records) {
   const misses = [];
 
   for (const record of rows) {
+    if (record.cohort === "established") continue;
     if (record.source === "self_sampled" && seen[record.chain]) {
       seen[record.chain].add(record.address);
     }
@@ -553,7 +561,7 @@ export function buildCalibration(records) {
       low_risk_7d_rug_rate: low7.rate,
       baseline_7d_rug_rate: base7.rate,
       target_low_risk_7d_rug_rate: target,
-      rule: "Outreach can resume only when the LOW_RISK 7-day RUG rate is under one-third of the all-launch baseline and n is at least 50.",
+      rule: "This bar is met when the LOW_RISK 7-day RUG rate is under one-third of the all-launch baseline and n is at least 50. Outreach can resume when this bar or the catch-rate bar is met.",
       note: pass
         ? "Pass bar is met."
         : "Pass bar is not met yet. Sample size or elapsed 7-day outcomes are still short, or the LOW_RISK rate is not clearly below the baseline.",
@@ -563,6 +571,101 @@ export function buildCalibration(records) {
       verify: "/verify",
       signing_key: "/.well-known/x402-tools-signing-key",
       note: "Paid and trial /pre-trade answers include a signed receipt with a timestamp. Self-sampled Launch Watch rows are timestamped in the verdict log and are never counted as sales.",
+    },
+  };
+}
+
+function latestResolved(record) {
+  for (const field of ["outcome_7d", "outcome_24h"]) {
+    if (record[field] === "RUG" || record[field] === "DIED" || record[field] === "ALIVE") return record[field];
+  }
+  return null;
+}
+
+function emptyFilterBucket() {
+  return {
+    rugs: 0,
+    rugs_high: 0,
+    rugs_high_or_elevated: 0,
+    alive: 0,
+    alive_high: 0,
+    resolved: 0,
+    catch_rate_high: null,
+    catch_rate_high_or_elevated: null,
+    false_alarm_rate: null,
+    baseline_rug_rate: null,
+  };
+}
+
+function addFilter(bucket, record, outcome) {
+  bucket.resolved += 1;
+  if (outcome === "RUG") {
+    bucket.rugs += 1;
+    if (record.verdict === "HIGH_RISK") bucket.rugs_high += 1;
+    if (record.verdict === "HIGH_RISK" || record.verdict === "ELEVATED_RISK") bucket.rugs_high_or_elevated += 1;
+  }
+  if (outcome === "ALIVE") {
+    bucket.alive += 1;
+    if (record.verdict === "HIGH_RISK") bucket.alive_high += 1;
+  }
+  bucket.catch_rate_high = rateOrNull(bucket.rugs_high, bucket.rugs);
+  bucket.catch_rate_high_or_elevated = rateOrNull(bucket.rugs_high_or_elevated, bucket.rugs);
+  bucket.false_alarm_rate = rateOrNull(bucket.alive_high, bucket.alive);
+  bucket.baseline_rug_rate = rateOrNull(bucket.rugs, bucket.resolved);
+}
+
+export function buildEstablishedSample(records) {
+  const rows = (records || []).map((row) => sanitizeVerdictRecord(row)).filter((row) => row.cohort === "established");
+  const byChain = { base: 0, robinhood: 0, ink: 0 };
+  const baseline = { d7: rateBucket(), d30: rateBucket() };
+  const low = { d7: rateBucket(), d30: rateBucket() };
+  for (const record of rows) {
+    if (byChain[record.chain] != null) byChain[record.chain] += 1;
+    addResolved(baseline.d7, record.outcome_7d);
+    addResolved(baseline.d30, record.outcome_30d);
+    if (record.verdict === "LOW_RISK") {
+      addResolved(low.d7, record.outcome_7d);
+      addResolved(low.d30, record.outcome_30d);
+    }
+  }
+  return {
+    tracked: rows.length,
+    by_chain: byChain,
+    baseline_7d: baseline.d7,
+    baseline_30d: baseline.d30,
+    low_risk_7d: low.d7,
+    low_risk_30d: low.d30,
+    note: "Established tokens are 3 to 30 days old with observed trading activity. They are tagged self_sampled, cohort established, and are never counted as sales. Their RUG rate is separate from the new-launch baseline.",
+  };
+}
+
+export function buildFilterMetrics(records) {
+  const rows = (records || []).map((row) => sanitizeVerdictRecord(row)).filter((row) => row.cohort !== "established");
+  const all = emptyFilterBucket();
+  const by_chain = { base: emptyFilterBucket(), robinhood: emptyFilterBucket(), ink: emptyFilterBucket() };
+  for (const record of rows) {
+    const outcome = latestResolved(record);
+    if (!outcome) continue;
+    addFilter(all, record, outcome);
+    if (!by_chain[record.chain]) by_chain[record.chain] = emptyFilterBucket();
+    addFilter(by_chain[record.chain], record, outcome);
+  }
+  const catchRate = all.catch_rate_high_or_elevated;
+  const falseAlarm = all.false_alarm_rate;
+  const met = all.rugs >= 100 && catchRate != null && catchRate >= 0.75 && falseAlarm != null && falseAlarm < 0.3;
+  return {
+    window: "latest resolved of 7d, otherwise 24h",
+    all,
+    by_chain,
+    pass_bar: {
+      met,
+      rugs_n: all.rugs,
+      catch_rate: catchRate,
+      false_alarm_rate: falseAlarm,
+      rule: "This bar is met when the HIGH_RISK or ELEVATED_RISK catch rate is at least 75%, the HIGH_RISK false alarm rate is under 30%, and at least 100 tokens have resolved RUG. Outreach can resume when this bar or the LOW_RISK bar is met.",
+      note: met
+        ? "Catch-rate bar is met."
+        : "Catch-rate bar is not met yet. Rug sample size, catch rate, or false alarm rate is still short of the bar.",
     },
   };
 }
@@ -637,6 +740,8 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
 
   const sample_size = resolvedIds.size;
   const cleanRecords = (records || []).map((row) => sanitizeVerdictRecord(row));
+  const calibration = buildCalibration(cleanRecords);
+  const filter_metrics = buildFilterMetrics(cleanRecords);
   return {
     schema_version: METRICS_SCHEMA_VERSION,
     generated_at: isoUtc(now) || new Date().toISOString(),
@@ -652,7 +757,17 @@ export function aggregateMetrics(records, { now = new Date() } = {}) {
       low_risk_later_rugged: misses,
       note: "LOW_RISK misses are logged LOW_RISK verdicts whose later 24h or 7d outcome resolved RUG. DIED is reported separately and is not a miss.",
     },
-    calibration: buildCalibration(cleanRecords),
+    calibration,
+    established_tokens: buildEstablishedSample(cleanRecords),
+    filter_metrics,
+    outreach_bars: {
+      low_risk_bar_met: Boolean(calibration.pass_bar?.met),
+      catch_rate_bar_met: Boolean(filter_metrics.pass_bar?.met),
+      resume: Boolean(calibration.pass_bar?.met || filter_metrics.pass_bar?.met),
+      note: calibration.pass_bar?.met || filter_metrics.pass_bar?.met
+        ? "At least one outreach bar is met."
+        : "Neither outreach bar is met yet.",
+    },
     hostile_after_launch: hostileAfterLaunchSummary(),
     example_cases: selectExampleCases(cleanRecords, { now }),
     sample_size,
@@ -717,8 +832,11 @@ function formatPct(rate) {
   return `${Math.round(rate * 1000) / 10}%`;
 }
 
-function calibrationHtml(calibration) {
-  const data = calibration || buildCalibration([]);
+function calibrationHtml(metrics) {
+  const data = metrics?.calibration || buildCalibration([]);
+  data.established_tokens = metrics?.established_tokens;
+  data.filter_metrics = metrics?.filter_metrics;
+  data.outreach_bars = metrics?.outreach_bars;
   const ratingLine = (label, bucket) =>
     `${label}: ${formatPct(bucket?.rate)} rugged (n=${bucket?.resolved ?? 0})`;
   const missRows = (data.misses || [])
@@ -728,6 +846,13 @@ function calibrationHtml(calibration) {
         `<tr><td>${escapeHtml(row.symbol || row.address)}</td><td>${escapeHtml(row.chain)}</td><td>${escapeHtml(row.verdict)}</td><td>${escapeHtml(row.outcome_24h || "")}</td><td>${escapeHtml(row.outcome_7d || "")}</td><td><a href="${escapeHtml(row.explorer_url || "")}">explorer</a> · <a href="${escapeHtml(row.verdict_log)}">verdict log</a></td></tr>`
     )
     .join("");
+  const chainFilterRows = Object.keys(data.filter_metrics?.by_chain || {})
+    .sort()
+    .map((chain) => {
+      const row = data.filter_metrics.by_chain[chain];
+      return `<tr><td>${escapeHtml(chain)}</td><td>${formatPct(row.catch_rate_high)}</td><td>${formatPct(row.catch_rate_high_or_elevated)}</td><td>${row.rugs}</td><td>${formatPct(row.false_alarm_rate)}</td><td>${row.alive}</td><td>${formatPct(row.baseline_rug_rate)}</td><td>${row.resolved}</td></tr>`;
+    })
+    .join("");
   return `<section class="note">
     <h2>Calibration</h2>
     <p>Self-sampled unique tokens: Base ${data.self_sampled_unique_by_chain?.base ?? 0}, Robinhood Chain ${data.self_sampled_unique_by_chain?.robinhood ?? 0}, Ink ${data.self_sampled_unique_by_chain?.ink ?? 0}. Target is 100 per chain. These rows are never counted as sales.</p>
@@ -736,7 +861,12 @@ function calibrationHtml(calibration) {
     <p>7d: ${ratingLine("LOW_RISK", data.by_rating_7d?.LOW_RISK)}. ${ratingLine("ELEVATED_RISK", data.by_rating_7d?.ELEVATED_RISK)}. ${ratingLine("HIGH_RISK", data.by_rating_7d?.HIGH_RISK)}.</p>
     <p>Of ${data.rugs ?? 0} resolved RUG outcomes, ${data.rugs_flagged_elevated_or_high ?? 0} were rated ELEVATED_RISK or HIGH_RISK beforehand.</p>
     <p>${escapeHtml(data.pass_bar?.note || "")}</p>
+    <p>Established tokens tracked: ${data.established_tokens?.tracked ?? 0}. LOW_RISK 7d: ${formatPct(data.established_tokens?.low_risk_7d?.rate)} rugged (n=${data.established_tokens?.low_risk_7d?.resolved ?? 0}). Established baseline 7d: ${formatPct(data.established_tokens?.baseline_7d?.rate)} rugged (n=${data.established_tokens?.baseline_7d?.resolved ?? 0}). LOW_RISK 30d: ${formatPct(data.established_tokens?.low_risk_30d?.rate)} rugged (n=${data.established_tokens?.low_risk_30d?.resolved ?? 0}). Established baseline 30d: ${formatPct(data.established_tokens?.baseline_30d?.rate)} rugged (n=${data.established_tokens?.baseline_30d?.resolved ?? 0}).</p>
+    <p>Catch rate, HIGH_RISK only: ${formatPct(data.filter_metrics?.all?.catch_rate_high)} (rugs n=${data.filter_metrics?.all?.rugs ?? 0}). Catch rate, HIGH_RISK or ELEVATED_RISK: ${formatPct(data.filter_metrics?.all?.catch_rate_high_or_elevated)}. False alarm rate, HIGH_RISK among ALIVE: ${formatPct(data.filter_metrics?.all?.false_alarm_rate)} (alive n=${data.filter_metrics?.all?.alive ?? 0}). Launch baseline rug rate: ${formatPct(data.filter_metrics?.all?.baseline_rug_rate)} (resolved n=${data.filter_metrics?.all?.resolved ?? 0}).</p>
+    <p>${escapeHtml(data.filter_metrics?.pass_bar?.note || "")} ${escapeHtml(data.outreach_bars?.note || "")}</p>
     <p>Proof: <a href="${escapeHtml(data.proof?.verdict_log || "/metrics/verdicts.jsonl")}">verdict log</a>, <a href="${escapeHtml(data.proof?.verify || "/verify")}">receipt verify</a>, <a href="${escapeHtml(data.proof?.signing_key || "/.well-known/x402-tools-signing-key")}">signing key</a>. ${escapeHtml(data.proof?.note || "")}</p>
+    <h3>Filter metrics by chain</h3>
+    <table><thead><tr><th>Chain</th><th>Catch HIGH</th><th>Catch HIGH+ELEVATED</th><th>Rugs</th><th>False alarm</th><th>Alive</th><th>Baseline rug rate</th><th>Resolved</th></tr></thead><tbody>${chainFilterRows || `<tr><td colspan="8">No resolved outcomes yet.</td></tr>`}</tbody></table>
     <h3>Misses</h3>
     <table><thead><tr><th>Token</th><th>Chain</th><th>Verdict</th><th>24h</th><th>7d</th><th>Proof</th></tr></thead><tbody>${missRows || `<tr><td colspan="6">No LOW_RISK or ELEVATED_RISK RUG misses in the current log.</td></tr>`}</tbody></table>
   </section>`;
@@ -821,7 +951,7 @@ export function renderMetricsHtml(metrics, { publicBaseUrl = "" } = {}) {
   <main>
     <p class="muted"><a href="/">Storefront</a> · <a href="/metrics.json">/metrics.json</a> · <a href="/metrics/verdicts.jsonl">/metrics/verdicts.jsonl</a> · <a href="/terms">/terms</a></p>
     <h1>/pre-trade accuracy metrics</h1>
-    ${calibrationHtml(data.calibration)}
+    ${calibrationHtml(data)}
     <p>This page reports logged <code>GET /pre-trade</code> verdict counts and later on-chain outcomes. Ratings stay <code>LOW_RISK</code>, <code>ELEVATED_RISK</code>, <code>HIGH_RISK</code>, or <code>INSUFFICIENT_DATA</code>. Every number comes from logged verdict rows.</p>
     <p class="muted">${escapeHtml(METRICS_DISCLAIMER)}</p>
     <p>Generated at <code>${escapeHtml(data.generated_at)}</code>. Schema <code>${escapeHtml(data.schema_version)}</code>. Dates covered: <code>${escapeHtml(data.dates_covered?.from || "n/a")}</code> through <code>${escapeHtml(data.dates_covered?.to || "n/a")}</code>.</p>

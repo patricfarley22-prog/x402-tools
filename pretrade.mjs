@@ -18,7 +18,7 @@ import {
 } from "./onchain.mjs";
 import { notCheckedSimulation, simulateTokenTrade } from "./trade-sim.mjs";
 import { inspectDeployerHistory, insufficientDeployer } from "./deployer.mjs";
-import { attachSchemaV2, inspectLpLockedOrBurned } from "./schema-v2.mjs";
+import { attachSchemaV2, inspectCreatorControlsLiquidity, inspectLpLockedOrBurned } from "./schema-v2.mjs";
 import { inspectLaunchpad, launchpadPublicFields } from "./launchpads.mjs";
 import {
   ISSUER_CONTROLS_NOTE,
@@ -279,6 +279,20 @@ export function scoreConfidence({
   if (score >= 5) return "high";
   if (score >= 3) return "medium";
   return "low";
+}
+
+export function applyCreatorLiquidityCap(verdict, creatorLp) {
+  if (creatorLp?.controls !== true) return verdict;
+  const reasons = [...(verdict?.reasons || [])];
+  const share = creatorLp.deployer_lp_share;
+  const shareText = share == null ? "at least half" : `${Math.round(Number(share) * 1000) / 10}%`;
+  pushReason(
+    reasons,
+    `The deployer holds ${shareText} of the pool LP tokens. Liquidity that is not locked or burned can be removed by the deployer.`
+  );
+  let rating = verdict?.rating || "INSUFFICIENT_DATA";
+  if (rating === "LOW_RISK") rating = "ELEVATED_RISK";
+  return { ...verdict, rating, reasons: reasons.slice(0, 16) };
 }
 
 export function applyDeployerToVerdict(verdict, deployer) {
@@ -709,13 +723,27 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
       }
       let lpLockedOrBurned = await lpPromise;
       if (launchpad?.lp_locked_via_launchpad === true) lpLockedOrBurned = true;
+      const creatorLp = await withDeadline(
+        inspectCreatorControlsLiquidity({
+          chain,
+          pairAddress,
+          deployer: deployer?.address,
+          lpLockedOrBurned,
+          timeoutMs: Math.min(1200, sectionBudget()),
+        }).catch(() => ({ controls: null, deployer_lp_share: null, status: "not_checked" })),
+        Math.min(1200, sectionBudget()),
+        { controls: null, deployer_lp_share: null, status: "not_checked" }
+      );
       const checkedAt = new Date().toISOString();
-      const verdict = applyNewTokenCap(
-        applyDeployerToVerdict(
-          buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken }),
+      const verdict = applyCreatorLiquidityCap(
+        applyNewTokenCap(
+          applyDeployerToVerdict(
+            buildVerdict({ chain, price, liquidity, safety, gas, simulation, knownToken }),
+            deployer
+          ),
           deployer
         ),
-        deployer
+        creatorLp
       );
       const sectionsOk = [price?.ok, liquidity?.ok, safety?.ok, gas?.ok].filter(Boolean).length;
       verdict.confidence = scoreConfidence({
@@ -756,7 +784,7 @@ export async function preTradeCheck(query, { budgetMs = PRETRADE_BUDGET_MS } = {
           sources: ["public JSON-RPC", "Chainlink", "on-chain DEX pools"],
           note: SCREEN_NOTE,
         },
-        { lpLockedOrBurned }
+        { lpLockedOrBurned, creatorControlsLiquidity: creatorLp?.controls === true ? true : creatorLp?.controls === false ? false : null }
       );
     },
     { ttlMs: CACHE_TTLS.price, cacheIf: preTradeResultCacheable }

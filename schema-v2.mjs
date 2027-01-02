@@ -40,6 +40,7 @@ export const REASON_CODES = Object.freeze([
   "suspicious_text",
   "new_token_unproven",
   "changed_after_launch",
+  "creator_controls_liquidity",
 ]);
 
 export const REASON_CODE_SET = new Set(REASON_CODES);
@@ -164,6 +165,55 @@ async function defaultPairCall(chain, pair, data) {
   return ethCall(chain, pair, data);
 }
 
+const CREATOR_LP_SHARE = 0.5;
+
+export async function inspectCreatorControlsLiquidity({
+  chain,
+  pairAddress,
+  deployer,
+  lpLockedOrBurned = null,
+  rpcCall,
+  timeoutMs = LP_TIMEOUT_MS,
+} = {}) {
+  if (lpLockedOrBurned === true) {
+    return { controls: false, deployer_lp_share: null, status: "locked_or_burned" };
+  }
+  const chainKey = String(chain || "").toLowerCase();
+  const pair = String(pairAddress || "").toLowerCase();
+  const creator = String(deployer || "").toLowerCase();
+  if (chainKey === "solana" || !EVM_CHAINS[chainKey] || !/^0x[a-f0-9]{40}$/.test(pair) || !/^0x[a-f0-9]{40}$/.test(creator)) {
+    return { controls: null, deployer_lp_share: null, status: "not_checked" };
+  }
+
+  const call =
+    typeof rpcCall === "function"
+      ? async (data) => rpcCall("eth_call", [{ to: pair, data }, "latest"])
+      : async (data) => defaultPairCall(chainKey, pair, data);
+
+  try {
+    return await withTimeout(
+      (async () => {
+        const supply = decodeUint(await call(TOTAL_SUPPLY));
+        const held = decodeUint(await call(encodeBalanceOf(creator)));
+        if (supply == null || supply <= 0n || held == null) {
+          return { controls: null, deployer_lp_share: null, status: "not_checked" };
+        }
+        const share = Number(held) / Number(supply);
+        if (!Number.isFinite(share)) return { controls: null, deployer_lp_share: null, status: "not_checked" };
+        const rounded = Math.round(share * 1000) / 1000;
+        if (share >= CREATOR_LP_SHARE) {
+          return { controls: true, deployer_lp_share: rounded, status: "checked" };
+        }
+        return { controls: false, deployer_lp_share: rounded, status: "checked" };
+      })(),
+      Math.max(400, Number(timeoutMs) || LP_TIMEOUT_MS),
+      "creator LP check"
+    );
+  } catch {
+    return { controls: null, deployer_lp_share: null, status: "not_checked" };
+  }
+}
+
 export async function inspectLpLockedOrBurned({
   chain,
   pairAddress,
@@ -227,6 +277,7 @@ export function buildReasonCodes({
   deployer,
   ownerPowers,
   lpLockedOrBurned,
+  creatorControlsLiquidity = null,
 }) {
   const codes = [];
 
@@ -276,6 +327,7 @@ export function buildReasonCodes({
   }
 
   if (lpLockedOrBurned === false) pushCode(codes, "LP_NOT_LOCKED_OR_BURNED");
+  if (creatorControlsLiquidity === true) pushCode(codes, "creator_controls_liquidity");
 
   const rugs = deployer?.prior_rugs_found;
   if (typeof rugs === "number" && rugs > 0) pushCode(codes, "DEPLOYER_PRIOR_RUGS");
@@ -325,6 +377,14 @@ export function applyMetadataReasonCodes(verdict, reasonCodes) {
   if (reasonCodes.includes("suspicious_text")) {
     if (!next.reasons.includes(SUSPICIOUS_TEXT_REASON)) next.reasons.push(SUSPICIOUS_TEXT_REASON);
     if (next.rating === "LOW_RISK") next.rating = "ELEVATED_RISK";
+  }
+  if (reasonCodes.includes("new_token_unproven") && next.rating === "LOW_RISK") {
+    next.rating = "ELEVATED_RISK";
+  }
+  if (reasonCodes.includes("creator_controls_liquidity") && next.rating === "LOW_RISK") {
+    next.rating = "ELEVATED_RISK";
+    const reason = "The deployer still holds at least half of the pool LP tokens, so that liquidity can be removed.";
+    if (!next.reasons.includes(reason)) next.reasons.push(reason);
   }
   return next;
 }
@@ -384,7 +444,7 @@ export function buildNotChecked({
   return skipped;
 }
 
-export function attachSchemaV2(body, { lpLockedOrBurned = null } = {}) {
+export function attachSchemaV2(body, { lpLockedOrBurned = null, creatorControlsLiquidity = null } = {}) {
   const chain = body?.chain;
   const price = body?.price;
   const liquidity = body?.liquidity;
@@ -420,6 +480,7 @@ export function attachSchemaV2(body, { lpLockedOrBurned = null } = {}) {
     deployer,
     ownerPowers: owner_powers,
     lpLockedOrBurned: lp_locked_or_burned,
+    creatorControlsLiquidity,
   });
   const rated = applyMetadataReasonCodes(verdict, reason_codes);
   verdict.rating = rated.rating;

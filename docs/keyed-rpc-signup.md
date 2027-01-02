@@ -6,7 +6,7 @@ The service already tries `BASE_RPC_URL`, `ROBINHOOD_RPC_URL`, and `INK_RPC_URL`
 
 ## Recommended free plan
 
-Alchemy has a continuing free plan: 30 million compute units a month, about 15 requests a second. It supports Base, Robinhood Chain, and Ink.
+Alchemy has a continuing free plan: 30 million compute units a month, about 15 requests a second. Alchemy lists Base, Robinhood Chain, and Ink mainnet RPC. Checked 2 January 2027: [supported chains](https://www.alchemy.com/docs/reference/node-supported-chains), [pricing](https://www.alchemy.com/pricing).
 
 QuickNode Base, Robinhood Chain, and Ink support is a 1-month free trial, then a paid plan. Do not start a paid plan unless Patric approves.
 
@@ -20,7 +20,7 @@ QuickNode Base, Robinhood Chain, and Ink support is a 1-month free trial, then a
    - `BASE_RPC_URL` = the Base HTTPS URL
    - `ROBINHOOD_RPC_URL` = the Robinhood Chain HTTPS URL
    - `INK_RPC_URL` = the Ink HTTPS URL
-6. Save. Render will redeploy. After it is live, https://x402-tools.onrender.com/status should still show public fallbacks.
+6. Save. Render will redeploy. After it is live, https://x402-tools.onrender.com/status should still show public fallbacks. A keyed URL is shown only as the host plus `/[redacted]`. The full URL is not printed.
 
 ## When the $7 Render plan is worth considering
 

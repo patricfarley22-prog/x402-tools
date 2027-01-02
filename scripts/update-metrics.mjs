@@ -151,7 +151,8 @@ export async function resolveRecordOutcomes(record, { now = new Date(), deps = {
   const age = now.getTime() - ts;
   const needs24 = age >= DAY_MS && next.outcome_24h == null;
   const needs7 = age >= 7 * DAY_MS && next.outcome_7d == null;
-  if (!needs24 && !needs7) return next;
+  const needs30 = next.cohort === "established" && age >= 30 * DAY_MS && next.outcome_30d == null;
+  if (!needs24 && !needs7 && !needs30) return next;
 
   let state;
   try {
@@ -173,6 +174,7 @@ export async function resolveRecordOutcomes(record, { now = new Date(), deps = {
 
   if (needs24) next.outcome_24h = outcome;
   if (needs7) next.outcome_7d = outcome;
+  if (needs30) next.outcome_30d = outcome;
   return next;
 }
 
@@ -195,7 +197,9 @@ export async function runUpdateMetrics({
     const ts = Date.parse(record.timestamp);
     const age = Number.isNaN(ts) ? 0 : now.getTime() - ts;
     const unresolved =
-      (age >= DAY_MS && record.outcome_24h == null) || (age >= 7 * DAY_MS && record.outcome_7d == null);
+      (age >= DAY_MS && record.outcome_24h == null) ||
+      (age >= 7 * DAY_MS && record.outcome_7d == null) ||
+      (record.cohort === "established" && age >= 30 * DAY_MS && record.outcome_30d == null);
     if (unresolved && checks < maxChecks) {
       checks += 1;
       updated.push(await resolveRecordOutcomes(record, { now, deps }));

@@ -218,7 +218,7 @@ describe("MCP stdio server", () => {
       clientInfo: { name: "x402-tools-test", version: "0" },
     });
     assert.equal(init.result.serverInfo.name, "x402-tools");
-    assert.equal(init.result.serverInfo.version, "1.13.0");
+    assert.equal(init.result.serverInfo.version, "1.14.0");
     assert.ok(init.result.capabilities.tools);
     mcp.notify("notifications/initialized");
   });
