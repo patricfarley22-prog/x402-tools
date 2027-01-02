@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.2] - 2027-01-02
+
+- Re-run the public insider cases with ring memory off, using only launch-time snipe-tax, bundle, and cluster signals. Show the backtest on /metrics, labeled backtest and kept out of live pass-bar math.
+- Raise Launch Watch to 50 Robinhood Chain launches a day, plus 15 on Base and 10 on Ink. Halve those caps when estimated monthly compute units reach 70% of the free 30 million limit. Show usage on /status.
+- Read Pons launch time for established-token age when historical contract state is pruned. The 3 to 30 day age window and the $1,000 liquidity rule stay unchanged.
+
 ## [1.15.1] - 2027-01-02
 
 - Enable paid GET /insider-check at $0.04. The route has no free trial, settles before the response, and uses its own per-chain daily RPC budget.

@@ -21,6 +21,7 @@ const V4_INITIALIZE_TOPIC = "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 import { preTradeCheck } from "../pretrade.mjs";
 import { runUpdateMetrics } from "./update-metrics.mjs";
+import { shouldBackoff, snapshotRpcUsage, writeUsageSnapshot } from "../rpc-usage.mjs";
 
 export const LAUNCH_WATCH_CHAINS = ["base", "robinhood", "ink"];
 export const LAUNCH_WATCH_BLOCKS = {
@@ -30,6 +31,11 @@ export const LAUNCH_WATCH_BLOCKS = {
 };
 export const MAX_SAMPLES_PER_CHAIN = 100;
 export const SAMPLE_TARGET_PER_CHAIN = 100;
+export const DAILY_SAMPLE_CAP = {
+  robinhood: 50,
+  base: 15,
+  ink: 10,
+};
 
 function quoteAddresses(chain) {
   const cfg = EVM_CHAINS[chain];
@@ -74,6 +80,22 @@ function uniqueSelfSampled(records, chain) {
       .filter((row) => row.source === "self_sampled" && row.chain === chain && row.verdict !== "INSUFFICIENT_DATA")
       .map((row) => row.address)
   ).size;
+}
+
+function sampledToday(records, chain, now) {
+  const day = now.toISOString().slice(0, 10);
+  return (records || []).filter(
+    (row) =>
+      row.source === "self_sampled" &&
+      row.cohort !== "established" &&
+      row.chain === chain &&
+      String(row.timestamp || "").startsWith(day)
+  ).length;
+}
+
+export function dailyCap(chain, { backoff = false } = {}) {
+  const cap = DAILY_SAMPLE_CAP[chain] ?? 10;
+  return backoff ? Math.max(1, Math.floor(cap / 2)) : cap;
 }
 
 function topicAddress(topic) {
@@ -199,6 +221,7 @@ export async function runLaunchWatch({
   const existing = parseJsonl(readTextFile(verdictsPath)).map((row) => sanitizeVerdictRecord(row));
   const sampled = [];
   const scans = [];
+  const backoff = shouldBackoff();
 
   for (const chain of chains) {
     let scan;
@@ -210,7 +233,7 @@ export async function runLaunchWatch({
     }
     scans.push({ chain, poolCount: scan.pools.length, tokens: scan.tokens.map((row) => row.address) });
     for (const token of scan.tokens) {
-      if (uniqueSelfSampled([...existing, ...sampled], chain) >= SAMPLE_TARGET_PER_CHAIN) break;
+      if (sampledToday([...existing, ...sampled], chain, now) >= dailyCap(chain, { backoff })) break;
       if (alreadySampled([...existing, ...sampled], chain, token.address)) continue;
       const result = await checkFn({ chain, address: token.address }, { budgetMs: 12_000 });
       const body = result?.body || {};
@@ -240,8 +263,18 @@ export async function runLaunchWatch({
     });
   }
 
+  const usage = snapshotRpcUsage();
+  writeUsageSnapshot({
+    calls: usage.process_calls_today,
+    cu: usage.process_cu_today,
+    estimated_cu_month: usage.estimated_cu_month,
+    backoff: usage.backoff,
+    daily_caps: DAILY_SAMPLE_CAP,
+  });
+
   return {
     sampled: sampled.length,
+    backoff,
     records: metricsResult?.records || merged,
     metrics: metricsResult?.metrics || null,
     scans,
