@@ -1,88 +1,88 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2027-01-02T06:19:06.546Z",
-  "total_verdicts": 75,
-  "self_sampled_verdicts": 66,
+  "generated_at": "2027-01-02T14:54:38.168Z",
+  "total_verdicts": 253,
+  "self_sampled_verdicts": 244,
   "dates_covered": {
     "from": "2026-12-26T01:43:37.876Z",
-    "to": "2027-01-02T03:12:19.185Z"
+    "to": "2027-01-02T14:42:06.927Z"
   },
   "by_chain": {
     "base": {
-      "total": 28,
-      "low_risk": 14,
-      "elevated_risk": 6,
-      "high_risk": 8,
-      "insufficient_data": 0,
-      "high_risk_flagged": 8,
+      "total": 46,
+      "low_risk": 15,
+      "elevated_risk": 10,
+      "high_risk": 19,
+      "insufficient_data": 2,
+      "high_risk_flagged": 19,
       "high_risk_rugged_or_unsellable": 4,
       "low_risk_misses": 5,
-      "self_sampled": 19,
+      "self_sampled": 37,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2027-01-02T03:12:19.185Z"
+        "to": "2027-01-02T14:42:06.927Z"
       }
     },
     "robinhood": {
-      "total": 23,
-      "low_risk": 1,
-      "elevated_risk": 8,
-      "high_risk": 14,
+      "total": 100,
+      "low_risk": 3,
+      "elevated_risk": 29,
+      "high_risk": 68,
       "insufficient_data": 0,
-      "high_risk_flagged": 14,
+      "high_risk_flagged": 68,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 1,
-      "self_sampled": 23,
+      "self_sampled": 100,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2027-01-01T15:56:38.805Z"
+        "to": "2027-01-02T14:42:06.927Z"
       }
     },
     "ink": {
-      "total": 24,
+      "total": 107,
       "low_risk": 0,
-      "elevated_risk": 0,
-      "high_risk": 21,
-      "insufficient_data": 3,
-      "high_risk_flagged": 21,
+      "elevated_risk": 48,
+      "high_risk": 52,
+      "insufficient_data": 7,
+      "high_risk_flagged": 52,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
-      "self_sampled": 24,
+      "self_sampled": 107,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2027-01-01T15:56:38.805Z"
+        "to": "2027-01-02T14:42:06.927Z"
       }
     }
   },
   "by_launchpad": {
     "none": {
-      "total": 70,
-      "high_risk_flagged": 38,
+      "total": 231,
+      "high_risk_flagged": 119,
       "high_risk_rugged_or_unsellable": 4,
       "low_risk_misses": 6,
       "dates_covered": {
         "from": "2026-12-26T01:43:37.876Z",
-        "to": "2027-01-02T03:12:19.185Z"
+        "to": "2027-01-02T14:42:06.927Z"
       }
     },
     "pons": {
-      "total": 2,
-      "high_risk_flagged": 2,
+      "total": 14,
+      "high_risk_flagged": 14,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
       "dates_covered": {
         "from": "2026-12-26T17:15:03.300Z",
-        "to": "2026-12-30T15:22:35.704Z"
+        "to": "2027-01-02T14:42:06.927Z"
       }
     },
     "hookit": {
-      "total": 2,
-      "high_risk_flagged": 2,
+      "total": 7,
+      "high_risk_flagged": 5,
       "high_risk_rugged_or_unsellable": 0,
       "low_risk_misses": 0,
       "dates_covered": {
         "from": "2026-12-27T14:43:33.033Z",
-        "to": "2026-12-31T15:32:23.503Z"
+        "to": "2027-01-02T14:42:06.927Z"
       }
     },
     "sentry": {
@@ -97,10 +97,10 @@
     }
   },
   "by_verdict": {
-    "LOW_RISK": 15,
-    "ELEVATED_RISK": 14,
-    "HIGH_RISK": 43,
-    "INSUFFICIENT_DATA": 3
+    "LOW_RISK": 18,
+    "ELEVATED_RISK": 87,
+    "HIGH_RISK": 139,
+    "INSUFFICIENT_DATA": 9
   },
   "outcomes_24h": {
     "checked": 66,
@@ -118,17 +118,17 @@
     "low_risk_miss_rate": 0.4615
   },
   "outcomes_7d": {
-    "checked": 5,
+    "checked": 6,
     "rug": 0,
     "died": 0,
-    "alive": 5,
+    "alive": 6,
     "rugged": 0,
-    "ok": 5,
+    "ok": 6,
     "unknown": 0,
     "high_risk_checked": 0,
     "high_risk_rugged": 0,
     "high_risk_rug_rate": null,
-    "low_risk_checked": 5,
+    "low_risk_checked": 6,
     "low_risk_misses": 0,
     "low_risk_miss_rate": 0
   },
@@ -139,9 +139,9 @@
   "calibration": {
     "sample_target_per_chain": 100,
     "self_sampled_unique_by_chain": {
-      "base": 19,
-      "robinhood": 23,
-      "ink": 23
+      "base": 37,
+      "robinhood": 100,
+      "ink": 106
     },
     "baseline_24h": {
       "all": {
@@ -255,7 +255,7 @@
     "by_rating_7d": {
       "LOW_RISK": {
         "rug": 0,
-        "resolved": 5,
+        "resolved": 6,
         "rate": 0
       },
       "ELEVATED_RISK": {
@@ -384,7 +384,7 @@
     ],
     "pass_bar": {
       "met": false,
-      "low_risk_7d_n": 5,
+      "low_risk_7d_n": 6,
       "low_risk_7d_rug_rate": 0,
       "baseline_7d_rug_rate": null,
       "target_low_risk_7d_rug_rate": null,
@@ -544,6 +544,189 @@
         "proof": null
       }
     ]
+  },
+  "insider_backtest": {
+    "version": "1.15.0",
+    "as_of": "2027-01-02T14:19:38.506Z",
+    "label": "Historical backtest. Separate from live forward-tracked calibration. Pass bars use live data only.",
+    "sources": [
+      "https://www.theblock.co/news/defi/2026-09-27-onchain-analyst-links-18-4-million-in-robinhood-chain-memecoin-extractions-to-single-rug-pull-operation-416960",
+      "https://cryptobriefing.com/wazz-robinhood-chain-rug-pull-18m/",
+      "https://threadout.app/thread/2104194307628621976-i-just-uncovered-the-biggest-serial-rugpulling-and-extractio"
+    ],
+    "cases_named": 53,
+    "cases_checked": 6,
+    "cases_unverified": 47,
+    "old_flagged": 6,
+    "old_note": "At launch each of these tokens was younger than 72 hours, so the 1.14.0 cap would have blocked LOW_RISK and left ELEVATED_RISK unless another rule already required HIGH_RISK. The new checks raise these cases to HIGH_RISK because exempt wallets bought at least 50% of supply. A full replay of the old liquidity and tax checks at launch time was not available from the pruned public RPC.",
+    "new_flagged": 6,
+    "new_catch_rate": 1,
+    "non_rug_sample": 6,
+    "false_alarms": 0,
+    "false_alarm_note": "The comparison sample is recent Robinhood Chain launches that are not on the public list. Their outcomes are not resolved, so this is a flag rate, not a confirmed false-alarm rate.",
+    "cohorts": 6,
+    "ring_wallets": 122,
+    "cases": [
+      {
+        "symbol": "DEED",
+        "address": "0x5e55f18453545d0d4314c5106a2d8db934298e95",
+        "status": "checked",
+        "snipe_tax_exempt_wallets": 26,
+        "exempt_wallets_supply_pct": 71.4,
+        "bundled_supply_pct": 68.4,
+        "linked_cluster_count": 1,
+        "largest_cluster_supply_pct": 68.4,
+        "fresh_wallet_early_buyers": null,
+        "ring_link": "strong",
+        "launch_tx": "0x36536d4e8bd99303b7782e88dfe965f2cd9be5e8169725400eb2b4e884f94bc7",
+        "launch_tx_url": "https://robinhoodchain.blockscout.com/tx/0x36536d4e8bd99303b7782e88dfe965f2cd9be5e8169725400eb2b4e884f94bc7",
+        "opening_buy_tx": "0xb82e82330f40fbab9d53b07249083d6df02cd3acf3c87f3b60434ab5c53a103f",
+        "opening_buy_tx_url": "https://robinhoodchain.blockscout.com/tx/0xb82e82330f40fbab9d53b07249083d6df02cd3acf3c87f3b60434ab5c53a103f",
+        "rpc_calls": 74,
+        "new_flag": true,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve. Fresh-wallet nonce at launch was not available from the public RPC."
+      },
+      {
+        "symbol": "CRUMBS",
+        "address": "0x80baa4b3bfac6f4978700df824b1b3d98e889136",
+        "status": "checked",
+        "snipe_tax_exempt_wallets": 16,
+        "exempt_wallets_supply_pct": 71.4,
+        "bundled_supply_pct": 68.4,
+        "linked_cluster_count": 1,
+        "largest_cluster_supply_pct": 68.4,
+        "fresh_wallet_early_buyers": null,
+        "ring_link": "strong",
+        "launch_tx": "0xf49fbbb1469e7b807c88f55f28c23e859c3a445c7b274578899451b9f5b91bf9",
+        "launch_tx_url": "https://robinhoodchain.blockscout.com/tx/0xf49fbbb1469e7b807c88f55f28c23e859c3a445c7b274578899451b9f5b91bf9",
+        "opening_buy_tx": "0x45159fe047bb7ece381fe852333c726de3c50b8b17e5b85850131607f8277b3c",
+        "opening_buy_tx_url": "https://robinhoodchain.blockscout.com/tx/0x45159fe047bb7ece381fe852333c726de3c50b8b17e5b85850131607f8277b3c",
+        "rpc_calls": 71,
+        "new_flag": true,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve. Fresh-wallet nonce at launch was not available from the public RPC."
+      },
+      {
+        "symbol": "LEGS",
+        "address": "0x8fcf98e1348d3ddee46cdd15a5c7d9a8d423077d",
+        "status": "checked",
+        "snipe_tax_exempt_wallets": 16,
+        "exempt_wallets_supply_pct": 71.4,
+        "bundled_supply_pct": 68.4,
+        "linked_cluster_count": 1,
+        "largest_cluster_supply_pct": 68.4,
+        "fresh_wallet_early_buyers": null,
+        "ring_link": "strong",
+        "launch_tx": "0x83108c5f141c66cb9e710ba89fd8c5cf0daeff5467f5e9b640daa249a59c7ce2",
+        "launch_tx_url": "https://robinhoodchain.blockscout.com/tx/0x83108c5f141c66cb9e710ba89fd8c5cf0daeff5467f5e9b640daa249a59c7ce2",
+        "opening_buy_tx": "0x9b587dea83ed40d1928dfc86c6b6ce0eff7514d171eb72a46f35aae92d0e24f2",
+        "opening_buy_tx_url": "https://robinhoodchain.blockscout.com/tx/0x9b587dea83ed40d1928dfc86c6b6ce0eff7514d171eb72a46f35aae92d0e24f2",
+        "rpc_calls": 73,
+        "new_flag": true,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve. Fresh-wallet nonce at launch was not available from the public RPC."
+      },
+      {
+        "symbol": "DRAFT",
+        "address": "0xfe51aaf6af1ec2eb9286e0bdc3c9dc39240cb8f5",
+        "status": "checked",
+        "snipe_tax_exempt_wallets": 16,
+        "exempt_wallets_supply_pct": 71.4,
+        "bundled_supply_pct": 68.4,
+        "linked_cluster_count": 1,
+        "largest_cluster_supply_pct": 68.4,
+        "fresh_wallet_early_buyers": null,
+        "ring_link": "strong",
+        "launch_tx": "0xbe401cf36699c1cfbc9d12f5ac1d3958fa765f9003dd316ce9bb6251e81ca31d",
+        "launch_tx_url": "https://robinhoodchain.blockscout.com/tx/0xbe401cf36699c1cfbc9d12f5ac1d3958fa765f9003dd316ce9bb6251e81ca31d",
+        "opening_buy_tx": "0xbdf8bbff7dcd286a156673cf32e417095e23c9e9e3cf14cd941f2e20c486656a",
+        "opening_buy_tx_url": "https://robinhoodchain.blockscout.com/tx/0xbdf8bbff7dcd286a156673cf32e417095e23c9e9e3cf14cd941f2e20c486656a",
+        "rpc_calls": 69,
+        "new_flag": true,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve. Fresh-wallet nonce at launch was not available from the public RPC."
+      },
+      {
+        "symbol": "WAIFU",
+        "address": "0x948647a06a6422dceea3711297f82aef68ec641c",
+        "status": "checked",
+        "snipe_tax_exempt_wallets": 16,
+        "exempt_wallets_supply_pct": 71.4,
+        "bundled_supply_pct": 68.6,
+        "linked_cluster_count": 1,
+        "largest_cluster_supply_pct": 68.6,
+        "fresh_wallet_early_buyers": 2,
+        "ring_link": "strong",
+        "launch_tx": "0x55ca3cd1aabff7a96c6164cb6adfc32d4b6cd1af4e9cd7659f52f2d2018df8a7",
+        "launch_tx_url": "https://robinhoodchain.blockscout.com/tx/0x55ca3cd1aabff7a96c6164cb6adfc32d4b6cd1af4e9cd7659f52f2d2018df8a7",
+        "opening_buy_tx": "0x9c19cc7c7d79ca7a9e9fa54c6fa92da6b4ed68d9e5c2975dec46f2a7711576d8",
+        "opening_buy_tx_url": "https://robinhoodchain.blockscout.com/tx/0x9c19cc7c7d79ca7a9e9fa54c6fa92da6b4ed68d9e5c2975dec46f2a7711576d8",
+        "rpc_calls": 69,
+        "new_flag": true,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve."
+      },
+      {
+        "symbol": "EQUITY",
+        "address": "0x9708efb3ba2e5d23e973cae1a8599606333cd4ad",
+        "status": "checked",
+        "snipe_tax_exempt_wallets": 32,
+        "exempt_wallets_supply_pct": 65.7,
+        "bundled_supply_pct": 67.5,
+        "linked_cluster_count": 3,
+        "largest_cluster_supply_pct": 50.3,
+        "fresh_wallet_early_buyers": null,
+        "ring_link": "strong",
+        "launch_tx": "0x2e973abc0de7932f65a3d41aa980d0117db3920b8524fd1d7b7d52e7604b54ed",
+        "launch_tx_url": "https://robinhoodchain.blockscout.com/tx/0x2e973abc0de7932f65a3d41aa980d0117db3920b8524fd1d7b7d52e7604b54ed",
+        "opening_buy_tx": "0x283d4df91c44f7f10d2884f45ad65686c5d07a75c62dee64fc35ad1c0563d419",
+        "opening_buy_tx_url": "https://robinhoodchain.blockscout.com/tx/0x283d4df91c44f7f10d2884f45ad65686c5d07a75c62dee64fc35ad1c0563d419",
+        "rpc_calls": 73,
+        "new_flag": true,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve. Fresh-wallet nonce at launch was not available from the public RPC."
+      }
+    ],
+    "non_rug": [
+      {
+        "symbol": "recent-1",
+        "address": "0x24dc87bad0a7f6fb3d65521710db948b75a2281c",
+        "status": "checked",
+        "new_flag": false,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve."
+      },
+      {
+        "symbol": "recent-2",
+        "address": "0x4a0c6c0cd62d9f4ee572e07a835870b3418ac609",
+        "status": "checked",
+        "new_flag": false,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve."
+      },
+      {
+        "symbol": "recent-3",
+        "address": "0x5e15f2223359e0cb919df54a428ad5a2c161cf7d",
+        "status": "checked",
+        "new_flag": false,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve."
+      },
+      {
+        "symbol": "recent-4",
+        "address": "0x963be72792afc83b2c68ba976224200fa04bf8b2",
+        "status": "checked",
+        "new_flag": false,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve."
+      },
+      {
+        "symbol": "recent-5",
+        "address": "0xb1159d2c73503f2e667936f904010666bea59e1c",
+        "status": "checked",
+        "new_flag": false,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve."
+      },
+      {
+        "symbol": "recent-6",
+        "address": "0xaf1d5c4252185562ef2aad4df0737ae4d11a5b5e",
+        "status": "checked",
+        "new_flag": false,
+        "note": "Snipe-tax exemptions and early curve buys were read from the verified Pons V2 curve."
+      }
+    ],
+    "rpc_calls_total": 429
   },
   "example_cases": [
     {
